@@ -2,6 +2,7 @@ import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import type {
   Cliente,
   EstadoArte,
+  EstadoGeneral,
   EstadoPiezas,
   MatrizTallasColores,
   MetodoPago,
@@ -26,6 +27,12 @@ const TASA_IVA = 0.16
 /** encargado_taller solo lee precios, y no puede leer abonos (RLS). */
 export function puedeCobrar(rol: Rol) {
   return rol === 'admin' || rol === 'tienda'
+}
+
+/** Regla 4.4: tienda no cambia diseños en producción. A un pedido cerrado nadie se los cambia. */
+export function puedeAsignarDiseno(rol: Rol, estado: EstadoGeneral) {
+  if (rol === 'operario' || estado === 'entregado' || estado === 'cancelado') return false
+  return rol !== 'tienda' || estado !== 'en_produccion'
 }
 
 // --- Borrador del asistente ----------------------------------------------------

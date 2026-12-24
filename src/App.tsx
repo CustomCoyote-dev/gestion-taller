@@ -18,6 +18,7 @@ const PaginaDetallePedido = lazy(() => import('@/pages/pedidos/detalle'))
 const PaginaPizarron = lazy(() => import('@/pages/pizarron'))
 const PaginaTaller = lazy(() => import('@/pages/taller'))
 const PaginaTrabajo = lazy(() => import('@/pages/taller/trabajo'))
+const PaginaQrPedido = lazy(() => import('@/pages/qr-pedido'))
 const PaginaBoveda = lazy(() => import('@/pages/boveda'))
 // Solo admin las usa: se descargan al abrirlas.
 const PaginaDiagnostico = lazy(() => import('@/pages/diagnostico'))
@@ -82,6 +83,8 @@ export default function App() {
                     {SUBRUTAS[ruta]}
                   </Route>
                 ))}
+                {/* Destino del QR impreso: cualquier rol; la página decide a dónde llevarlo. */}
+                <Route path="/qr/pedido/:id" element={<PaginaQrPedido />} />
                 <Route path="*" element={<NoEncontrada />} />
               </Route>
             </Route>

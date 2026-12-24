@@ -32,6 +32,8 @@ import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTACION, ETIQUETA_ESTADO, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { plural } from '@/lib/texto'
 import { DialogoDiseno } from '@/pages/boveda/dialogo-diseno'
+import { BotonHojaProduccion } from '@/pages/documentos/botones'
+import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import { DialogoSemaforos } from '@/pages/pizarron/dialogo-semaforos'
 import type { EstadoGeneral, PerfilUsuario, Prioridad } from '@/types/database'
 
@@ -69,6 +71,7 @@ export function TarjetaPizarron({
           {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
         </p>
         <FechaCompromiso iso={pedido.fecha_compromiso} cumplido={entregado} />
+        <BotonHojaProduccion pedidoId={pedido.id} />
       </div>
 
       {conProblema.map((p) => (
@@ -107,35 +110,37 @@ export function TarjetaPizarron({
                   Operario: <span className="font-medium">{p.operario?.nombre_completo ?? 'Sin asignar'}</span>
                 </p>
               )}
-              <div className="flex flex-wrap gap-2">
-                {gestiona && !entregado && (
-                  <Button className="h-11" onClick={() => setSemaforosId(p.id)}>
-                    <SlidersHorizontal aria-hidden />
-                    Actualizar semáforos
-                  </Button>
-                )}
-                {p.ubicaciones_partida.map((u) => {
-                  const vigente = u.disenos_boveda?.vigentes[0]
-                  return u.diseno_id && u.disenos_boveda ? (
-                    <Button
-                      key={u.id}
-                      variant="outline"
-                      className="h-auto min-h-11 max-w-full text-left whitespace-normal"
-                      onClick={() => setDisenoId(u.diseno_id)}
-                    >
-                      <Palette aria-hidden />
-                      <span className="min-w-0 break-words">
-                        {u.ubicacion}: {u.disenos_boveda.nombre_diseno} ·{' '}
-                        {vigente ? `v${vigente.numero_version}` : 'sin versión'}
-                      </span>
-                    </Button>
-                  ) : (
-                    <p key={u.id} className="flex min-h-11 items-center text-sm text-muted-foreground">
-                      {u.ubicacion}: {u.diseno_id ? 'diseño eliminado' : 'sin diseño'}
-                    </p>
-                  )
-                })}
-              </div>
+              {gestiona && !entregado && (
+                <Button className="h-11" onClick={() => setSemaforosId(p.id)}>
+                  <SlidersHorizontal aria-hidden />
+                  Actualizar semáforos
+                </Button>
+              )}
+              {p.ubicaciones_partida.map((u) => {
+                const vigente = u.disenos_boveda?.vigentes[0]
+                return (
+                  <div key={u.id} className="flex flex-wrap items-center gap-2">
+                    {u.diseno_id && u.disenos_boveda ? (
+                      <Button
+                        variant="outline"
+                        className="h-auto min-h-11 max-w-full text-left whitespace-normal"
+                        onClick={() => setDisenoId(u.diseno_id)}
+                      >
+                        <Palette aria-hidden />
+                        <span className="min-w-0 break-words">
+                          {u.ubicacion}: {u.disenos_boveda.nombre_diseno} ·{' '}
+                          {vigente ? `v${vigente.numero_version}` : 'sin versión'}
+                        </span>
+                      </Button>
+                    ) : (
+                      <p className="flex min-h-11 items-center text-sm text-muted-foreground">
+                        {u.ubicacion}: {u.diseno_id ? 'diseño eliminado' : 'sin diseño'}
+                      </p>
+                    )}
+                    <AsignarDiseno pedido={pedido} partida={p} ubicacion={u} />
+                  </div>
+                )
+              })}
             </li>
           ))}
         </ul>

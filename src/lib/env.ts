@@ -46,4 +46,12 @@ export const diagnosticoEnv = {
 export const supabaseConfigurado =
   diagnosticoEnv.url.estado === 'ok' && diagnosticoEnv.anonKey.estado === 'ok'
 
-export const env = { url, anonKey }
+/** Solo el origen, sin diagonal final. Una dirección mal escrita se ignora: saldría en un QR impreso. */
+function leerAppUrl(): string {
+  const valor = (import.meta.env.VITE_APP_URL ?? '').trim()
+  if (!URL.canParse(valor)) return ''
+  const { protocol, origin } = new URL(valor)
+  return /^https?:$/.test(protocol) ? origin : ''
+}
+
+export const env = { url, anonKey, appUrl: leerAppUrl() }

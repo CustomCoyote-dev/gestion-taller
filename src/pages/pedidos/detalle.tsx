@@ -25,8 +25,10 @@ import { nombreCliente } from '@/hooks/use-clientes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { puedeCobrar } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora, pesos, textoONulo } from '@/lib/texto'
+import { BotonHojaProduccion, BotonPdfCliente } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
@@ -137,6 +139,10 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
             <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             Fecha compromiso: <span className="font-medium">{fecha(pedido.fecha_compromiso)}</span>
           </p>
+          {/* Para cotejar con la Hoja de Producción impresa. */}
+          <p className="text-sm text-muted-foreground">
+            Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}
+          </p>
           {pedido.aprobacion_cliente && (
             <p className="text-sm text-muted-foreground">
               Aprobado{pedido.aprobado_por_nombre && ` por ${pedido.aprobado_por_nombre}`}
@@ -171,6 +177,11 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         </div>
       </header>
 
+      <div className="flex flex-wrap gap-2">
+        {puedeCobrar(yo.rol) && <BotonPdfCliente pedidoId={pedido.id} />}
+        <BotonHojaProduccion pedidoId={pedido.id} />
+      </div>
+
       {congelado && (
         <p className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -189,7 +200,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
           <ul className="space-y-3">
             {pedido.partidas_pedido.map((p) => (
               <li key={p.id}>
-                <TarjetaPartida partida={p} />
+                <TarjetaPartida pedido={pedido} partida={p} />
               </li>
             ))}
           </ul>

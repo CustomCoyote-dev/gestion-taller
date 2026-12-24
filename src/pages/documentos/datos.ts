@@ -1,0 +1,163 @@
+import { TALLAS } from '@/lib/pedidos'
+import type { ImagenPdf } from '@/pages/documentos/imagenes'
+import type { ClienteFiscal, MatrizTallasColores, PagoPedido, PartidaPrecio, PedidoFinanciero, UnidadMedida } from '@/types/database'
+
+// --- Hoja de Producción ----------------------------------------------------------
+type Sensibles =
+  | Exclude<keyof PedidoFinanciero, 'pedido_id' | 'actualizado_en'>
+  | Exclude<keyof PartidaPrecio, 'partida_id'>
+  | Exclude<keyof ClienteFiscal, 'cliente_id' | 'actualizado_en'>
+  | Exclude<keyof PagoPedido, 'id' | 'pedido_id' | 'notas' | 'creado_en'>
+  | 'pedidos_financiero'
+  | 'partidas_precios'
+  | 'pagos_pedido'
+  | 'clientes_fiscales'
+
+/**
+ * PRIVACIDAD: la Hoja de Producción no puede llevar dinero ni datos fiscales.
+ * Pasarle un objeto que los tenga es un error de compilación.
+ */
+type SinDatosSensibles = { [clave in Sensibles]?: never }
+
+export type Ubicacion = {
+  ubicacion: string
+  medidas: string | null
+  instrucciones: string | null
+  diseno: string | null
+  imagen: ImagenPdf
+}
+
+export type UbicacionProduccion = SinDatosSensibles &
+  Ubicacion & {
+    /** `null`: no hay archivo vigente con qué producir. */
+    archivo: { nombre: string; version: number } | null
+    medidasArchivo: string | null
+    puntadas: number | null
+    hilos: { orden: number; marca: string; codigo: string; color: string }[]
+    parametros: { etiqueta: string; valor: string }[]
+    notasTecnicas: string | null
+  }
+
+type Producto = {
+  id: string
+  producto: string
+  descripcion: string | null
+  servicio: 'bordado' | 'laser'
+  foto: ImagenPdf
+  piezas: number
+  desglose: Desglose | null
+}
+
+export type PartidaProduccion = SinDatosSensibles &
+  Producto & {
+    operario: string | null
+    origen: string
+    recepcion: string
+    notasRecepcion: string | null
+    ubicaciones: UbicacionProduccion[]
+  }
+
+export type DatosProduccion = SinDatosSensibles & {
+  folio: string
+  estado: string
+  /** Por qué no se debe producir con esta hoja, si aplica. */
+  alto: string | null
+  cambiosPendientes: boolean
+  cliente: string
+  fechaCompromiso: string
+  prioridad: string
+  urgente: boolean
+  impresoEn: string
+  modificadoEn: string
+  version: number
+  qr: string
+  urlQr: string
+  logo: string | null
+  partidas: PartidaProduccion[]
+}
+
+// --- Hoja del cliente ------------------------------------------------------------
+export type DatosCliente = {
+  folio: string
+  cancelado: boolean
+  logo: string | null
+  sucursal: { direccion: string | null; telefono: string | null }
+  emitidoEn: string
+  fechaCompromiso: string
+  cliente: {
+    nombre: string
+    empresa: string | null
+    telefono: string | null
+    correo: string | null
+    direccionEntrega: string | null
+  }
+  partidas: (Producto & { precio: { unitario: number; importe: number } | null; ubicaciones: Ubicacion[] })[]
+  /** `null`: el pedido aún no tiene precios capturados. */
+  montos: {
+    subtotal: number
+    iva: number
+    total: number
+    anticipoRequerido: number
+    pagado: number
+    saldo: number
+  } | null
+  aprobacion: { nombre: string | null; fecha: string | null } | null
+}
+
+// --- Conversión --------------------------------------------------------------------
+export type Desglose = { tallas: string[]; filas: { color: string; cantidades: number[]; total: number }[] }
+
+/** Tabla de colores y tallas, o `null` si es cantidad única. Una talla fuera del catálogo también se cuenta. */
+export function desglosar(matriz: MatrizTallasColores | null): Desglose | null {
+  if (!Array.isArray(matriz) || matriz.length === 0) return null
+  const conocidas: readonly string[] = TALLAS
+  const otras = [...new Set(matriz.flatMap((fila) => Object.keys(fila)))].filter(
+    (clave) => clave !== 'color' && !conocidas.includes(clave),
+  )
+  const tallas = [...conocidas, ...otras].filter((t) => matriz.some((fila) => Number(fila[t]) > 0))
+  return {
+    tallas,
+    filas: matriz.map((fila) => {
+      const cantidades = tallas.map((t) => Number(fila[t]) || 0)
+      return { color: String(fila.color ?? ''), cantidades, total: cantidades.reduce((a, b) => a + b, 0) }
+    }),
+  }
+}
+
+export function textoMedidas(ancho: number | null, alto: number | null, unidad: UnidadMedida | null): string | null {
+  if (ancho === null && alto === null) return null
+  return `${ancho ?? '—'} × ${alto ?? '—'} ${unidad ?? ''}`.trim()
+}
+
+const EQUIVALENTES: Record<string, string> = {
+  '≤': '<=',
+  '≥': '>=',
+  '→': '->',
+  '←': '<-',
+  '″': '"',
+  '′': "'",
+  '✓': 'sí',
+  '✔': 'sí',
+}
+/** Caracteres de Windows-1252, los que tiene la tipografía estándar del PDF. */
+const NO_IMPRIMIBLE = /[^\n\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu
+
+/**
+ * Las tipografías estándar no tienen todos los símbolos y dibujarían otro en su
+ * lugar. Lo que no se puede imprimir sale como "?", nunca como un dato distinto.
+ */
+export function imprimible<T>(valor: T): T {
+  if (typeof valor === 'string') {
+    return valor
+      .normalize('NFC')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\t\u2000-\u200a\u202f]/g, ' ')
+      .replace(/[\u200b-\u200f\ufe0f\u2060\ufeff]/g, '')
+      .replace(NO_IMPRIMIBLE, (c) => EQUIVALENTES[c] ?? '?') as T
+  }
+  if (Array.isArray(valor)) return valor.map(imprimible) as T
+  if (typeof valor === 'object' && valor !== null) {
+    return Object.fromEntries(Object.entries(valor).map(([clave, v]) => [clave, imprimible(v)])) as T
+  }
+  return valor
+}

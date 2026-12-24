@@ -3,14 +3,15 @@ import { SemaforoDual } from '@/components/insignias-pedido'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import type { PartidaDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
+import type { PartidaDetalle, PedidoDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
 import { nombreProduccion } from '@/lib/archivos'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
+import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import type { MatrizTallasColores } from '@/types/database'
 
-export function TarjetaPartida({ partida: p }: { partida: PartidaDetalle }) {
+export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; partida: PartidaDetalle }) {
   return (
     <Card className="gap-4 p-4">
       <div className="flex flex-wrap gap-4">
@@ -45,7 +46,7 @@ export function TarjetaPartida({ partida: p }: { partida: PartidaDetalle }) {
         <ul className="grid gap-3 md:grid-cols-2">
           {p.ubicaciones_partida.map((u) => (
             <li key={u.id} className="min-w-0">
-              <Ubicacion ubicacion={u} />
+              <Ubicacion pedido={pedido} partida={p} ubicacion={u} />
             </li>
           ))}
         </ul>
@@ -99,7 +100,15 @@ function DesgloseTallas({ matriz }: { matriz: MatrizTallasColores | null }) {
   )
 }
 
-function Ubicacion({ ubicacion: u }: { ubicacion: UbicacionDetalle }) {
+function Ubicacion({
+  pedido,
+  partida,
+  ubicacion: u,
+}: {
+  pedido: PedidoDetalle
+  partida: PartidaDetalle
+  ubicacion: UbicacionDetalle
+}) {
   const ligada = u.versiones_diseno
   const diseno = u.disenos_boveda
   const vigente = diseno?.vigentes[0]
@@ -134,14 +143,17 @@ function Ubicacion({ ubicacion: u }: { ubicacion: UbicacionDetalle }) {
         {u.instrucciones_especificas && (
           <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>
         )}
-        {vigente?.archivo_produccion_path && (
-          <BotonDescargar
-            ruta={vigente.archivo_produccion_path}
-            nombre={nombreProduccion(nombre, { ...vigente, archivo_produccion_path: vigente.archivo_produccion_path })}
-          >
-            Descargar vigente
-          </BotonDescargar>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {vigente?.archivo_produccion_path && (
+            <BotonDescargar
+              ruta={vigente.archivo_produccion_path}
+              nombre={nombreProduccion(nombre, { ...vigente, archivo_produccion_path: vigente.archivo_produccion_path })}
+            >
+              Descargar vigente
+            </BotonDescargar>
+          )}
+          <AsignarDiseno pedido={pedido} partida={partida} ubicacion={u} />
+        </div>
       </div>
     </article>
   )

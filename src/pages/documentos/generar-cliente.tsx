@@ -1,0 +1,129 @@
+import { pdf } from '@react-pdf/renderer'
+import { ErrorUsuario } from '@/lib/errores'
+import { supabase } from '@/lib/supabase'
+import { fecha, fechaHora } from '@/lib/texto'
+import type { Documento } from '@/pages/documentos/botones'
+import { desglosar, imprimible, textoMedidas, type DatosCliente } from '@/pages/documentos/datos'
+import { HojaCliente } from '@/pages/documentos/hoja-cliente'
+import { crearCargador } from '@/pages/documentos/imagenes'
+import type {
+  Cliente,
+  PartidaPedido,
+  PartidaPrecio,
+  Pedido,
+  PedidoFinanciero,
+  Sucursal,
+  UbicacionPartida,
+} from '@/types/database'
+
+type Fila = Pedido & {
+  clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'correo' | 'direccion_entrega'> | null
+  sucursal: Pick<Sucursal, 'direccion' | 'telefono'> | null
+  pedidos_financiero: PedidoFinanciero | null
+  partidas_pedido: (PartidaPedido & {
+    partidas_precios: PartidaPrecio | null
+    ubicaciones_partida: (UbicacionPartida & {
+      disenos_boveda: {
+        nombre_diseno: string
+        imagen_referencia_path: string | null
+        vigentes: { vista_previa_path: string | null }[]
+      } | null
+    })[]
+  })[]
+}
+
+/** Lee el pedido en el momento: el documento nunca sale de datos viejos en pantalla. */
+async function leer(pedidoId: string): Promise<Fila> {
+  const { data, error } = await supabase
+    .from('pedidos')
+    .select(
+      `*,
+       clientes(nombre_contacto, nombre_empresa, telefono, correo, direccion_entrega),
+       sucursal:sucursales!pedidos_sucursal_origen_id_fkey(direccion, telefono),
+       pedidos_financiero(*),
+       partidas_pedido(*,
+         partidas_precios(*),
+         ubicaciones_partida(*,
+           disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
+             vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(vista_previa_path))))`,
+    )
+    .eq('id', pedidoId)
+    .is('eliminado_en', null)
+    .is('partidas_pedido.eliminado_en', null)
+    .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+    .order('creado_en', { referencedTable: 'partidas_pedido' })
+    .order('id', { referencedTable: 'partidas_pedido' })
+    .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
+    .maybeSingle()
+    .overrideTypes<Fila, { merge: false }>()
+  if (error) throw error
+  if (!data) throw new ErrorUsuario('El pedido ya no existe')
+  return data
+}
+
+export async function generarHojaCliente(pedidoId: string): Promise<Documento> {
+  const pedido = await leer(pedidoId)
+  if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que cotizar')
+  const { imagen, logo, faltantes } = crearCargador()
+  const c = pedido.clientes
+  const f = pedido.pedidos_financiero
+
+  const datos: DatosCliente = {
+    folio: pedido.folio,
+    cancelado: pedido.estado_general === 'cancelado',
+    logo: await logo(),
+    sucursal: { direccion: pedido.sucursal?.direccion ?? null, telefono: pedido.sucursal?.telefono ?? null },
+    emitidoEn: fechaHora(new Date().toISOString()),
+    fechaCompromiso: fecha(pedido.fecha_compromiso),
+    cliente: {
+      nombre: c?.nombre_contacto ?? 'Cliente no disponible',
+      empresa: c?.nombre_empresa ?? null,
+      telefono: c?.telefono ?? null,
+      correo: c?.correo ?? null,
+      direccionEntrega: c?.direccion_entrega ?? null,
+    },
+    partidas: await Promise.all(
+      pedido.partidas_pedido.map(async (p) => ({
+        id: p.id,
+        producto: p.tipo_producto,
+        descripcion: p.descripcion_producto,
+        servicio: p.servicio,
+        foto: await imagen(p.foto_producto_path),
+        piezas: p.cantidad_total_piezas,
+        desglose: desglosar(p.matriz_tallas_colores),
+        precio: p.partidas_precios && {
+          unitario: p.partidas_precios.precio_unitario,
+          importe: p.partidas_precios.subtotal_partida,
+        },
+        ubicaciones: await Promise.all(
+          p.ubicaciones_partida.map(async (u) => ({
+            ubicacion: u.ubicacion,
+            medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
+            instrucciones: u.instrucciones_especificas,
+            diseno: u.disenos_boveda?.nombre_diseno ?? null,
+            imagen: await imagen(
+              u.disenos_boveda?.vigentes.at(0)?.vista_previa_path ?? u.disenos_boveda?.imagen_referencia_path,
+            ),
+          })),
+        ),
+      })),
+    ),
+    montos: f && {
+      subtotal: f.subtotal,
+      iva: f.iva,
+      total: f.total,
+      anticipoRequerido: f.anticipo_requerido,
+      pagado: f.anticipo_pagado,
+      saldo: f.saldo_pendiente,
+    },
+    aprobacion: pedido.aprobacion_cliente
+      ? { nombre: pedido.aprobado_por_nombre, fecha: pedido.fecha_aprobacion && fechaHora(pedido.fecha_aprobacion) }
+      : null,
+  }
+
+  return {
+    archivo: await pdf(<HojaCliente datos={imprimible(datos)} />).toBlob(),
+    nombre: `${pedido.folio} - Especificaciones y presupuesto.pdf`,
+    imagenesFaltantes: faltantes(),
+  }
+}

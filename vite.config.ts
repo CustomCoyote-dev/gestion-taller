@@ -16,7 +16,9 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'supabase', test: /node_modules[\\/]@supabase/ },
-            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/, priority: 1 },
+            // Solo se descarga al generar un documento.
+            { name: 'pdf', test: /node_modules[\\/](@react-pdf|qrcode)[\\/]/ },
           ],
         },
       },
@@ -27,6 +29,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // El generador de PDF es pesado y muchos equipos nunca lo usan.
+      workbox: { globIgnores: ['**/node_modules/**/*', '**/pdf-*.js'] },
       includeAssets: ['icono.svg', 'apple-touch-icon.png'],
       // Solo se precachea la app. Las respuestas de Supabase nunca se guardan
       // en caché, para no dejar datos del taller en equipos compartidos.

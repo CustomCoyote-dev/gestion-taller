@@ -30,6 +30,10 @@ export type TrabajoResumen = Pick<
   | 'operario_asignado_id'
 > & { pedidos: PedidoTaller }
 
+const RESUMEN =
+  `id, tipo_producto, estacion_asignada, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas,
+   operario_asignado_id, ${PEDIDO}` as const
+
 /** Trabajos asignados. `operarioId` vacío: los de todos (solo admin y encargado; el RLS limita al operario). */
 export function useTrabajos(terminados: boolean, operarioId: string) {
   return useQuery({
@@ -39,10 +43,7 @@ export function useTrabajos(terminados: boolean, operarioId: string) {
       const trabajos = await traerTodo<TrabajoResumen>((desde, hasta) => {
         let consulta = supabase
           .from('partidas_pedido')
-          .select(
-            `id, tipo_producto, estacion_asignada, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas,
-             operario_asignado_id, ${PEDIDO}`,
-          )
+          .select(RESUMEN)
           .is('eliminado_en', null)
           .is('pedidos.eliminado_en', null)
           .in('pedidos.estado_general', [...ESTADOS_OPERATIVOS, 'entregado'])
@@ -61,6 +62,31 @@ export function useTrabajos(terminados: boolean, operarioId: string) {
       trabajos.sort((a, b) => compararCola(a.pedidos, b.pedidos))
       // De lo terminado interesa primero lo último.
       return terminados ? trabajos.reverse() : trabajos
+    },
+  })
+}
+
+/** Trabajos del operario en un pedido, para abrirlos desde el QR impreso. */
+export function useMisTrabajosDePedido(pedidoId: string, operarioId: string) {
+  return useQuery({
+    queryKey: ['taller', 'qr', pedidoId, operarioId],
+    // Decide una redirección: nunca con una respuesta guardada de antes.
+    gcTime: 0,
+    queryFn: async ({ signal }): Promise<TrabajoResumen[]> => {
+      if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) return []
+      const { data, error } = await supabase
+        .from('partidas_pedido')
+        .select(RESUMEN)
+        .eq('pedido_id', pedidoId)
+        .eq('operario_asignado_id', operarioId)
+        .is('eliminado_en', null)
+        .is('pedidos.eliminado_en', null)
+        .order('creado_en')
+        .order('id')
+        .abortSignal(signal)
+        .overrideTypes<TrabajoResumen[], { merge: false }>()
+      if (error) throw error
+      return data
     },
   })
 }

@@ -1,0 +1,183 @@
+import { pdf } from '@react-pdf/renderer'
+import QRCode from 'qrcode'
+import { nombreCliente } from '@/hooks/use-clientes'
+import { nombreProduccion } from '@/lib/archivos'
+import { env } from '@/lib/env'
+import { ErrorUsuario } from '@/lib/errores'
+import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
+import { supabase } from '@/lib/supabase'
+import { fecha, fechaHora } from '@/lib/texto'
+import { leerParametros } from '@/pages/boveda/parametros-laser'
+import type { Documento } from '@/pages/documentos/botones'
+import { desglosar, imprimible, textoMedidas, type DatosProduccion } from '@/pages/documentos/datos'
+import { HojaProduccion } from '@/pages/documentos/hoja-produccion'
+import { crearCargador } from '@/pages/documentos/imagenes'
+import type { Cliente, EstadoGeneral, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
+
+type Fila = Pick<
+  Pedido,
+  | 'id'
+  | 'folio'
+  | 'estado_general'
+  | 'fecha_compromiso'
+  | 'prioridad'
+  | 'version_orden'
+  | 'tiene_cambios_pendientes'
+  | 'ultima_modificacion_en'
+> & {
+  clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'> | null
+  partidas_pedido: (Pick<
+    PartidaPedido,
+    | 'id'
+    | 'tipo_producto'
+    | 'servicio'
+    | 'descripcion_producto'
+    | 'foto_producto_path'
+    | 'matriz_tallas_colores'
+    | 'cantidad_total_piezas'
+    | 'origen_mercancia'
+    | 'estado_piezas'
+    | 'cantidad_piezas_recibidas'
+    | 'notas_recepcion'
+  > & {
+    operario: { nombre_completo: string } | null
+    ubicaciones_partida: (UbicacionPartida & {
+      disenos_boveda: {
+        nombre_diseno: string
+        imagen_referencia_path: string | null
+        vigentes: Pick<
+          VersionDiseno,
+          | 'numero_version'
+          | 'archivo_produccion_path'
+          | 'archivo_produccion_nombre'
+          | 'vista_previa_path'
+          | 'conteo_puntadas'
+          | 'ancho_valor'
+          | 'alto_valor'
+          | 'unidad_medida'
+          | 'secuencia_hilos'
+          | 'perfil_material_parametros'
+          | 'notas_tecnicas'
+        >[]
+      } | null
+    })[]
+  })[]
+}
+
+/**
+ * PRIVACIDAD: columnas por nombre y sin tablas de precios, totales, abonos ni
+ * datos fiscales. No reutilizar aquí la consulta del detalle del pedido.
+ */
+async function leer(pedidoId: string): Promise<Fila> {
+  const { data, error } = await supabase
+    .from('pedidos')
+    .select(
+      `id, folio, estado_general, fecha_compromiso, prioridad, version_orden, tiene_cambios_pendientes, ultima_modificacion_en,
+       clientes(nombre_contacto, nombre_empresa),
+       partidas_pedido(id, tipo_producto, servicio, descripcion_producto, foto_producto_path, matriz_tallas_colores,
+         cantidad_total_piezas, origen_mercancia, estado_piezas, cantidad_piezas_recibidas, notas_recepcion,
+         operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
+         ubicaciones_partida(*,
+           disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
+             vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path,
+               archivo_produccion_nombre, vista_previa_path, conteo_puntadas, ancho_valor, alto_valor, unidad_medida,
+               secuencia_hilos, perfil_material_parametros, notas_tecnicas))))`,
+    )
+    .eq('id', pedidoId)
+    .is('eliminado_en', null)
+    .is('partidas_pedido.eliminado_en', null)
+    .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+    .order('creado_en', { referencedTable: 'partidas_pedido' })
+    .order('id', { referencedTable: 'partidas_pedido' })
+    .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
+    .maybeSingle()
+    .overrideTypes<Fila, { merge: false }>()
+  if (error) throw error
+  if (!data) throw new ErrorUsuario('El pedido ya no existe')
+  return data
+}
+
+const ALTO: Partial<Record<EstadoGeneral, string>> = {
+  cotizacion: 'COTIZACIÓN SIN APROBAR — NO PRODUCIR',
+  cancelado: 'PEDIDO CANCELADO — NO PRODUCIR',
+  entregado: 'PEDIDO YA ENTREGADO — NO PRODUCIR',
+}
+
+export async function generarHojaProduccion(pedidoId: string): Promise<Documento> {
+  const pedido = await leer(pedidoId)
+  if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que producir')
+  const { imagen, logo, faltantes } = crearCargador()
+  const urlQr = `${env.appUrl || window.location.origin}/qr/pedido/${pedido.id}`
+
+  const datos: DatosProduccion = {
+    folio: pedido.folio,
+    estado: ETIQUETA_ESTADO[pedido.estado_general],
+    alto: ALTO[pedido.estado_general] ?? null,
+    cambiosPendientes: pedido.tiene_cambios_pendientes,
+    cliente: pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible',
+    fechaCompromiso: fecha(pedido.fecha_compromiso),
+    prioridad: ETIQUETA_PRIORIDAD[pedido.prioridad],
+    urgente: pedido.prioridad === 'urgente' || pedido.prioridad === 'alta',
+    impresoEn: fechaHora(new Date().toISOString()),
+    modificadoEn: fechaHora(pedido.ultima_modificacion_en),
+    version: pedido.version_orden,
+    qr: await QRCode.toDataURL(urlQr, { errorCorrectionLevel: 'M', margin: 2, width: 480 }),
+    urlQr,
+    logo: await logo(),
+    partidas: await Promise.all(
+      pedido.partidas_pedido.map(async (p) => ({
+        id: p.id,
+        producto: p.tipo_producto,
+        descripcion: p.descripcion_producto,
+        servicio: p.servicio,
+        foto: await imagen(p.foto_producto_path),
+        piezas: p.cantidad_total_piezas,
+        desglose: desglosar(p.matriz_tallas_colores),
+        operario: p.operario?.nombre_completo ?? null,
+        origen: ETIQUETA_ORIGEN[p.origen_mercancia],
+        recepcion:
+          ETIQUETA_PIEZAS[p.estado_piezas] +
+          (p.estado_piezas === 'recibido_parcial'
+            ? ` (${p.cantidad_piezas_recibidas} de ${p.cantidad_total_piezas})`
+            : ''),
+        notasRecepcion: p.notas_recepcion,
+        ubicaciones: await Promise.all(
+          p.ubicaciones_partida.map(async (u) => {
+            const diseno = u.disenos_boveda
+            const v = diseno?.vigentes.at(0)
+            return {
+              ubicacion: u.ubicacion,
+              medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
+              instrucciones: u.instrucciones_especificas,
+              diseno: diseno?.nombre_diseno ?? null,
+              imagen: await imagen(v?.vista_previa_path ?? diseno?.imagen_referencia_path),
+              archivo:
+                diseno && v?.archivo_produccion_path
+                  ? {
+                      nombre: nombreProduccion(diseno.nombre_diseno, {
+                        ...v,
+                        archivo_produccion_path: v.archivo_produccion_path,
+                      }),
+                      version: v.numero_version,
+                    }
+                  : null,
+              medidasArchivo: v ? textoMedidas(v.ancho_valor, v.alto_valor, v.unidad_medida) : null,
+              puntadas: v?.conteo_puntadas ?? null,
+              hilos: [...(v?.secuencia_hilos ?? [])]
+                .sort((a, b) => a.orden - b.orden)
+                .map((h) => ({ orden: h.orden, marca: h.marca, codigo: h.codigo_hilo, color: h.nombre_color })),
+              parametros: leerParametros(v?.perfil_material_parametros ?? null),
+              notasTecnicas: v?.notas_tecnicas ?? null,
+            }
+          }),
+        ),
+      })),
+    ),
+  }
+
+  return {
+    archivo: await pdf(<HojaProduccion datos={imprimible(datos)} />).toBlob(),
+    nombre: `${pedido.folio} - Hoja de produccion v${pedido.version_orden}.pdf`,
+    imagenesFaltantes: faltantes(),
+  }
+}

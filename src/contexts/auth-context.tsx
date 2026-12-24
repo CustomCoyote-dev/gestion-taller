@@ -14,6 +14,8 @@ export type EstadoAuth =
   | { estado: 'autenticado'; perfil: PerfilUsuario }
 
 type ContextoAuth = EstadoAuth & {
+  /** La sesión terminó con “Cerrar sesión”, no por vencimiento. */
+  salioPorBoton: boolean
   iniciarSesion: (correo: string, contrasena: string) => Promise<void>
   cerrarSesion: () => Promise<void>
 }
@@ -24,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   // undefined = todavía no se sabe si hay sesión guardada.
   const [sesion, setSesion] = useState<Session | null | undefined>(undefined)
+  const [salioPorBoton, setSalioPorBoton] = useState(false)
 
   useEffect(() => {
     let vigente = true
@@ -75,17 +78,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [sesion, perfil, isError, refetch])
 
   const iniciarSesion = useCallback(async (correo: string, contrasena: string) => {
+    setSalioPorBoton(false)
     const { error } = await supabase.auth.signInWithPassword({ email: correo, password: contrasena })
     if (error) throw error
   }, [])
 
   const cerrarSesion = useCallback(async () => {
     // 'local': cierra solo este dispositivo, no los demás del mismo usuario.
+    setSalioPorBoton(true)
     const { error } = await supabase.auth.signOut({ scope: 'local' })
-    if (error) throw error
+    if (error) {
+      setSalioPorBoton(false)
+      throw error
+    }
   }, [])
 
-  const valor = useMemo(() => ({ ...estado, iniciarSesion, cerrarSesion }), [estado, iniciarSesion, cerrarSesion])
+  const valor = useMemo(
+    () => ({ ...estado, salioPorBoton, iniciarSesion, cerrarSesion }),
+    [estado, salioPorBoton, iniciarSesion, cerrarSesion],
+  )
 
   return <AuthContext value={valor}>{children}</AuthContext>
 }

@@ -1,9 +1,10 @@
 import { CloudOff, RefreshCw, ShieldAlert, UserX } from 'lucide-react'
-import { Link, Navigate, Outlet } from 'react-router'
+import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import { BotonCerrarSesion } from '@/components/boton-cerrar-sesion'
 import { PantallaCargando, PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/auth-context'
+import { rutaLogin } from '@/lib/ruta-siguiente'
 import { rutaInicial } from '@/lib/secciones'
 import type { Rol } from '@/types/database'
 
@@ -14,12 +15,14 @@ import type { Rol } from '@/types/database'
  */
 export function RutaProtegida({ roles }: { roles?: readonly Rol[] }) {
   const auth = useAuth()
+  const { pathname, search } = useLocation()
 
   switch (auth.estado) {
     case 'cargando':
       return <PantallaCargando />
     case 'sin_sesion':
-      return <Navigate to="/login" replace />
+      // Quien cierra sesión no deja su pantalla al siguiente usuario del equipo.
+      return <Navigate to={auth.salioPorBoton ? '/login' : rutaLogin(pathname + search)} replace />
     case 'sin_perfil_o_inactivo':
       return (
         <PantallaMensaje

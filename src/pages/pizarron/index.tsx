@@ -85,7 +85,7 @@ export default function PaginaPizarron() {
         descripcion={
           gestiona
             ? 'Producción por fecha compromiso y prioridad.'
-            : 'Producción por fecha compromiso y prioridad. Solo consulta.'
+            : 'Producción por fecha compromiso y prioridad. Puedes asignar diseños antes de que entren a producción.'
         }
       />
 

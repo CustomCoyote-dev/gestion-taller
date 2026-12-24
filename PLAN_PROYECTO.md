@@ -19,11 +19,11 @@
 - [x] **Hito 1B:** Autenticación, protección por roles, layout responsivo + Edge Function `crear-usuario` y panel de usuarios y sucursales — **APROBADO**
 - [x] **Hito 1C:** Módulo de Clientes + Bóveda de Diseños (versionado único `.EMB`/vectores, compresión de imágenes y URLs firmadas) — **APROBADO**
 - [x] **Hito 1D:** Asistente de Nuevo Pedido (Wizard 4 pasos) + Registro de pagos/anticipos + Bitácora de actividad — **APROBADO**
-- [ ] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios) — **CONSTRUIDO, pendiente de revisión**
+- [x] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios) — **APROBADO** *(pendiente validación manual en celular real, subida de PDF y conexión de Vercel por Nelson)*
 
 ### Fase 2 — Documentos, Candados y Control de Piso
-- [ ] **Hito 2A:** PDF Hoja de Cliente (Presupuesto) + PDF Hoja de Producción (con QR y control de vigencia)
-- [ ] **Hito 2B:** Release Gate, congelamiento *En producción* y Solicitudes de Cambio con alerta "MODIFICADO"
+- [ ] **Hito 2A:** Ajuste asignar diseño a ubicación existente + PDF Hoja de Cliente (Presupuesto) + PDF Hoja de Producción (con QR inteligente `/qr/pedido/:id` y control de vigencia) — **CONSTRUIDO, pendiente de revisión**
+- [ ] **Hito 2B:** Release Gate, congelamiento *En producción*, Solicitudes de Cambio con alerta "MODIFICADO" + trigger en BD para Regla 4.3 (no pasar a `listo_entrega`/`entregado` con partidas sin terminar)
 - [ ] **Hito 2C:** Ficha para ponchador externo, alertas de retraso, verificación de primera pieza, listas de nombres + gestión de contraseñas y correos en panel de usuarios
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal
@@ -62,17 +62,30 @@
 * **Las 7 decisiones planteadas por Claude fueron validadas y aprobadas.** (Si más adelante se decide ocultar precios a `encargado_taller`, bastará ajustar 2 políticas RLS).
 * **Nota para Hito 1E:** Incluir controles claros para actualizar los semáforos (`estado_arte`, `estado_piezas`, `cantidad_piezas_recibidas`, `notas_recepcion`) y subir versión vigente directo desde el Pizarrón/detalle, además de la RPC `reportar_problema_partida` acordada en la revisión 1A.
 
-### Entrega Hito 1E — PENDIENTE DE REVISIÓN (escrito por Claude)
-* **Base de datos:** `004_operario_problemas.sql` ejecutada en `taller-pruebas` (RPC `reportar_problema_partida`; `bitacora_actividad` sigue bloqueada para `operario`).
-* **Pizarrón (`/pizarron`):** semáforo dual por partida, filtros de un clic, asignación, prioridad y orden de cola, avance de estado con bitácora y acceso al diseño sin salir. `tienda` en solo lectura. Se actualiza solo cada 30 s.
-* **Modo Taller (`/taller` y `/taller/:id`):** columnas pedidas por nombre; ningún rol consulta aquí clientes, precios, pagos ni datos fiscales.
-* **Probado en `taller-pruebas`** con cuentas temporales de los 4 roles (ya borradas) y navegador a 360 px: ciclo completo hasta `entregado`, red del operario sin datos sensibles y permisos de la RPC por rol.
+### Revisión Hito 1E — APROBADO (cierre de código de Fase 1)
+* **Base de datos (`004_operario_problemas.sql`):** Excelente RPC `SECURITY DEFINER` con bloqueo `FOR UPDATE OF pa`, validación de pertenencia y escritura atómica en `partidas_pedido` y `bitacora_actividad` sin abrir lectura de bitácora al operario.
+* **Pizarrón Digital (`/pizarron`) y Modo Taller (`/taller`, `/taller/:id`):** Refresco automático (30 s / 60 s), filtros de un clic, semáforos actualizables con detección de promoción automática, botones grandes (`h-16`) y privacidad verificada (cero consultas a tablas comerciales/clientes en Modo Taller).
+* **Decisiones validadas y aprobadas:**
+  1. **Regla 4.3 en BD:** Se confirma agregar el trigger en PostgreSQL en el **Hito 2B**.
+  2. **"En camino" en rojo** en toda la app: aprobado.
+  3. **Filtro "Listos para producir"** incluye pedidos en producción con otra partida en verde sin iniciar: aprobado.
+  4. **"Marcar terminado"** tras "Iniciar trabajo" y reapertura con "Reportar problema": aprobado.
+  5. **En `/taller`, `admin` y `encargado_taller`** ven enlace al pedido en vez del nombre del cliente: aprobado.
+  6. **Operario puede iniciar** con aviso si falta un semáforo en verde: aprobado.
+* **Resolución del hueco "ubicación sin diseño":** Se integra como **Bloque 0 del Hito 2A** (antes de los PDFs) para poder asignar/cambiar diseño en pedidos ya levantados (`admin` y `encargado_taller` siempre, registrando en bitácora si está `en_produccion`; `tienda` solo si no está `en_produccion` por Regla 4.4; `operario` nunca).
+* **Pendiente manual de Nelson (cierre de Fase 1):** probar Modo Taller en celular real, subir un PDF de referencia a la bóveda y conectar Vercel.
+
+### Entrega Hito 2A — PENDIENTE DE REVISIÓN (escrito por Claude)
+* **Bloque 0:** "Asignar / Cambiar diseño" por ubicación en `/pedidos/:id` y `/pizarron`, con alta de diseño sin salir. El estado se vuelve a leer al guardar. En `en_produccion` registra `edicion_produccion` con datos anteriores y nuevos. Sin migraciones nuevas.
+* **Bloque 1:** `src/lib/taller-info.ts` (nombre, logo y aviso), dirección y teléfono desde la sucursal de origen, y `VITE_APP_URL` opcional.
+* **Bloque 2:** `/qr/pedido/:id` según el rol y login con `?siguiente=` (solo rutas internas). Con el botón "Cerrar sesión" no se conserva la pantalla, para que no la herede el siguiente usuario del equipo. Se agregó `vercel.json`: sin él, abrir directo la dirección del QR daría 404 en Vercel.
+* **Bloque 3:** `src/pages/documentos/` con `@react-pdf/renderer` y `qrcode`, en un chunk aparte (1.3 MB, 474 KB comprimido) que solo se descarga al generar. La Hoja de Producción tiene su propia consulta sin tablas de dinero ni fiscales, y sus tipos rechazan esos campos al compilar.
+* **Probado en `taller-pruebas`** con cuentas temporales de los 4 roles y un pedido mixto (todo ya borrado): permisos por rol y estado, ambos PDF revisados visualmente, QR leído desde el PDF, y `/qr` con 0, 1 y 2 partidas, con y sin sesión.
 * **Decisiones por validar:**
-  1. La regla 4.3 se comprueba contra la base al avanzar, pero desde la app: no hay trigger que la imponga a quien llame directo a la API. Se sugiere agregarlo en el Hito 2B.
-  2. "En camino" pasó de amarillo a rojo en toda la app, según la definición de este hito.
-  3. "Listos para producir" incluye pedidos ya en producción que tengan otra partida en verde sin iniciar.
-  4. "Marcar terminado" se habilita después de "Iniciar trabajo". Un trabajo terminado por error se reabre con "Reportar problema".
-  5. `admin` y `encargado_taller` no ven el nombre del cliente en `/taller` (la RPC solo responde al operario): tienen un enlace al pedido.
-  6. El operario puede iniciar aunque falte un semáforo; la pantalla le avisa.
-* **Hueco detectado:** a un pedido ya levantado no se le puede asignar un diseño si la ubicación quedó "sin diseño".
-* **Sigue pendiente de prueba manual:** celular real y subida de PDF de referencia al bucket.
+  1. `tienda` no puede cambiar diseños en `entregado`/`cancelado` desde la app, pero `partida_editable_por_tienda()` solo bloquea `en_produccion`: una llamada directa a la API sí lo permite (comprobado). Se sugiere cerrarlo en el Hito 2B junto con la Regla 4.3.
+  2. `ultima_modificacion_en` cambia con cualquier avance (iniciar, semáforos, asignación) y no cambia al subir una nueva versión vigente a la bóveda. Por sí sola no indica si la hoja impresa sigue vigente; se sugiere apoyarse en `version_orden` y "MODIFICADO" en el Hito 2B.
+  3. Cambiar el diseño no mueve el semáforo de arte: solo avisa si dice "Listo" y el diseño nuevo no tiene archivo de producción.
+  4. La Hoja de Producción de un pedido en cotización, entregado o cancelado se puede descargar, con el letrero "NO PRODUCIR".
+  5. Si el pedido no tiene precios capturados, el PDF Cliente dice "Por cotizar" y "Presupuesto por definir" en lugar de $0.00.
+  6. Los símbolos que la tipografía del PDF no tiene (por ejemplo, emojis) salen como "?".
+* **Pendiente manual de Nelson:** capturar dirección y teléfono de `Matriz` en `/admin/sucursales` (hoy vacíos: el PDF los omite), configurar `VITE_APP_URL` al conectar Vercel, y probar impresión y escaneo con celular real.

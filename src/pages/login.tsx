@@ -1,6 +1,6 @@
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { IndicadorConexion } from '@/components/indicador-conexion'
 import { MensajeError } from '@/components/mensaje-error'
 import { PantallaCargando } from '@/components/pantalla-mensaje'
@@ -11,18 +11,22 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/contexts/auth-context'
 import { supabaseConfigurado } from '@/lib/env'
 import { mensajeErrorLogin } from '@/lib/errores'
+import { PARAMETRO_SIGUIENTE, rutaSegura } from '@/lib/ruta-siguiente'
 
 export function PaginaLogin() {
   const { estado, iniciarSesion } = useAuth()
+  const [parametros] = useSearchParams()
+  const siguiente = rutaSegura(parametros.get(PARAMETRO_SIGUIENTE))
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [visible, setVisible] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Con sesión iniciada, "/" decide: pantalla por rol, cuenta inactiva o error.
+  // Con sesión iniciada, la ruta protegida decide: su pantalla, cuenta inactiva o error.
+  // Sin destino pendiente, "/" lleva a la pantalla del rol.
   if (estado !== 'sin_sesion' && !(estado === 'cargando' && enviando)) {
-    return estado === 'cargando' ? <PantallaCargando /> : <Navigate to="/" replace />
+    return estado === 'cargando' ? <PantallaCargando /> : <Navigate to={siguiente ?? '/'} replace />
   }
 
   async function enviar(evento: FormEvent) {
