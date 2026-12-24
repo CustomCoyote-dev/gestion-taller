@@ -1,0 +1,199 @@
+import { ChevronDown, CircleCheck, Upload } from 'lucide-react'
+import { useState } from 'react'
+import { BotonDescargar } from '@/components/boton-descargar'
+import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { Miniatura } from '@/components/miniatura'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { usePerfil } from '@/contexts/auth-context'
+import { nombreCliente } from '@/hooks/use-clientes'
+import { useMarcarVigente, useVersiones, type DisenoConDetalle, type VersionConAutor } from '@/hooks/use-disenos'
+import { extensionDe } from '@/lib/archivos'
+import { ETIQUETA_PONCHADOR, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { fechaHora } from '@/lib/texto'
+import { FormularioVersion } from '@/pages/boveda/formulario-version'
+import { leerParametros } from '@/pages/boveda/parametros-laser'
+import type { Servicio } from '@/types/database'
+
+export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; onCerrar: () => void }) {
+  const { rol } = usePerfil()
+  const puedeVersionar = rol === 'admin' || rol === 'encargado_taller'
+  const versiones = useVersiones(diseno.id)
+  const marcar = useMarcarVigente()
+  const [subiendo, setSubiendo] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const referencia = diseno.imagen_referencia_path
+
+  let historial
+  if (versiones.data === undefined) {
+    historial = versiones.isError ? (
+      <ListaError error={versiones.error} reintentar={() => void versiones.refetch()} />
+    ) : (
+      <ListaCargando />
+    )
+  } else if (versiones.data.length === 0) {
+    historial = (
+      <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
+        Este diseño todavía no tiene versiones de producción.
+      </p>
+    )
+  } else {
+    historial = (
+      <ul className="space-y-3">
+        {versiones.data.map((v) => (
+          <li key={v.id}>
+            <FilaVersion
+              version={v}
+              servicio={diseno.tipo_servicio}
+              onMarcar={puedeVersionar && !v.es_vigente ? () => marcar.mutate(v) : undefined}
+              marcando={marcar.isPending}
+            />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  return (
+    <Dialog open onOpenChange={(abierto) => !abierto && !ocupado && onCerrar()}>
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle className="pr-6 leading-tight break-words">{diseno.nombre_diseno}</DialogTitle>
+          <DialogDescription className="break-words">
+            {nombreCliente(diseno.clientes)} · {ETIQUETA_SERVICIO[diseno.tipo_servicio]}
+          </DialogDescription>
+        </DialogHeader>
+
+        {subiendo ? (
+          <FormularioVersion diseno={diseno} onOcupado={setOcupado} onCerrar={() => setSubiendo(false)} />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-4 rounded-md border p-3">
+              <Miniatura ruta={referencia} alt={`Referencia de ${diseno.nombre_diseno}`} className="size-24 shrink-0" />
+              <div className="min-w-0 flex-1 basis-48 space-y-2">
+                <p className="text-sm font-medium">Referencia del cliente</p>
+                {referencia ? (
+                  <BotonDescargar
+                    ruta={referencia}
+                    nombre={`${diseno.nombre_diseno} - referencia.${extensionDe(referencia)}`}
+                  >
+                    Descargar referencia
+                  </BotonDescargar>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Agrégala con “Editar” en la tarjeta del diseño.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-semibold">Historial de versiones</h3>
+              {puedeVersionar && (
+                <Button className="h-11" onClick={() => setSubiendo(true)}>
+                  <Upload aria-hidden />
+                  Subir nueva versión
+                </Button>
+              )}
+            </div>
+            {!puedeVersionar && (
+              <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
+                Aquí puedes consultar y descargar. Las versiones de producción (.EMB y vectores) las sube el Encargado de
+                Taller o un Administrador.
+              </p>
+            )}
+            {historial}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function FilaVersion({
+  version: v,
+  servicio,
+  onMarcar,
+  marcando,
+}: {
+  version: VersionConAutor
+  servicio: Servicio
+  /** Sin definir: ya es la vigente o el rol no puede cambiarla. */
+  onMarcar?: () => void
+  marcando: boolean
+}) {
+  const datos: { etiqueta: string; valor: string }[] =
+    servicio === 'bordado'
+      ? [
+          ...(v.conteo_puntadas ? [{ etiqueta: 'Puntadas', valor: v.conteo_puntadas.toLocaleString('es-MX') }] : []),
+          ...(v.ancho_valor || v.alto_valor
+            ? [{ etiqueta: 'Medidas', valor: `${v.ancho_valor ?? '—'} × ${v.alto_valor ?? '—'} ${v.unidad_medida ?? ''}` }]
+            : []),
+          ...(v.estado_ponchador !== 'no_aplica'
+            ? [{ etiqueta: 'Ponchador', valor: ETIQUETA_PONCHADOR[v.estado_ponchador] }]
+            : []),
+        ]
+      : [
+          { etiqueta: 'Vector', valor: v.vector_validado ? 'Validado' : 'Sin validar' },
+          ...leerParametros(v.perfil_material_parametros),
+        ]
+
+  return (
+    <article className="flex flex-wrap gap-4 rounded-md border p-3">
+      <Miniatura ruta={v.vista_previa_path} alt={`Vista previa de la versión ${v.numero_version}`} className="size-24 shrink-0" />
+      <div className="min-w-0 flex-1 basis-56 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="font-semibold">Versión {v.numero_version}</h4>
+          {v.es_vigente && <Badge>Vigente</Badge>}
+        </div>
+        <p className="text-sm break-all">
+          {v.archivo_produccion_nombre ?? <span className="text-muted-foreground">Sin archivo de producción</span>}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {v.perfiles_usuarios?.nombre_completo ?? 'Usuario desconocido'} · {fechaHora(v.creado_en)}
+        </p>
+        {datos.length > 0 && (
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {datos.map((d) => (
+              <div key={d.etiqueta} className="flex min-w-0 gap-1">
+                <dt className="text-muted-foreground">{d.etiqueta}:</dt>
+                <dd className="min-w-0 break-words">{d.valor}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {servicio === 'bordado' && v.secuencia_hilos && v.secuencia_hilos.length > 0 && (
+          <details className="group text-sm">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+              Secuencia de hilos ({v.secuencia_hilos.length})
+            </summary>
+            <ol className="space-y-1">
+              {v.secuencia_hilos.map((h) => (
+                <li key={h.orden}>
+                  {h.orden}. {[h.marca, h.codigo_hilo, h.nombre_color].filter(Boolean).join(' · ')}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+        {v.notas_tecnicas && <p className="text-sm break-words whitespace-pre-line">Notas: {v.notas_tecnicas}</p>}
+        <div className="flex flex-wrap gap-2">
+          {v.archivo_produccion_path && (
+            <BotonDescargar
+              ruta={v.archivo_produccion_path}
+              nombre={v.archivo_produccion_nombre ?? `version-${v.numero_version}.${extensionDe(v.archivo_produccion_path)}`}
+            >
+              Descargar
+            </BotonDescargar>
+          )}
+          {onMarcar && (
+            <Button variant="outline" className="h-11" disabled={marcando} onClick={onMarcar}>
+              <CircleCheck aria-hidden />
+              Marcar como vigente
+            </Button>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}

@@ -12,6 +12,8 @@ import { rutaInicial, SECCIONES, type RutaSeccion } from '@/lib/secciones'
 import { PaginaLogin } from '@/pages/login'
 import { PaginaPlaceholder } from '@/pages/placeholder'
 
+const PaginaClientes = lazy(() => import('@/pages/clientes'))
+const PaginaBoveda = lazy(() => import('@/pages/boveda'))
 // Solo admin las usa: se descargan al abrirlas.
 const PaginaDiagnostico = lazy(() => import('@/pages/diagnostico'))
 const PaginaUsuarios = lazy(() => import('@/pages/admin/usuarios'))
@@ -35,16 +37,8 @@ const PAGINAS: Record<RutaSeccion, ReactElement> = {
       Aquí aparecerán los trabajos asignados, listos para iniciar y reportar avance.
     </PaginaPlaceholder>
   ),
-  '/clientes': (
-    <PaginaPlaceholder titulo="Clientes" hito="1C">
-      Aquí registrarás clientes y consultarás sus datos.
-    </PaginaPlaceholder>
-  ),
-  '/boveda': (
-    <PaginaPlaceholder titulo="Bóveda de diseños" hito="1C">
-      Aquí guardarás los logos de cada cliente y sus versiones.
-    </PaginaPlaceholder>
-  ),
+  '/clientes': <PaginaClientes />,
+  '/boveda': <PaginaBoveda />,
   '/admin/usuarios': <PaginaUsuarios />,
   '/admin/sucursales': <PaginaSucursales />,
   '/diagnostico': <PaginaDiagnostico />,

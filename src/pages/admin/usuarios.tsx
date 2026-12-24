@@ -16,12 +16,9 @@ import { useSucursales } from '@/hooks/use-sucursales'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTACION, ETIQUETA_ROL } from '@/lib/etiquetas'
 import { supabase } from '@/lib/supabase'
+import { sinAcentos } from '@/lib/texto'
 import { FormularioUsuario } from '@/pages/admin/formulario-usuario'
 import type { PerfilUsuario, Rol } from '@/types/database'
-
-function sinAcentos(texto: string) {
-  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-}
 
 export default function PaginaUsuarios() {
   const yo = usePerfil()

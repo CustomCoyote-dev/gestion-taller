@@ -1,0 +1,84 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { mensajeError } from '@/lib/errores'
+import { supabase } from '@/lib/supabase'
+import { traerTodo } from '@/lib/traer-todo'
+import type { Cliente, DisenoBoveda, VersionDiseno } from '@/types/database'
+
+type VersionResumen = Pick<
+  VersionDiseno,
+  'id' | 'numero_version' | 'es_vigente' | 'archivo_produccion_path' | 'archivo_produccion_nombre' | 'vista_previa_path'
+>
+
+export type DisenoConDetalle = DisenoBoveda & {
+  clientes: Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa'>
+  versiones_diseno: VersionResumen[]
+}
+
+export type VersionConAutor = VersionDiseno & { perfiles_usuarios: { nombre_completo: string } | null }
+
+export function useDisenos() {
+  return useQuery({
+    queryKey: ['disenos'],
+    queryFn: ({ signal }) =>
+      traerTodo<DisenoConDetalle>((desde, hasta) =>
+        supabase
+          .from('disenos_boveda')
+          .select(
+            `*,
+             clientes!inner(id, nombre_contacto, nombre_empresa),
+             versiones_diseno(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path)`,
+          )
+          // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
+          .is('eliminado_en', null)
+          .is('clientes.eliminado_en', null)
+          .order('nombre_diseno')
+          .order('id')
+          .range(desde, hasta)
+          .abortSignal(signal),
+      ),
+  })
+}
+
+export function useVersiones(disenoId: string) {
+  return useQuery({
+    queryKey: ['versiones', disenoId],
+    queryFn: async ({ signal }): Promise<VersionConAutor[]> => {
+      const { data, error } = await supabase
+        .from('versiones_diseno')
+        .select('*, perfiles_usuarios(nombre_completo)')
+        .eq('diseno_id', disenoId)
+        .order('numero_version', { ascending: false })
+        .abortSignal(signal)
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useRefrescarBoveda() {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['disenos'] }),
+      queryClient.invalidateQueries({ queryKey: ['versiones'] }),
+    ])
+}
+
+/** Único camino para cambiar la vigente: la RPC desmarca la anterior en la misma transacción. */
+export async function marcarVersionVigente(versionId: string) {
+  const { error } = await supabase.rpc('marcar_version_vigente', { p_version_id: versionId })
+  if (error) throw error
+}
+
+export function useMarcarVigente() {
+  const refrescar = useRefrescarBoveda()
+  return useMutation({
+    mutationFn: (version: Pick<VersionDiseno, 'id' | 'numero_version'>) => marcarVersionVigente(version.id),
+    onSuccess: (_, version) => {
+      toast.success(`La versión ${version.numero_version} quedó vigente`)
+      return refrescar()
+    },
+    onError: (error) => toast.error(mensajeError(error)),
+  })
+}
