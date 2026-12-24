@@ -53,6 +53,12 @@ export function enlaceWhatsApp(telefono: string | null, mensaje: string) {
   return `https://wa.me/${telefonoWhatsApp(telefono)}?text=${encodeURIComponent(mensaje)}`
 }
 
+/** Abre la app instalada en el celular, sin página intermedia. */
+export function enlaceAppWhatsApp(telefono: string | null, mensaje: string) {
+  const digitos = telefonoWhatsApp(telefono)
+  return `whatsapp://send?${digitos && `phone=${digitos}&`}text=${encodeURIComponent(mensaje)}`
+}
+
 export function enlaceCorreo(correo: string | null, asunto: string, mensaje: string) {
   const para = encodeURIComponent((correo ?? '').trim()).replace(/%40/g, '@')
   // Los programas de correo esperan saltos de línea CRLF.

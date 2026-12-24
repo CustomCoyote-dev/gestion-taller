@@ -1,10 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
-import { FileText, LoaderCircle, Mail, MessageCircle, Printer, type LucideIcon } from 'lucide-react'
+import { FileText, LoaderCircle, Mail, MessageCircle, Printer, Share2, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { env } from '@/lib/env'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
-import { descargar, enviarPorCorreo, enviarPorWhatsApp } from '@/pages/documentos/compartir'
+import {
+  compartirArchivo,
+  descargar,
+  enviarPorCorreo,
+  enviarPorWhatsApp,
+  puedeCompartirArchivo,
+} from '@/pages/documentos/compartir'
 import type { DatosCliente } from '@/pages/documentos/datos'
 
 /** Lo que entrega cada generador. */
@@ -27,17 +33,28 @@ async function cargar<T>(modulo: Promise<T>): Promise<T> {
   }
 }
 
-const ACCIONES_CLIENTE = [
+type AccionCliente = {
+  texto: string
+  icono: LucideIcon
+  entregar: (documento: DocumentoCliente) => unknown
+  /** En celular ocupa todo el renglón. */
+  ancho?: boolean
+}
+
+const ACCIONES_CLIENTE: AccionCliente[] = [
   { texto: 'WhatsApp', icono: MessageCircle, entregar: enviarPorWhatsApp },
   { texto: 'Correo', icono: Mail, entregar: enviarPorCorreo },
-  { texto: 'Descargar PDF Cliente', icono: FileText, entregar: descargar },
-] as const
+  ...(puedeCompartirArchivo()
+    ? [{ texto: 'Compartir con PDF adjunto', icono: Share2, entregar: (d: DocumentoCliente) => compartirArchivo(d), ancho: true }]
+    : []),
+  { texto: 'Descargar PDF Cliente', icono: FileText, entregar: descargar, ancho: true },
+]
 
 /** Lleva precios: solo para admin y tienda. */
 export function AccionesHojaCliente({ pedidoId }: { pedidoId: string }) {
   const crear = useMutation({
     networkMode: 'always',
-    mutationFn: async (_accion: (typeof ACCIONES_CLIENTE)[number]) =>
+    mutationFn: async (_accion: AccionCliente) =>
       (await cargar(import('@/pages/documentos/generar-cliente'))).generarHojaCliente(pedidoId),
     onSuccess: (documento, { entregar }) => {
       avisarImagenes(documento)
@@ -49,7 +66,7 @@ export function AccionesHojaCliente({ pedidoId }: { pedidoId: string }) {
   return (
     <div role="group" aria-label="Hoja del cliente" className="w-full space-y-2 rounded-md border p-3 sm:w-auto">
       <p className="text-sm font-medium">Enviar hoja al cliente</p>
-      <div className="grid grid-cols-2 gap-2 sm:flex">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {ACCIONES_CLIENTE.map((accion) => {
           const enCurso = crear.isPending && crear.variables === accion
           const Icono = accion.icono
@@ -57,7 +74,7 @@ export function AccionesHojaCliente({ pedidoId }: { pedidoId: string }) {
             <Button
               key={accion.texto}
               variant="outline"
-              className="h-12 last:col-span-2"
+              className={accion.ancho ? 'col-span-2 h-12' : 'h-12'}
               disabled={crear.isPending}
               onClick={() => crear.mutate(accion)}
             >

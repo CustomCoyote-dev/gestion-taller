@@ -1,6 +1,13 @@
 import { toast } from 'sonner'
 import type { Documento, DocumentoCliente } from '@/pages/documentos/botones'
-import { asuntoCliente, enlaceCorreo, enlaceWhatsApp, mensajeCliente, telefonoWhatsApp } from '@/pages/documentos/mensaje-cliente'
+import {
+  asuntoCliente,
+  enlaceAppWhatsApp,
+  enlaceCorreo,
+  enlaceWhatsApp,
+  mensajeCliente,
+  telefonoWhatsApp,
+} from '@/pages/documentos/mensaje-cliente'
 
 const DURACION = 15_000
 
@@ -16,27 +23,21 @@ export function descargar({ archivo, nombre }: Documento) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export function enviarPorWhatsApp(documento: DocumentoCliente) {
-  return enviar(documento, () => porWhatsAppWeb(documento))
-}
-
-export function enviarPorCorreo(documento: DocumentoCliente) {
-  return enviar(documento, () => porMailto(documento))
-}
+const esTactil = () => window.matchMedia('(pointer: coarse)').matches
 
 /**
- * En celular o tableta, el menú del sistema adjunta el PDF. Chrome y Safari de
- * escritorio también saben compartir archivos, pero ahí conviene abrir directo
- * el chat o el correo del cliente.
+ * Solo celular o tableta. El menú del sistema es la única forma de mandar el PDF
+ * ya adjunto: un enlace abre WhatsApp o el correo, pero no lleva archivos.
  */
-async function enviar(documento: DocumentoCliente, sinAdjuntar: () => void, reintento = false): Promise<void> {
-  const archivo = new File([documento.archivo], documento.nombre, { type: 'application/pdf' })
-  const tactil = window.matchMedia('(pointer: coarse)').matches
-  if (!tactil || !navigator.canShare?.({ files: [archivo] })) return sinAdjuntar()
+export function puedeCompartirArchivo() {
+  const muestra = new File([''], 'hoja.pdf', { type: 'application/pdf' })
+  return esTactil() && !!navigator.canShare?.({ files: [muestra] })
+}
 
+export async function compartirArchivo(documento: DocumentoCliente, reintento = false): Promise<void> {
   try {
     await navigator.share({
-      files: [archivo],
+      files: [new File([documento.archivo], documento.nombre, { type: 'application/pdf' })],
       title: asuntoCliente(documento.datos),
       text: mensajeCliente(documento.datos),
     })
@@ -49,44 +50,56 @@ async function enviar(documento: DocumentoCliente, sinAdjuntar: () => void, rein
       toast.info('El PDF está listo para enviarse', {
         duration: Infinity,
         closeButton: true,
-        action: { label: 'Compartir', onClick: () => void enviar(documento, sinAdjuntar, true) },
+        action: { label: 'Compartir', onClick: () => void compartirArchivo(documento, true) },
       })
       return
     }
-    sinAdjuntar()
+    descargar(documento)
+    toast.info('No se pudo abrir el menú de compartir. El PDF se descargó')
   }
 }
 
-function porWhatsAppWeb(documento: DocumentoCliente) {
+export function enviarPorWhatsApp(documento: DocumentoCliente) {
   const { telefono } = documento.datos.cliente
-  const url = enlaceWhatsApp(telefono, mensajeCliente(documento.datos))
+  const mensaje = mensajeCliente(documento.datos)
+  const url = enlaceWhatsApp(telefono, mensaje)
   descargar(documento)
 
   const aviso = telefonoWhatsApp(telefono)
     ? 'El PDF se descargó. Adjúntalo en el chat de WhatsApp'
     : 'El PDF se descargó. El cliente no tiene teléfono: elige el contacto en WhatsApp y adjúntalo'
+  const abrirEnlace = { label: 'Abrir WhatsApp', onClick: () => window.open(url, '_blank', 'noopener') }
+
+  if (esTactil()) {
+    // Abre la app sin pasar por la página de wa.me ni salir del pedido.
+    window.location.href = enlaceAppWhatsApp(telefono, mensaje)
+    // El navegador no avisa si la app no abrió: el botón queda como respaldo.
+    toast.success(aviso, { duration: Infinity, closeButton: true, action: abrirEnlace })
+    return
+  }
   // Con 'noopener', window.open siempre devuelve null y no se sabría si se bloqueó.
   const ventana = window.open(url, '_blank')
   if (ventana) {
     ventana.opener = null
     toast.success(aviso, { duration: DURACION })
   } else {
-    toast.info(aviso, {
-      duration: Infinity,
-      closeButton: true,
-      action: { label: 'Abrir WhatsApp', onClick: () => window.open(url, '_blank', 'noopener') },
-    })
+    toast.info(aviso, { duration: Infinity, closeButton: true, action: abrirEnlace })
   }
 }
 
-function porMailto(documento: DocumentoCliente) {
+export function enviarPorCorreo(documento: DocumentoCliente) {
   const { datos } = documento
+  const abrir = () => {
+    window.location.href = enlaceCorreo(datos.cliente.correo, asuntoCliente(datos), mensajeCliente(datos))
+  }
   descargar(documento)
-  window.location.href = enlaceCorreo(datos.cliente.correo, asuntoCliente(datos), mensajeCliente(datos))
+  abrir()
   toast.success(
     datos.cliente.correo
       ? 'El PDF se descargó. Adjúntalo en el correo que se abrió'
       : 'El PDF se descargó. El cliente no tiene correo: escribe el destinatario y adjúntalo',
-    { duration: DURACION },
+    esTactil()
+      ? { duration: Infinity, closeButton: true, action: { label: 'Abrir correo', onClick: abrir } }
+      : { duration: DURACION },
   )
 }
