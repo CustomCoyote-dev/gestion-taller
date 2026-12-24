@@ -204,7 +204,7 @@ function EditorUbicacion({
               diseno
                 ? vigente
                   ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
-                  : 'Este diseño aún no tiene versión vigente. Su nombre quedará anotado en las instrucciones.'
+                  : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
                 : disenos.length === 0
                   ? `Este cliente no tiene diseños de ${ETIQUETA_SERVICIO[partida.servicio].toLowerCase()}. Puedes crear uno o dejarlo pendiente.`
                   : 'Puedes dejarlo pendiente si el cliente aún no lo entrega.'

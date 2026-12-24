@@ -190,7 +190,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 ### 3.12 `ubicaciones_partida` (hija de `partidas_pedido`)
 * `id`, `partida_id` (UUID, FK → `partidas_pedido.id` ON DELETE CASCADE)
 * `ubicacion` (TEXT NOT NULL — *Pecho izquierdo, Espalda, Manga derecha, Frente gorra, Lateral termo*, etc.)
-* `version_diseno_id` (UUID, FK → `versiones_diseno.id`)
+* `diseno_id` (UUID, FK → `disenos_boveda.id` — diseño elegido, aunque aún no tenga versión de producción)
+* `version_diseno_id` (UUID, FK → `versiones_diseno.id` — versión vigente al levantar el pedido, si existía)
 * `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `cm` | `in`)
 * `instrucciones_especificas` (TEXT — estabilizador/backing, rotación, distancia desde cuello)
 

@@ -96,19 +96,16 @@ export async function prepararPedido(
       const idsUbicacion = idsEnOrden(p.ubicaciones.length)
       return p.ubicaciones.map((u, j) => {
         const version = versionVigente(disenos, u.disenoId)
-        const diseno = disenos.find((d) => d.id === u.disenoId)
-        // La tabla solo enlaza versiones. Sin versión vigente, el nombre del
-        // diseño elegido se perdería si no quedara escrito aquí.
-        const pendiente = diseno && !version ? `Diseño de la bóveda: ${diseno.nombre_diseno} (aún sin versión vigente)` : null
         return {
           id: idsUbicacion[j],
           partida_id: ids[i],
           ubicacion: u.ubicacion.trim(),
+          diseno_id: u.disenoId || null,
           version_diseno_id: version?.id ?? null,
           ancho_solicitado: u.ancho ? aNumero(u.ancho) : null,
           alto_solicitado: u.alto ? aNumero(u.alto) : null,
           unidad_medida: u.unidad,
-          instrucciones_especificas: [pendiente, textoONulo(u.instrucciones)].filter(Boolean).join('\n') || null,
+          instrucciones_especificas: textoONulo(u.instrucciones),
         }
       })
     }),

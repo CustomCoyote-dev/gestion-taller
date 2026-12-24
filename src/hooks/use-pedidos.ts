@@ -53,16 +53,14 @@ type VersionArchivos = Pick<
 >
 
 export type UbicacionDetalle = UbicacionPartida & {
-  versiones_diseno:
-    | (VersionArchivos & {
-        disenos_boveda: {
-          nombre_diseno: string
-          imagen_referencia_path: string | null
-          /** La vigente de hoy: puede ser más nueva que la ligada al levantar el pedido. */
-          vigentes: VersionArchivos[]
-        } | null
-      })
-    | null
+  /** `null` si no se eligió, o si se eliminó de la bóveda y el usuario no es admin. */
+  disenos_boveda: {
+    nombre_diseno: string
+    imagen_referencia_path: string | null
+    /** La vigente de hoy: puede ser más nueva que la ligada al levantar el pedido. */
+    vigentes: VersionArchivos[]
+  } | null
+  versiones_diseno: Pick<VersionDiseno, 'id' | 'numero_version'> | null
 }
 
 export type PartidaDetalle = PartidaPedido & {
@@ -93,13 +91,14 @@ export function usePedido(id: string) {
            partidas_pedido(*,
              partidas_precios(*),
              ubicaciones_partida(*,
-               versiones_diseno(${ARCHIVOS},
-                 disenos_boveda(nombre_diseno, imagen_referencia_path, vigentes:versiones_diseno(${ARCHIVOS})))))`,
+               versiones_diseno(id, numero_version),
+               disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
+                 vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(${ARCHIVOS}))))`,
         )
         .eq('id', id)
         .is('eliminado_en', null)
         .is('partidas_pedido.eliminado_en', null)
-        .eq('partidas_pedido.ubicaciones_partida.versiones_diseno.disenos_boveda.vigentes.es_vigente', true)
+        .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
         .order('creado_en', { referencedTable: 'partidas_pedido' })
         .order('id', { referencedTable: 'partidas_pedido' })
         .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })

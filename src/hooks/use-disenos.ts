@@ -27,7 +27,7 @@ export function useDisenos() {
           .select(
             `*,
              clientes!inner(id, nombre_contacto, nombre_empresa),
-             versiones_diseno(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path)`,
+             versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path)`,
           )
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
           .is('eliminado_en', null)

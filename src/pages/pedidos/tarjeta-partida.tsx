@@ -101,14 +101,14 @@ function DesgloseTallas({ matriz }: { matriz: MatrizTallasColores | null }) {
 
 function Ubicacion({ ubicacion: u }: { ubicacion: UbicacionDetalle }) {
   const ligada = u.versiones_diseno
-  const diseno = ligada?.disenos_boveda
+  const diseno = u.disenos_boveda
   const vigente = diseno?.vigentes[0]
   const nombre = diseno?.nombre_diseno ?? 'diseño'
 
   return (
     <article className="flex h-full flex-wrap gap-3 rounded-md border p-3">
       <Miniatura
-        ruta={vigente?.vista_previa_path ?? ligada?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
+        ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
         alt={`Vista de ${nombre}`}
         className="size-24 shrink-0"
       />
@@ -119,16 +119,17 @@ function Ubicacion({ ubicacion: u }: { ubicacion: UbicacionDetalle }) {
             {u.ancho_solicitado ?? '—'} × {u.alto_solicitado ?? '—'} {u.unidad_medida} (ancho × alto)
           </p>
         )}
-        {ligada ? (
+        {u.diseno_id ? (
           <p className="break-words">
             {diseno?.nombre_diseno ?? 'Diseño eliminado de la bóveda'}
             {vigente && ` · v${vigente.numero_version} vigente`}
-            {vigente && vigente.id !== ligada.id && (
+            {diseno && !vigente && ' · Aún sin versión de producción'}
+            {vigente && ligada && vigente.id !== ligada.id && (
               <span className="text-muted-foreground"> (el pedido se levantó con la v{ligada.numero_version})</span>
             )}
           </p>
         ) : (
-          <p className="text-muted-foreground">Sin versión de diseño ligada</p>
+          <p className="text-muted-foreground">Sin diseño todavía</p>
         )}
         {u.instrucciones_especificas && (
           <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>

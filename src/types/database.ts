@@ -241,6 +241,9 @@ export type UbicacionPartida = {
   id: string
   partida_id: string
   ubicacion: string
+  /** Diseño elegido, aunque aún no tenga versión de producción. */
+  diseno_id: string | null
+  /** Vigente al levantar el pedido; la base la mantiene acorde con `diseno_id`. */
   version_diseno_id: string | null
   ancho_solicitado: number | null
   alto_solicitado: number | null
@@ -342,6 +345,7 @@ export type Database = {
         'partida_id' | 'ubicacion',
         [
           Relacion<'ubicaciones_partida_partida_id_fkey', 'partida_id', 'partidas_pedido'>,
+          Relacion<'ubicaciones_partida_diseno_id_fkey', 'diseno_id', 'disenos_boveda'>,
           Relacion<'ubicaciones_partida_version_diseno_id_fkey', 'version_diseno_id', 'versiones_diseno'>,
         ]
       >
