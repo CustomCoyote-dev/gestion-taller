@@ -2,7 +2,7 @@ import { pdf } from '@react-pdf/renderer'
 import { ErrorUsuario } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
-import type { Documento } from '@/pages/documentos/botones'
+import type { DocumentoCliente } from '@/pages/documentos/botones'
 import { desglosar, imprimible, textoMedidas, type DatosCliente } from '@/pages/documentos/datos'
 import { HojaCliente } from '@/pages/documentos/hoja-cliente'
 import { crearCargador } from '@/pages/documentos/imagenes'
@@ -61,7 +61,7 @@ async function leer(pedidoId: string): Promise<Fila> {
   return data
 }
 
-export async function generarHojaCliente(pedidoId: string): Promise<Documento> {
+export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCliente> {
   const pedido = await leer(pedidoId)
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que cotizar')
   const { imagen, logo, faltantes } = crearCargador()
@@ -125,5 +125,6 @@ export async function generarHojaCliente(pedidoId: string): Promise<Documento> {
     archivo: await pdf(<HojaCliente datos={imprimible(datos)} />).toBlob(),
     nombre: `${pedido.folio} - Especificaciones y presupuesto.pdf`,
     imagenesFaltantes: faltantes(),
+    datos,
   }
 }

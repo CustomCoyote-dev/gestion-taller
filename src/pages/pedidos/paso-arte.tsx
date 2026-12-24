@@ -15,7 +15,7 @@ import {
   estadoArteDe,
   totalPiezas,
   ubicacionNueva,
-  UBICACIONES_SUGERIDAS,
+  ubicacionesSugeridas,
   type PartidaBorrador,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
@@ -151,6 +151,7 @@ function EditorUbicacion({
   onQuitar?: () => void
 }) {
   const idLista = useId()
+  const sugeridas = ubicacionesSugeridas(partida.tipo, partida.servicio)
   const diseno = disenos.find((d) => d.id === u.disenoId)
   const vigente = diseno?.versiones_diseno.find((v) => v.es_vigente)
 
@@ -164,7 +165,7 @@ function EditorUbicacion({
                 {...a}
                 list={idLista}
                 autoComplete="off"
-                placeholder={partida.servicio === 'bordado' ? 'Ej. Pecho izquierdo' : 'Ej. Lateral termo'}
+                placeholder={`Ej. ${sugeridas[0]}`}
                 className="h-11"
                 value={u.ubicacion}
                 onChange={(e) => onCambiar({ ubicacion: e.target.value })}
@@ -172,7 +173,7 @@ function EditorUbicacion({
             )}
           </Campo>
           <datalist id={idLista}>
-            {UBICACIONES_SUGERIDAS[partida.servicio].map((s) => (
+            {sugeridas.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>

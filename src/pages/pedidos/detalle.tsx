@@ -28,7 +28,7 @@ import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { puedeCobrar } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora, pesos, textoONulo } from '@/lib/texto'
-import { BotonHojaProduccion, BotonPdfCliente } from '@/pages/documentos/botones'
+import { AccionesHojaCliente, BotonHojaProduccion } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
@@ -177,8 +177,8 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         </div>
       </header>
 
-      <div className="flex flex-wrap gap-2">
-        {puedeCobrar(yo.rol) && <BotonPdfCliente pedidoId={pedido.id} />}
+      <div className="flex flex-wrap items-end gap-4">
+        {puedeCobrar(yo.rol) && <AccionesHojaCliente pedidoId={pedido.id} />}
         <BotonHojaProduccion pedidoId={pedido.id} />
       </div>
 

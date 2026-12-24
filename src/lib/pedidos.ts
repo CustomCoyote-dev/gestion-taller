@@ -17,9 +17,28 @@ export const TIPOS_PRODUCTO = ['Gorra', 'Camisa', 'Chamarra', 'Termo', 'Llavero'
 export const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const
 export type Talla = (typeof TALLAS)[number]
 
-export const UBICACIONES_SUGERIDAS: Record<Servicio, string[]> = {
-  bordado: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Frente gorra', 'Lateral gorra'],
-  laser: ['Lateral termo', 'Tapa termo', 'Frente llavero', 'Reverso llavero', 'Frente destapador'],
+export type TipoProducto = (typeof TIPOS_PRODUCTO)[number]
+
+const UBICACIONES_SUGERIDAS: Record<Exclude<TipoProducto, 'Otro'>, string[]> = {
+  Gorra: ['Frente', 'Lateral izquierdo', 'Lateral derecho', 'Trasera', 'Visera'],
+  Camisa: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello'],
+  Chamarra: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha'],
+  Termo: ['Frente', 'Reverso', 'Lateral', 'Tapa', '360° (alrededor)'],
+  Llavero: ['Frente', 'Reverso'],
+  Destapador: ['Frente', 'Reverso'],
+}
+
+/** Para “Otro”: no se sabe qué producto es, solo cómo se trabaja. */
+const UBICACIONES_GENERALES: Record<Servicio, string[]> = {
+  bordado: ['Frente', 'Espalda', 'Pecho izquierdo', 'Pecho derecho', 'Manga izquierda', 'Manga derecha', 'Lateral'],
+  laser: ['Frente', 'Reverso', 'Lateral', 'Tapa'],
+}
+
+/** Solo son sugerencias: siempre se puede escribir otra ubicación. */
+export function ubicacionesSugeridas(tipo: string, servicio: Servicio): string[] {
+  return tipo in UBICACIONES_SUGERIDAS
+    ? UBICACIONES_SUGERIDAS[tipo as keyof typeof UBICACIONES_SUGERIDAS]
+    : UBICACIONES_GENERALES[servicio]
 }
 
 const TASA_IVA = 0.16

@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoArchivo } from '@/components/campo-archivo'
 import { Button } from '@/components/ui/button'
@@ -26,8 +27,13 @@ import { pesos, plural } from '@/lib/texto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
 
+const ETIQUETA_MODO: Record<PartidaBorrador['modo'], string> = {
+  tallas: 'Por tallas y colores',
+  unica: 'Cantidad única',
+}
+
 /** Lo más común de cada producto; todo se puede cambiar después. */
-function valoresPorTipo(tipo: string): Partial<PartidaBorrador> {
+function valoresPorTipo(tipo: string): Partial<Pick<PartidaBorrador, 'servicio' | 'modo'>> {
   if (tipo === 'Camisa' || tipo === 'Chamarra') return { servicio: 'bordado', modo: 'tallas' }
   if (tipo === 'Gorra') return { servicio: 'bordado', modo: 'unica' }
   if (tipo === 'Otro') return {}
@@ -91,6 +97,19 @@ function EditorPartida({
   const piezas = totalPiezas(p)
   const estadoPiezas = estadoPiezasDe(p)
 
+  function cambiarTipo(tipo: string) {
+    const { servicio = p.servicio, modo = p.modo } = valoresPorTipo(tipo)
+    // Cambiar el modo esconde las cantidades ya capturadas: eso lo decide el usuario.
+    const conservaModo = piezas > 0 && modo !== p.modo
+    onCambiar({ tipo, servicio, modo: conservaModo ? p.modo : modo })
+    if (conservaModo) {
+      toast.info(
+        `Conservamos las cantidades que ya capturaste. Si lo prefieres, cambia a “${ETIQUETA_MODO[modo]}”.`,
+        { id: `modo-${p.id}` },
+      )
+    }
+  }
+
   return (
     <Card className="gap-4 p-4" role="group" aria-label={`Producto ${numero}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,9 +129,7 @@ function EditorPartida({
               {...a}
               className="h-11"
               value={p.tipo}
-              onChange={(e) =>
-                onCambiar({ tipo: e.target.value, ...(piezas === 0 ? valoresPorTipo(e.target.value) : {}) })
-              }
+              onChange={(e) => cambiarTipo(e.target.value)}
             >
               {TIPOS_PRODUCTO.map((t) => (
                 <NativeSelectOption key={t} value={t}>
@@ -200,12 +217,7 @@ function EditorPartida({
       <fieldset className="min-w-0 space-y-3">
         <legend className="mb-2 text-sm font-medium">Cantidades</legend>
         <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['tallas', 'Por tallas y colores'],
-              ['unica', 'Cantidad única'],
-            ] as const
-          ).map(([modo, texto]) => (
+          {(['tallas', 'unica'] as const).map((modo) => (
             <Button
               key={modo}
               variant={p.modo === modo ? 'default' : 'outline'}
@@ -213,7 +225,7 @@ function EditorPartida({
               className="h-11"
               onClick={() => onCambiar({ modo })}
             >
-              {texto}
+              {ETIQUETA_MODO[modo]}
             </Button>
           ))}
         </div>

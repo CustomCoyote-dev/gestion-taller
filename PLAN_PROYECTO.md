@@ -12,18 +12,19 @@
 - [x] Cuenta y repositorio en **GitHub** creado y conectado localmente (`gestion-taller`, rama `main`)
 - [x] Proyecto en **Supabase** creado (entorno `pruebas`: `taller-pruebas`) y credenciales `.env.local` listas
 - [x] Usuario `admin` inicial activo y asignado a sucursal `Matriz`
-- [ ] Cuenta en **Vercel** conectada a GitHub (para despliegues automáticos de prueba)
+- [x] Cuenta en **Vercel** conectada a GitHub (`https://gestion-taller-gules.vercel.app`, `VITE_APP_URL` configurada; actualmente apuntando a `taller-pruebas`)
+- [ ] Separar entorno de **producción** (`taller-produccion` en Supabase + rama `pruebas` / despliegue comercial) — **agendado al cerrar Fase 2 (después de 2C)**
 
 ### Fase 1 — Núcleo Operativo
 - [x] **Hito 1A:** Cimientos del proyecto (Vite + React + TS + Tailwind + shadcn/ui + PWA) + Migraciones SQL completas (tablas, secuencias, triggers, Storage privado y RLS) — **APROBADO**
 - [x] **Hito 1B:** Autenticación, protección por roles, layout responsivo + Edge Function `crear-usuario` y panel de usuarios y sucursales — **APROBADO**
 - [x] **Hito 1C:** Módulo de Clientes + Bóveda de Diseños (versionado único `.EMB`/vectores, compresión de imágenes y URLs firmadas) — **APROBADO**
 - [x] **Hito 1D:** Asistente de Nuevo Pedido (Wizard 4 pasos) + Registro de pagos/anticipos + Bitácora de actividad — **APROBADO**
-- [x] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios) — **APROBADO** *(pendiente validación manual en celular real, subida de PDF y conexión de Vercel por Nelson)*
+- [x] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios) — **APROBADO**
 
 ### Fase 2 — Documentos, Candados y Control de Piso
-- [ ] **Hito 2A:** Ajuste asignar diseño a ubicación existente + PDF Hoja de Cliente (Presupuesto) + PDF Hoja de Producción (con QR inteligente `/qr/pedido/:id` y control de vigencia) — **CONSTRUIDO, pendiente de revisión**
-- [ ] **Hito 2B:** Release Gate, congelamiento *En producción*, Solicitudes de Cambio con alerta "MODIFICADO" + trigger en BD para Regla 4.3 (no pasar a `listo_entrega`/`entregado` con partidas sin terminar)
+- [x] **Hito 2A:** Ajuste asignar diseño a ubicación existente + PDF Hoja de Cliente (Presupuesto) + PDF Hoja de Producción (con QR inteligente `/qr/pedido/:id` y control de vigencia) — **APROBADO**
+- [ ] **Hito 2B:** Release Gate estricto, congelamiento en producción y estados cerrados (`pedido/partida_editable_por_tienda`), Solicitudes de Cambio con alerta "MODIFICADO" + `version_orden`, y trigger en BD para Regla 4.3
 - [ ] **Hito 2C:** Ficha para ponchador externo, alertas de retraso, verificación de primera pieza, listas de nombres + gestión de contraseñas y correos en panel de usuarios
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal
@@ -75,17 +76,15 @@
 * **Resolución del hueco "ubicación sin diseño":** Se integra como **Bloque 0 del Hito 2A** (antes de los PDFs) para poder asignar/cambiar diseño en pedidos ya levantados (`admin` y `encargado_taller` siempre, registrando en bitácora si está `en_produccion`; `tienda` solo si no está `en_produccion` por Regla 4.4; `operario` nunca).
 * **Pendiente manual de Nelson (cierre de Fase 1):** probar Modo Taller en celular real, subir un PDF de referencia a la bóveda y conectar Vercel.
 
-### Entrega Hito 2A — PENDIENTE DE REVISIÓN (escrito por Claude)
-* **Bloque 0:** "Asignar / Cambiar diseño" por ubicación en `/pedidos/:id` y `/pizarron`, con alta de diseño sin salir. El estado se vuelve a leer al guardar. En `en_produccion` registra `edicion_produccion` con datos anteriores y nuevos. Sin migraciones nuevas.
-* **Bloque 1:** `src/lib/taller-info.ts` (nombre, logo y aviso), dirección y teléfono desde la sucursal de origen, y `VITE_APP_URL` opcional.
-* **Bloque 2:** `/qr/pedido/:id` según el rol y login con `?siguiente=` (solo rutas internas). Con el botón "Cerrar sesión" no se conserva la pantalla, para que no la herede el siguiente usuario del equipo. Se agregó `vercel.json`: sin él, abrir directo la dirección del QR daría 404 en Vercel.
-* **Bloque 3:** `src/pages/documentos/` con `@react-pdf/renderer` y `qrcode`, en un chunk aparte (1.3 MB, 474 KB comprimido) que solo se descarga al generar. La Hoja de Producción tiene su propia consulta sin tablas de dinero ni fiscales, y sus tipos rechazan esos campos al compilar.
-* **Probado en `taller-pruebas`** con cuentas temporales de los 4 roles y un pedido mixto (todo ya borrado): permisos por rol y estado, ambos PDF revisados visualmente, QR leído desde el PDF, y `/qr` con 0, 1 y 2 partidas, con y sin sesión.
-* **Decisiones por validar:**
-  1. `tienda` no puede cambiar diseños en `entregado`/`cancelado` desde la app, pero `partida_editable_por_tienda()` solo bloquea `en_produccion`: una llamada directa a la API sí lo permite (comprobado). Se sugiere cerrarlo en el Hito 2B junto con la Regla 4.3.
-  2. `ultima_modificacion_en` cambia con cualquier avance (iniciar, semáforos, asignación) y no cambia al subir una nueva versión vigente a la bóveda. Por sí sola no indica si la hoja impresa sigue vigente; se sugiere apoyarse en `version_orden` y "MODIFICADO" en el Hito 2B.
-  3. Cambiar el diseño no mueve el semáforo de arte: solo avisa si dice "Listo" y el diseño nuevo no tiene archivo de producción.
-  4. La Hoja de Producción de un pedido en cotización, entregado o cancelado se puede descargar, con el letrero "NO PRODUCIR".
-  5. Si el pedido no tiene precios capturados, el PDF Cliente dice "Por cotizar" y "Presupuesto por definir" en lugar de $0.00.
-  6. Los símbolos que la tipografía del PDF no tiene (por ejemplo, emojis) salen como "?".
-* **Pendiente manual de Nelson:** capturar dirección y teléfono de `Matriz` en `/admin/sucursales` (hoy vacíos: el PDF los omite), configurar `VITE_APP_URL` al conectar Vercel, y probar impresión y escaneo con celular real.
+### Revisión Hito 2A — APROBADO (sin correcciones bloqueantes)
+* **Bloque 0 (asignar/cambiar diseño):** Implementado en `/pedidos/:id` y `/pizarron` con relectura de estado antes de guardar y registro automático `edicion_produccion` en bitácora si está `en_produccion`.
+* **Ruta QR y seguridad (`qr-pedido.tsx`, `ruta-siguiente.ts`, `vercel.json`):** Excelente protección contra redirecciones abiertas en `rutaSegura()`, redirección limpia tras login y `vercel.json` evitando 404 en enlaces directos de QR.
+* **PDFs (`src/pages/documentos/`):** Carga diferida en chunk separado y blindaje de privacidad en tiempo de compilación (`SinDatosSensibles` en `datos.ts`) para la Hoja de Producción.
+* **Las 6 decisiones planteadas por Claude fueron validadas y aprobadas:**
+  1. Cerrar `pedido_editable_por_tienda()` / `partida_editable_por_tienda()` para bloquear también estados posteriores/cerrados (`control_calidad`, `listo_entrega`, `entregado`, `cancelado`) en el **Hito 2B**.
+  2. Usar `version_orden` y `tiene_cambios_pendientes` ("MODIFICADO") como indicador real de vigencia de la hoja impresa en el **Hito 2B**.
+  3. Cambiar diseño no altera `estado_arte` automáticamente (solo avisa si estaba "Listo" sin archivo): aprobado.
+  4. Hoja de Producción en cotización/entregado/cancelado con aviso "NO PRODUCIR": aprobado.
+  5. "Por cotizar" / "Presupuesto por definir" si no hay precios: aprobado.
+  6. Caracteres fuera de Windows-1252 como `?`: aprobado.
+* **Pendiente manual de Nelson:** capturar dirección y teléfono de `Matriz` en `/admin/sucursales`, imprimir Hoja de Producción y escanear QR en celular real, probar Modo Taller en celular real y subir un PDF de referencia a la bóveda.

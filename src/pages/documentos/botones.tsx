@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { FileText, LoaderCircle, Printer, type LucideIcon } from 'lucide-react'
+import { FileText, LoaderCircle, Mail, MessageCircle, Printer, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { env } from '@/lib/env'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
+import { descargar, enviarPorCorreo, enviarPorWhatsApp } from '@/pages/documentos/compartir'
+import type { DatosCliente } from '@/pages/documentos/datos'
 
 /** Lo que entrega cada generador. */
 export type Documento = {
@@ -13,17 +15,8 @@ export type Documento = {
   imagenesFaltantes: number
 }
 
-function descargar({ archivo, nombre }: Documento) {
-  const url = URL.createObjectURL(archivo)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = nombre
-  document.body.append(enlace)
-  enlace.click()
-  enlace.remove()
-  // Safari lee el archivo después del clic.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
+/** Con los datos del PDF, para que el mensaje al cliente diga lo mismo. */
+export type DocumentoCliente = Documento & { datos: DatosCliente }
 
 /** La librería de PDF se descarga hasta que alguien genera un documento. */
 async function cargar<T>(modulo: Promise<T>): Promise<T> {
@@ -34,14 +27,54 @@ async function cargar<T>(modulo: Promise<T>): Promise<T> {
   }
 }
 
-export function BotonPdfCliente({ pedidoId }: { pedidoId: string }) {
+const ACCIONES_CLIENTE = [
+  { texto: 'WhatsApp', icono: MessageCircle, entregar: enviarPorWhatsApp },
+  { texto: 'Correo', icono: Mail, entregar: enviarPorCorreo },
+  { texto: 'Descargar PDF Cliente', icono: FileText, entregar: descargar },
+] as const
+
+/** Lleva precios: solo para admin y tienda. */
+export function AccionesHojaCliente({ pedidoId }: { pedidoId: string }) {
+  const crear = useMutation({
+    networkMode: 'always',
+    mutationFn: async (_accion: (typeof ACCIONES_CLIENTE)[number]) =>
+      (await cargar(import('@/pages/documentos/generar-cliente'))).generarHojaCliente(pedidoId),
+    onSuccess: (documento, { entregar }) => {
+      avisarImagenes(documento)
+      // Sin esperar: el menú de compartir puede quedarse abierto.
+      void entregar(documento)
+    },
+    onError: (error) => toast.error(mensajeError(error)),
+  })
   return (
-    <BotonDocumento
-      icono={FileText}
-      texto="Descargar PDF Cliente"
-      generar={async () => (await cargar(import('@/pages/documentos/generar-cliente'))).generarHojaCliente(pedidoId)}
-    />
+    <div role="group" aria-label="Hoja del cliente" className="w-full space-y-2 rounded-md border p-3 sm:w-auto">
+      <p className="text-sm font-medium">Enviar hoja al cliente</p>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+        {ACCIONES_CLIENTE.map((accion) => {
+          const enCurso = crear.isPending && crear.variables === accion
+          const Icono = accion.icono
+          return (
+            <Button
+              key={accion.texto}
+              variant="outline"
+              className="h-12 last:col-span-2"
+              disabled={crear.isPending}
+              onClick={() => crear.mutate(accion)}
+            >
+              {enCurso ? <LoaderCircle className="animate-spin" aria-hidden /> : <Icono aria-hidden />}
+              {enCurso ? 'Generando PDF…' : accion.texto}
+            </Button>
+          )
+        })}
+      </div>
+    </div>
   )
+}
+
+function avisarImagenes({ imagenesFaltantes }: Documento) {
+  if (imagenesFaltantes > 0) {
+    toast.warning('El PDF se generó, pero alguna imagen no se pudo cargar. Revísalo antes de usarlo')
+  }
 }
 
 export function BotonHojaProduccion({ pedidoId }: { pedidoId: string }) {
@@ -80,9 +113,7 @@ function BotonDocumento({
     mutationFn: generar,
     onSuccess: (documento) => {
       descargar(documento)
-      if (documento.imagenesFaltantes > 0) {
-        toast.warning('El PDF se generó, pero alguna imagen no se pudo cargar. Revísalo antes de usarlo')
-      }
+      avisarImagenes(documento)
       alTerminar?.()
     },
     onError: (error) => toast.error(mensajeError(error)),
