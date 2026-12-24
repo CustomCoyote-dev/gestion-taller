@@ -1,0 +1,49 @@
+export type EstadoVariable = 'ok' | 'faltante' | 'invalida'
+
+export interface DiagnosticoVariable {
+  estado: EstadoVariable
+  /** Explicación para mostrar en pantalla. Nunca incluye el valor. */
+  mensaje: string
+}
+
+const url = (import.meta.env.VITE_SUPABASE_URL ?? '').trim()
+const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim()
+
+function revisarUrl(valor: string): DiagnosticoVariable {
+  if (!valor) return { estado: 'faltante', mensaje: 'Falta definirla en .env.local' }
+  if (!URL.canParse(valor) || !/^https?:$/.test(new URL(valor).protocol)) {
+    return { estado: 'invalida', mensaje: 'No es una dirección web válida' }
+  }
+  return { estado: 'ok', mensaje: 'Configurada' }
+}
+
+function esClaveSecreta(valor: string): boolean {
+  if (valor.startsWith('sb_secret_')) return true
+  try {
+    const cuerpo = valor.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(cuerpo)).role === 'service_role'
+  } catch {
+    return false
+  }
+}
+
+function revisarClave(valor: string): DiagnosticoVariable {
+  if (!valor) return { estado: 'faltante', mensaje: 'Falta definirla en .env.local' }
+  if (esClaveSecreta(valor)) {
+    return {
+      estado: 'invalida',
+      mensaje: 'Es una clave secreta. Quítala, revócala en Supabase y usa la clave pública (anon)',
+    }
+  }
+  return { estado: 'ok', mensaje: 'Configurada' }
+}
+
+export const diagnosticoEnv = {
+  url: revisarUrl(url),
+  anonKey: revisarClave(anonKey),
+}
+
+export const supabaseConfigurado =
+  diagnosticoEnv.url.estado === 'ok' && diagnosticoEnv.anonKey.estado === 'ok'
+
+export const env = { url, anonKey }

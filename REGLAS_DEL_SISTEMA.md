@@ -1,0 +1,290 @@
+# Documento Maestro de Especificación (`REGLAS_DEL_SISTEMA.md`)
+**Sistema de Gestión de Pedidos, Producción y Bóveda de Diseños (Bordado y Grabado Láser)**
+
+> **Cómo usar este documento:** Este archivo es la fuente única de verdad del proyecto. Cada vez que un agente de desarrollo (Claude) construya o modifique un módulo, debe leer este documento y ceñirse **estrictamente al Hito / Fase solicitada** sin alterar reglas de negocio, esquema de seguridad ni módulos fuera de alcance.
+
+---
+
+## 1. Resumen Ejecutivo y Arquitectura Técnica
+
+### Propósito del sistema
+Eliminar la pérdida de información ("teléfono descompuesto") entre mostrador (turnos rotativos), encargado de taller, ponchador externo y operarios de máquina mediante un **registro único vivo** del cual nacen automáticamente la cotización del cliente, la hoja de producción y el control de versiones de archivos.
+
+### Servicios que cubre el taller
+* **Bordado personalizado:** Gorras, camisas, chamarras y prendas textiles.
+* **Grabado láser:** Termos, llaveros, destapadores y promocionales rígidos.
+
+### Stack tecnológico fijo (Nube administrada, cero mantenimiento de servidor)
+* **Frontend:** **Vite + React + TypeScript + Tailwind CSS + shadcn/ui + React Router + TanStack Query**.
+* **PWA:** `vite-plugin-pwa` (instalable en iOS, Android, Windows y Mac, con indicador claro de pérdida de conexión).
+* **Compresión de imágenes en cliente:** Compresión automática en el navegador antes de subir fotos de productos/referencias (máx. 1200 px de lado mayor, formato WebP/JPEG, ~300 KB máx.) para proteger la cuota de almacenamiento.
+* **Backend, Base de Datos, Autenticación y Almacenamiento:** **Supabase** (PostgreSQL + Auth + Storage privado con URLs firmadas + Edge Functions para creación de usuarios).
+* **Alojamiento Web:** **Vercel** con dos entornos obligatorios: `pruebas` (preview/staging) y `producción`.
+* **Preparación multi-sucursal:** La base de datos incluye la tabla `sucursales` desde el día uno. Mientras opere un solo local, el selector de sucursal permanece oculto en la interfaz y asigna por defecto la sucursal principal (`Matriz`).
+
+---
+
+## 2. Roles de Usuario y Matriz de Seguridad (RBAC + RLS)
+
+Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)** activado. Ningún dato de cliente, presupuesto o archivo `.EMB` debe ser accesible públicamente sin sesión iniciada (salvo una vista acotada por token único para aprobación del cliente si se habilita en Fase 2).
+
+> **Regla crítica de blindaje de columnas:** En PostgreSQL, RLS filtra filas, no columnas. Por ello, los datos fiscales (`clientes_fiscales`) y los datos económicos (`pedidos_financiero`, `partidas_precios`, `pagos_pedido`) viven en **tablas separadas** con políticas RLS propias que bloquean por completo al rol `operario`. Así es técnicamente imposible filtrar precios o RFC al navegador del operario.
+
+| Módulo / Acción | Administrador (`admin`) | Tienda / Mostrador (`tienda`) | Encargado de Taller (`encargado_taller`) | Operario (`operario`) |
+| :--- | :---: | :---: | :---: | :---: |
+| Gestionar usuarios, sucursales y catálogo base | Sí | No | No | No |
+| Ver/crear/editar clientes (datos comerciales) | Sí | Sí | Solo lectura | No (solo nombre/empresa en su orden) |
+| Ver/crear/editar datos fiscales (`clientes_fiscales`) | Sí | Sí | **Nunca** | **Nunca** |
+| Ver precios, totales, anticipos y abonos | Sí | Sí | Solo lectura (opcional) | **Nunca** |
+| Crear cotizaciones y levantar pedidos nuevos | Sí | Sí | Sí | No |
+| Editar especificaciones cuando el pedido está *En producción* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
+| Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Solo descargar vigente |
+| Gestionar Pizarrón Digital (prioridad y asignación) | Sí | Solo lectura | Sí | No |
+| Ver lista de trabajos asignados y reportar avance | Sí | No | Sí | Solo los propios |
+| Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
+
+---
+
+## 3. Modelo de Base de Datos (PostgreSQL / Supabase)
+
+> **Convenciones globales:**
+> * Todas las tablas usan `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+> * Las tablas principales (`clientes`, `disenos_boveda`, `pedidos`, `partidas_pedido`) incluyen `eliminado_en TIMESTAMPTZ NULL` para **borrado lógico** exclusivo de `admin`. Las consultas estándar filtran `eliminado_en IS NULL`.
+> * Todas las fechas/horas usan `TIMESTAMPTZ DEFAULT now()`.
+
+### 3.1 `sucursales`
+* `id` (UUID, PK)
+* `nombre` (TEXT NOT NULL — ej. *"Matriz"*, *"Taller Norte"*)
+* `tipo` (TEXT CHECK: `tienda` | `taller` | `mixta`)
+* `direccion` (TEXT), `telefono` (TEXT), `activa` (BOOLEAN DEFAULT true), `creado_en`
+
+### 3.2 `perfiles_usuarios` (vinculada a `auth.users`)
+* `id` (UUID, PK, FK → `auth.users.id` ON DELETE CASCADE)
+* `nombre_completo` (TEXT NOT NULL)
+* `rol` (TEXT NOT NULL CHECK: `admin` | `tienda` | `encargado_taller` | `operario`)
+* `estacion_principal` (TEXT NOT NULL DEFAULT `'ninguna'` CHECK: `bordado` | `laser` | `ambas` | `ninguna`)
+* `sucursal_id` (UUID, FK → `sucursales.id`)
+* `activo` (BOOLEAN DEFAULT true — permite desactivar personal rotativo sin perder su historial en bitácora)
+* `creado_en`
+* **Regla de creación:** La creación de nuevos usuarios desde el panel Admin se realiza mediante la **Supabase Edge Function** `crear-usuario` (usando `service_role` y validando que el solicitante tenga rol `admin`), para no cerrar la sesión del administrador.
+
+### 3.3 `clientes` (Datos comerciales y entrega)
+* `id`, `nombre_contacto` (TEXT NOT NULL), `nombre_empresa` (TEXT), `telefono` (TEXT), `correo` (TEXT)
+* `direccion_entrega` (TEXT), `notas_generales` (TEXT)
+* `requiere_factura` (BOOLEAN DEFAULT false)
+* `credito_autorizado` (BOOLEAN DEFAULT false — configurable solo por `admin` para exentar anticipo obligatorio en Release Gate)
+* `creado_en`, `eliminado_en`
+
+### 3.4 `clientes_fiscales` (Bloque Fiscal CFDI 4.0 — tabla separada 1:1 con `clientes`)
+> **RLS estricto:** Solo `admin` y `tienda`. Prohibido para `encargado_taller` y `operario`.
+* `cliente_id` (UUID, PK, FK → `clientes.id` ON DELETE CASCADE)
+* `rfc` (TEXT — 12 o 13 caracteres en mayúsculas)
+* `razon_social` (TEXT — exacto según Constancia de Situación Fiscal)
+* `cp_fiscal` (TEXT — 5 dígitos, **siempre separado** de `direccion_entrega`)
+* `regimen_fiscal` (TEXT — catálogo SAT)
+* `uso_cfdi` (TEXT — catálogo SAT)
+* `metodo_pago_preferido` (TEXT CHECK: `PUE` | `PPD`)
+* `forma_pago_preferida` (TEXT)
+* `actualizado_en`
+
+### 3.5 `disenos_boveda` (Bóveda Central de Logos — hija de `clientes`)
+* `id`, `cliente_id` (UUID, FK → `clientes.id`)
+* `nombre_diseno` (TEXT NOT NULL — ej. *"Logo Principal Pecho 9cm - Camisa"*)
+* `tipo_servicio` (TEXT NOT NULL CHECK: `bordado` | `laser`)
+* `imagen_referencia_path` (TEXT — ruta en bucket privado `taller-archivos`)
+* `creado_en`, `eliminado_en`
+
+### 3.6 `versiones_diseno` (Control de versiones de `.EMB` y vectores — hija de `disenos_boveda`)
+* `id`, `diseno_id` (UUID, FK → `disenos_boveda.id`)
+* `numero_version` (INT NOT NULL — `1`, `2`, `3`...)
+* `es_vigente` (BOOLEAN NOT NULL DEFAULT false)
+* `archivo_produccion_path` (TEXT — ruta en Storage privado para `.EMB`, `.DST`, `.SVG`, `.AI`, `.DXF`)
+* `archivo_produccion_nombre` (TEXT — nombre original legible del archivo)
+* `vista_previa_path` (TEXT — imagen de muestra; en láser muestra vista monocromática)
+* **Campos específicos de Bordado:**
+  * `conteo_puntadas` (INT)
+  * `ancho_valor` (NUMERIC), `alto_valor` (NUMERIC), `unidad_medida` (TEXT CHECK: `cm` | `in`)
+  * `secuencia_hilos` (JSONB: arreglo ordenado de `[{orden, marca, codigo_hilo, nombre_color}]`)
+  * `estado_ponchador` (TEXT DEFAULT `'no_aplica'` CHECK: `no_aplica` | `por_enviar` | `enviado` | `recibido_por_revisar` | `aprobado`)
+  * `fecha_envio_ponchador` (TIMESTAMPTZ)
+* **Campos específicos de Grabado Láser:**
+  * `vector_validado` (BOOLEAN DEFAULT false)
+  * `perfil_material_parametros` (JSONB — potencia, velocidad, frecuencia o nombre de perfil)
+* `notas_tecnicas` (TEXT), `subido_por` (UUID, FK → `perfiles_usuarios.id`), `creado_en`
+* **Integridad obligatoria en PostgreSQL:**
+  * `UNIQUE (diseno_id, numero_version)`
+  * Índice único parcial: `CREATE UNIQUE INDEX idx_version_vigente_unica ON versiones_diseno (diseno_id) WHERE es_vigente = true;`
+  * Función SQL/RPC `marcar_version_vigente(p_version_id UUID)` que desmarca la anterior y marca la nueva en una sola transacción atómica.
+
+### 3.7 `pedidos` (Datos operativos del pedido — sin columnas de precios)
+* `id` (UUID, PK)
+* `folio` (TEXT UNIQUE NOT NULL — generado automáticamente vía PostgreSQL `SEQUENCE`, formato `PED-0001`)
+* `cliente_id` (UUID, FK → `clientes.id`)
+* `sucursal_origen_id` (UUID, FK → `sucursales.id`)
+* `sucursal_produccion_id` (UUID, FK → `sucursales.id`)
+* `creado_por` (UUID, FK → `perfiles_usuarios.id`)
+* `fecha_compromiso` (TIMESTAMPTZ NOT NULL)
+* `prioridad` (TEXT NOT NULL DEFAULT `'normal'` CHECK: `baja` | `normal` | `alta` | `urgente`)
+* `orden_cola` (INT DEFAULT 0)
+* `estado_general` (TEXT NOT NULL DEFAULT `'cotizacion'` CHECK: `cotizacion` | `en_preparacion` | `listo_para_producir` | `en_produccion` | `control_calidad` | `listo_entrega` | `entregado` | `cancelado`)
+* **Candado de Aprobación:**
+  * `aprobacion_cliente` (BOOLEAN DEFAULT false)
+  * `aprobado_por_nombre` (TEXT)
+  * `fecha_aprobacion` (TIMESTAMPTZ)
+  * `version_orden` (INT NOT NULL DEFAULT 1 — incrementa en cada cambio aceptado en producción)
+* `tiene_cambios_pendientes` (BOOLEAN DEFAULT false — enciende alerta visual **"MODIFICADO"** en taller)
+* `ultima_modificacion_en` (TIMESTAMPTZ DEFAULT now() — actualizado por trigger)
+* `creado_en`, `eliminado_en`
+
+### 3.8 `pedidos_financiero` (Datos económicos 1:1 con `pedidos` — tabla separada)
+> **RLS estricto:** `admin` y `tienda` (lectura/escritura); `encargado_taller` (solo lectura opcional); **`operario` bloqueado totalmente**.
+* `pedido_id` (UUID, PK, FK → `pedidos.id` ON DELETE CASCADE)
+* `subtotal` (NUMERIC(12,2) DEFAULT 0)
+* `iva` (NUMERIC(12,2) DEFAULT 0)
+* `total` (NUMERIC(12,2) DEFAULT 0)
+* `anticipo_requerido` (NUMERIC(12,2) DEFAULT 0)
+* `anticipo_pagado` (NUMERIC(12,2) DEFAULT 0 — recalculado automáticamente desde `pagos_pedido`)
+* `saldo_pendiente` (NUMERIC(12,2) GENERATED ALWAYS AS (GREATEST(total - anticipo_pagado, 0)) STORED)
+* `actualizado_en`
+
+### 3.9 `pagos_pedido` (Historial de abonos y anticipos — hija de `pedidos`)
+> **RLS estricto:** Solo `admin` y `tienda`.
+* `id`, `pedido_id` (UUID, FK → `pedidos.id`)
+* `monto` (NUMERIC(12,2) NOT NULL CHECK (monto > 0))
+* `metodo_pago` (TEXT NOT NULL CHECK: `efectivo` | `transferencia` | `tarjeta` | `cheque` | `otro`)
+* `referencia` (TEXT), `notas` (TEXT)
+* `recibido_por` (UUID, FK → `perfiles_usuarios.id`)
+* `creado_en`
+* **Trigger:** Al insertar/actualizar/eliminar en `pagos_pedido`, recalcula `pedidos_financiero.anticipo_pagado`.
+
+### 3.10 `partidas_pedido` (Productos dentro de un pedido — sin columnas de precios)
+* `id`, `pedido_id` (UUID, FK → `pedidos.id`)
+* `tipo_producto` (TEXT NOT NULL — *Gorra, Camisa, Chamarra, Termo, Llavero, Destapador, Otro*)
+* `servicio` (TEXT NOT NULL CHECK: `bordado` | `laser`)
+* `estacion_asignada` (TEXT NOT NULL CHECK: `bordado` | `laser`)
+* `descripcion_producto` (TEXT — color, marca, modelo, notas)
+* `foto_producto_path` (TEXT — ruta en Storage privado)
+* `matriz_tallas_colores` (JSONB — ej. `[{"color": "Azul Marino", "XS": 0, "S": 2, "M": 5, "L": 3, "XL": 0}]` o `{"cantidad_unica": 30}`)
+* `cantidad_total_piezas` (INT NOT NULL DEFAULT 0)
+* `lista_personalizacion` (JSONB — lista estructurada de nombres/textos individuales)
+* **Carril A — Semáforo de Arte:**
+  * `estado_arte` (TEXT NOT NULL DEFAULT `'pendiente'` CHECK: `pendiente` | `en_ponchador` | `por_revisar` | `listo`)
+* **Carril B — Semáforo de Piezas/Material:**
+  * `origen_mercancia` (TEXT NOT NULL CHECK: `inventario_propio` | `compra_proveedor` | `trae_cliente`)
+  * `estado_piezas` (TEXT NOT NULL DEFAULT `'por_pedir'` CHECK: `por_pedir` | `pedido_en_camino` | `esperando_cliente` | `recibido_parcial` | `completo_en_taller`)
+  * `cantidad_piezas_recibidas` (INT DEFAULT 0)
+  * `notas_recepcion` (TEXT — para anotar daños/manchas al recibir prendas del cliente)
+* **Ejecución en taller:**
+  * `operario_asignado_id` (UUID, FK → `perfiles_usuarios.id`)
+  * `estado_produccion` (TEXT NOT NULL DEFAULT `'en_espera'` CHECK: `en_espera` | `en_proceso` | `pausado_con_problema` | `terminado`)
+  * `primera_pieza_verificada` (BOOLEAN DEFAULT false)
+  * `merma_piezas` (INT DEFAULT 0), `notas_merma` (TEXT)
+* `creado_en`, `eliminado_en`
+
+### 3.11 `partidas_precios` (Precios por partida 1:1 con `partidas_pedido` — tabla separada)
+> **RLS estricto:** `admin` y `tienda` (lectura/escritura); `encargado_taller` (solo lectura opcional); **`operario` bloqueado totalmente**.
+* `partida_id` (UUID, PK, FK → `partidas_pedido.id` ON DELETE CASCADE)
+* `precio_unitario` (NUMERIC(12,2) DEFAULT 0)
+* `subtotal_partida` (NUMERIC(12,2) DEFAULT 0)
+
+### 3.12 `ubicaciones_partida` (hija de `partidas_pedido`)
+* `id`, `partida_id` (UUID, FK → `partidas_pedido.id` ON DELETE CASCADE)
+* `ubicacion` (TEXT NOT NULL — *Pecho izquierdo, Espalda, Manga derecha, Frente gorra, Lateral termo*, etc.)
+* `version_diseno_id` (UUID, FK → `versiones_diseno.id`)
+* `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `cm` | `in`)
+* `instrucciones_especificas` (TEXT — estabilizador/backing, rotación, distancia desde cuello)
+
+### 3.13 `bitacora_actividad` y `solicitudes_cambio`
+* **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
+* **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`.
+
+### 3.14 Storage Privado (`taller-archivos`)
+* Bucket privado (no público). Toda visualización o descarga usa **URLs firmadas** de corta duración (ej. 15 min).
+* Extensiones permitidas: `.emb`, `.dst`, `.svg`, `.ai`, `.dxf`, `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp` (permitiendo `application/octet-stream` para archivos binarios de bordado `.emb`/`.dst`).
+* Estructura de carpetas:
+  * `clientes/{cliente_id}/disenos/{diseno_id}/ref/...`
+  * `clientes/{cliente_id}/disenos/{diseno_id}/v{num}/...`
+  * `pedidos/{pedido_id}/partidas/{partida_id}/...`
+
+---
+
+## 4. Reglas de Negocio y Candados Automáticos
+
+1. **Compuerta de liberación (*Release Gate*):** Un pedido no puede pasar de `cotizacion` a `en_preparacion` sin registrar `aprobacion_cliente = true` (y anticipo pagado ≥ `anticipo_requerido`, salvo que `clientes.credito_autorizado = true`).
+2. **Promoción automática por Semáforo Dual:**
+   * Una partida está lista para taller **únicamente** cuando `estado_arte = 'listo'` **Y** `estado_piezas = 'completo_en_taller'`.
+   * Cuando al menos una partida cumple ambos semáforos en verde y el pedido está en `en_preparacion`, el pedido se promueve automáticamente a `listo_para_producir` en el Pizarrón Digital.
+3. **Sub-órdenes por estación:** Si un pedido combina **chamarras bordadas** y **termos con láser**, cada partida aparece en la cola de su estación (`bordado` vs. `laser`). El pedido general solo puede pasar a `listo_entrega` cuando **todas** sus partidas activas están en `terminado`.
+4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación del `encargado_taller` (incrementando `version_orden`).
+5. **Versionado único en Bóveda:** Al subir un nuevo `.EMB` o vector y marcarlo como `es_vigente = true`, la función SQL desmarca automáticamente la versión anterior, conservándola en historial sin borrarla.
+6. **Atajo para ponchador externo:** En partidas de bordado con arte nuevo, el botón **"Generar ficha para ponchador"** copia texto estructurado (Folio, Prenda, Ubicación, Medida exacta, Tela y enlace firmado al logo) y marca `estado_ponchador = 'enviado'` + `fecha_envio_ponchador = now()`.
+7. **Verificación de primera pieza:** Antes de marcar una partida como `terminado`, es obligatorio marcar `primera_pieza_verificada = true`.
+
+---
+
+## 5. Especificación de los Dos Documentos (PDF / Impresión)
+
+Ambos documentos nacen de la **misma fuente de datos** para evitar contradicciones.
+
+### Documento A: Hoja de Especificaciones y Presupuesto (Para el Cliente)
+* Encabezado con logo del taller, folio, fecha de emisión, fecha compromiso, cliente y dirección de entrega.
+* Detalle de partidas: foto del producto, descripción, tabla de tallas/cantidades (o lista de nombres), servicio, vista previa del logo con ubicación y medidas con unidad explícita (`cm`/`in`).
+* Bloque económico: precio unitario, subtotal, IVA (si aplica), total, anticipo y saldo restante.
+* Aviso estándar obligatorio sobre variaciones menores de tono de hilo y naturaleza monocromática del grabado láser.
+* Zona de aprobación (firma/nombre/fecha o registro digital).
+
+### Documento B: Hoja de Producción (Para el Taller)
+* **Privacidad absoluta:** CERO precios, totales ni datos fiscales.
+* **Folio gigante**, **fecha compromiso** en recuadro de alto contraste + prioridad.
+* **Código QR** que abre directamente la orden viva en la app.
+* **Control de vigencia:** Fecha/hora de impresión + `ultima_modificacion_en` + `v{version_orden}`.
+* Responsable asignado, desglose de tallas/colores, origen de mercancía y notas de recepción.
+* Foto del producto + vista previa del logo + ubicación y medidas exactas.
+* *Bordado:* Nombre exacto del `.EMB` vigente, puntadas, tabla numerada de secuencia de hilos y estabilizador.
+* *Láser:* Nombre exacto del vector vigente y perfil/parámetros de máquina.
+* Casillas físicas: `[ ] Primera pieza verificada`, `[ ] Producción completa`, `[ ] Limpieza/CC`, `[ ] Contado y empacado`.
+
+---
+
+## 6. Diseño de Interfaz (UI/UX) y Pantallas Clave
+
+* **Responsivo y PWA:** Barra lateral colapsable en escritorio; navegación inferior y tarjetas táctiles en móvil/tablet.
+* **Accesibilidad:** Contraste mínimo WCAG AA (4.5:1), botones claros con ícono + verbo de acción.
+* **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (amarillo) y *Error* (mensaje claro en español).
+* **Pantallas principales:**
+  1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos → Servicio/Arte/Ubicaciones (con Bóveda) → Resumen/Presupuesto/Entrega.
+  2. **Pizarrón Digital (Rol Encargado de Taller):** Tablero priorizado por fecha compromiso, filtros de un clic, Semáforo Dual (Arte + Piezas), asignación de operario.
+  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), solo trabajos asignados, foto, medidas, hilos/láser, descarga `.EMB`/vector vigente, casilla *Primera pieza verificada* y botones `Iniciar` | `Pausar/Problema` | `Terminar`. Cero precios.
+  4. **Bóveda de Logos por Cliente:** Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
+
+---
+
+## 7. Plan de Construcción por Fases e Hitos
+
+### Fase 1 — Núcleo Operativo (dividida en 5 hitos revisables)
+* **Hito 1A — Cimientos, Base de Datos y Seguridad RLS:** Proyecto Vite + React + TS + Tailwind + shadcn/ui + PWA, cliente Supabase, migraciones SQL completas (tablas, secuencias, índices, triggers, RPC de versión vigente, Storage privado y políticas RLS estrictas).
+* **Hito 1B — Autenticación, Roles, Layout y Usuarios:** Login, protección de rutas por rol, navegación responsiva, Edge Function `crear-usuario` y panel Admin de usuarios/sucursales.
+* **Hito 1C — Clientes y Bóveda de Diseños:** CRUD de clientes, Bóveda de diseños por cliente, subida de `.EMB`/vectores/imágenes con compresión en cliente, versionado único vigente y URLs firmadas.
+* **Hito 1D — Asistente de Nuevo Pedido (Wizard 4 pasos) + Bitácora:** Levantamiento completo de pedidos, matriz de tallas/colores, abonos iniciales, conexión a Bóveda y bitácora de turno.
+* **Hito 1E — Pizarrón Digital (Semáforo Dual) + Modo Operario:** Tablero con filtros, semáforos Arte/Piezas, promoción automática a `listo_para_producir`, asignación de operarios y Modo Taller móvil sin precios.
+
+### Fase 2 — Documentos, Candados y Control de Piso
+* Generación de PDF Cliente y PDF Hoja de Producción (con QR y control de vigencia).
+* Escaneo de QR directo a la orden viva.
+* Candado *Release Gate*, congelamiento *En producción* y módulo de Solicitudes de Cambio con alerta **"MODIFICADO"**.
+* Botón **"Generar ficha para ponchador externo"** y alerta de días de retraso.
+* Casilla obligatoria de primera pieza y listas de personalización (nombres).
+
+### Fase 3 — Facturación, Métricas y Multi-Sucursal
+* Activación del bloque completo CFDI 4.0 con catálogos SAT.
+* Panel de métricas para Administrador (entregas a tiempo, tiempos de ponchador, carga por estación).
+* Selector visible de Sucursal de origen / Sucursal de producción.
+
+---
+
+## 8. Protocolo de Pruebas (Checklist de 5 minutos por entrega)
+1. **Seguridad:** En incógnito, intentar abrir un enlace de pedido o `.EMB` → debe bloquearse.
+2. **Rol Operario:** Iniciar sesión como `operario` → cero precios, totales, abonos ni datos fiscales en pantalla o en la pestaña Network.
+3. **Ciclo completo:** Crear pedido mixto (camisa bordada + termo láser), subir `.EMB` v1 y v2 (solo v2 vigente), poner ambos semáforos en verde y llevar hasta `entregado`.
+4. **Celular real:** Probar botones grandes del operario, cámara con compresión y sin desbordes horizontales.
+5. **Respaldo:** Commit en GitHub antes de pasar al siguiente hito.

@@ -1,0 +1,385 @@
+/**
+ * Tipos de la base de datos (Sección 3 de REGLAS_DEL_SISTEMA.md).
+ * Deben coincidir con supabase/migrations. Usa `type` y no `interface`:
+ * supabase-js lo necesita para inferir correctamente.
+ */
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+// --- Catálogos (CHECK de la base) --------------------------------------------
+export type TipoSucursal = 'tienda' | 'taller' | 'mixta'
+export type Rol = 'admin' | 'tienda' | 'encargado_taller' | 'operario'
+export type EstacionPrincipal = 'bordado' | 'laser' | 'ambas' | 'ninguna'
+export type Servicio = 'bordado' | 'laser'
+export type UnidadMedida = 'cm' | 'in'
+export type MetodoPagoSat = 'PUE' | 'PPD'
+export type EstadoPonchador = 'no_aplica' | 'por_enviar' | 'enviado' | 'recibido_por_revisar' | 'aprobado'
+export type Prioridad = 'baja' | 'normal' | 'alta' | 'urgente'
+export type EstadoGeneral =
+  | 'cotizacion'
+  | 'en_preparacion'
+  | 'listo_para_producir'
+  | 'en_produccion'
+  | 'control_calidad'
+  | 'listo_entrega'
+  | 'entregado'
+  | 'cancelado'
+export type MetodoPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'cheque' | 'otro'
+export type EstadoArte = 'pendiente' | 'en_ponchador' | 'por_revisar' | 'listo'
+export type OrigenMercancia = 'inventario_propio' | 'compra_proveedor' | 'trae_cliente'
+export type EstadoPiezas =
+  | 'por_pedir'
+  | 'pedido_en_camino'
+  | 'esperando_cliente'
+  | 'recibido_parcial'
+  | 'completo_en_taller'
+export type EstadoProduccion = 'en_espera' | 'en_proceso' | 'pausado_con_problema' | 'terminado'
+export type TipoEvento =
+  | 'nota_turno'
+  | 'cambio_estado'
+  | 'archivo_subido'
+  | 'aprobacion'
+  | 'alerta_problema'
+  | 'edicion_produccion'
+export type EstadoSolicitud = 'pendiente_revisar' | 'aceptado_por_taller' | 'rechazado'
+
+// --- Estructuras JSONB -------------------------------------------------------
+export type HiloSecuencia = {
+  orden: number
+  marca: string
+  codigo_hilo: string
+  nombre_color: string
+}
+/** Un renglón por color con cantidades por talla, o una cantidad única. */
+export type MatrizTallasColores = { [colorOTalla: string]: string | number }[] | { cantidad_unica: number }
+
+// --- Utilidad ----------------------------------------------------------------
+type Relacion<Nombre extends string, Columna extends string, Tabla extends string, UnoAUno extends boolean = false> = {
+  foreignKeyName: Nombre
+  columns: [Columna]
+  isOneToOne: UnoAUno
+  referencedRelation: Tabla
+  referencedColumns: ['id']
+}
+
+/** Insert: solo `Requeridas` son obligatorias. `Generadas` no se pueden escribir. */
+type Tabla<
+  Fila extends Record<string, unknown>,
+  Requeridas extends keyof Fila,
+  Relaciones extends Relacion<string, string, string, boolean>[] = [],
+  Generadas extends keyof Fila = never,
+> = {
+  Row: Fila
+  Insert: Pick<Fila, Requeridas> & Partial<Omit<Fila, Requeridas | Generadas>>
+  Update: Partial<Omit<Fila, Generadas>>
+  Relationships: Relaciones
+}
+
+// --- Filas -------------------------------------------------------------------
+export type Sucursal = {
+  id: string
+  nombre: string
+  tipo: TipoSucursal
+  direccion: string | null
+  telefono: string | null
+  activa: boolean
+  creado_en: string
+}
+
+export type PerfilUsuario = {
+  id: string
+  nombre_completo: string
+  rol: Rol
+  estacion_principal: EstacionPrincipal
+  sucursal_id: string | null
+  activo: boolean
+  creado_en: string
+}
+
+export type Cliente = {
+  id: string
+  nombre_contacto: string
+  nombre_empresa: string | null
+  telefono: string | null
+  correo: string | null
+  direccion_entrega: string | null
+  notas_generales: string | null
+  requiere_factura: boolean
+  /** Solo admin puede modificarlo. */
+  credito_autorizado: boolean
+  creado_en: string
+  eliminado_en: string | null
+}
+
+/** SENSIBLE: solo admin y tienda. */
+export type ClienteFiscal = {
+  cliente_id: string
+  rfc: string | null
+  razon_social: string | null
+  cp_fiscal: string | null
+  regimen_fiscal: string | null
+  uso_cfdi: string | null
+  metodo_pago_preferido: MetodoPagoSat | null
+  forma_pago_preferida: string | null
+  actualizado_en: string
+}
+
+export type DisenoBoveda = {
+  id: string
+  cliente_id: string
+  nombre_diseno: string
+  tipo_servicio: Servicio
+  imagen_referencia_path: string | null
+  creado_en: string
+  eliminado_en: string | null
+}
+
+export type VersionDiseno = {
+  id: string
+  diseno_id: string
+  numero_version: number
+  /** Cambiar con la RPC `marcar_version_vigente`, no con UPDATE directo. */
+  es_vigente: boolean
+  archivo_produccion_path: string | null
+  archivo_produccion_nombre: string | null
+  vista_previa_path: string | null
+  conteo_puntadas: number | null
+  ancho_valor: number | null
+  alto_valor: number | null
+  unidad_medida: UnidadMedida | null
+  secuencia_hilos: HiloSecuencia[] | null
+  estado_ponchador: EstadoPonchador
+  fecha_envio_ponchador: string | null
+  vector_validado: boolean
+  perfil_material_parametros: Json | null
+  notas_tecnicas: string | null
+  subido_por: string | null
+  creado_en: string
+}
+
+export type Pedido = {
+  id: string
+  /** Lo asigna la base (PED-0001). */
+  folio: string
+  cliente_id: string
+  sucursal_origen_id: string | null
+  sucursal_produccion_id: string | null
+  creado_por: string | null
+  fecha_compromiso: string
+  prioridad: Prioridad
+  orden_cola: number
+  estado_general: EstadoGeneral
+  aprobacion_cliente: boolean
+  aprobado_por_nombre: string | null
+  fecha_aprobacion: string | null
+  version_orden: number
+  tiene_cambios_pendientes: boolean
+  ultima_modificacion_en: string
+  creado_en: string
+  eliminado_en: string | null
+}
+
+/** SENSIBLE: operario bloqueado; encargado_taller solo lectura. */
+export type PedidoFinanciero = {
+  pedido_id: string
+  subtotal: number
+  iva: number
+  total: number
+  anticipo_requerido: number
+  /** Calculado por la base desde `pagos_pedido`. */
+  anticipo_pagado: number
+  /** Columna generada. */
+  saldo_pendiente: number
+  actualizado_en: string
+}
+
+/** SENSIBLE: solo admin y tienda. */
+export type PagoPedido = {
+  id: string
+  pedido_id: string
+  monto: number
+  metodo_pago: MetodoPago
+  referencia: string | null
+  notas: string | null
+  recibido_por: string | null
+  creado_en: string
+}
+
+export type PartidaPedido = {
+  id: string
+  pedido_id: string
+  tipo_producto: string
+  servicio: Servicio
+  estacion_asignada: Servicio
+  descripcion_producto: string | null
+  foto_producto_path: string | null
+  matriz_tallas_colores: MatrizTallasColores | null
+  cantidad_total_piezas: number
+  lista_personalizacion: Json | null
+  estado_arte: EstadoArte
+  origen_mercancia: OrigenMercancia
+  estado_piezas: EstadoPiezas
+  cantidad_piezas_recibidas: number
+  notas_recepcion: string | null
+  operario_asignado_id: string | null
+  estado_produccion: EstadoProduccion
+  primera_pieza_verificada: boolean
+  merma_piezas: number
+  notas_merma: string | null
+  creado_en: string
+  eliminado_en: string | null
+}
+
+/** SENSIBLE: operario bloqueado; encargado_taller solo lectura. */
+export type PartidaPrecio = {
+  partida_id: string
+  precio_unitario: number
+  subtotal_partida: number
+}
+
+export type UbicacionPartida = {
+  id: string
+  partida_id: string
+  ubicacion: string
+  version_diseno_id: string | null
+  ancho_solicitado: number | null
+  alto_solicitado: number | null
+  unidad_medida: UnidadMedida | null
+  instrucciones_especificas: string | null
+}
+
+export type BitacoraActividad = {
+  id: string
+  pedido_id: string | null
+  usuario_id: string | null
+  tipo_evento: TipoEvento
+  mensaje: string | null
+  datos_anteriores: Json | null
+  datos_nuevos: Json | null
+  creado_en: string
+}
+
+export type SolicitudCambio = {
+  id: string
+  pedido_id: string
+  solicitado_por: string | null
+  descripcion_cambio: string
+  estado: EstadoSolicitud
+  revisado_por: string | null
+  creado_en: string
+  revisado_en: string | null
+}
+
+// --- Esquema para createClient<Database> -------------------------------------
+export type Database = {
+  public: {
+    Tables: {
+      sucursales: Tabla<Sucursal, 'nombre' | 'tipo'>
+      perfiles_usuarios: Tabla<
+        PerfilUsuario,
+        'id' | 'nombre_completo' | 'rol',
+        [Relacion<'perfiles_usuarios_sucursal_id_fkey', 'sucursal_id', 'sucursales'>]
+      >
+      clientes: Tabla<Cliente, 'nombre_contacto'>
+      clientes_fiscales: Tabla<
+        ClienteFiscal,
+        'cliente_id',
+        [Relacion<'clientes_fiscales_cliente_id_fkey', 'cliente_id', 'clientes', true>]
+      >
+      disenos_boveda: Tabla<
+        DisenoBoveda,
+        'cliente_id' | 'nombre_diseno' | 'tipo_servicio',
+        [Relacion<'disenos_boveda_cliente_id_fkey', 'cliente_id', 'clientes'>]
+      >
+      versiones_diseno: Tabla<
+        VersionDiseno,
+        'diseno_id' | 'numero_version',
+        [
+          Relacion<'versiones_diseno_diseno_id_fkey', 'diseno_id', 'disenos_boveda'>,
+          Relacion<'versiones_diseno_subido_por_fkey', 'subido_por', 'perfiles_usuarios'>,
+        ]
+      >
+      pedidos: Tabla<
+        Pedido,
+        'cliente_id' | 'fecha_compromiso',
+        [
+          Relacion<'pedidos_cliente_id_fkey', 'cliente_id', 'clientes'>,
+          Relacion<'pedidos_creado_por_fkey', 'creado_por', 'perfiles_usuarios'>,
+          Relacion<'pedidos_sucursal_origen_id_fkey', 'sucursal_origen_id', 'sucursales'>,
+          Relacion<'pedidos_sucursal_produccion_id_fkey', 'sucursal_produccion_id', 'sucursales'>,
+        ],
+        'folio'
+      >
+      pedidos_financiero: Tabla<
+        PedidoFinanciero,
+        'pedido_id',
+        [Relacion<'pedidos_financiero_pedido_id_fkey', 'pedido_id', 'pedidos', true>],
+        'saldo_pendiente' | 'anticipo_pagado'
+      >
+      pagos_pedido: Tabla<
+        PagoPedido,
+        'pedido_id' | 'monto' | 'metodo_pago',
+        [
+          Relacion<'pagos_pedido_pedido_id_fkey', 'pedido_id', 'pedidos'>,
+          Relacion<'pagos_pedido_recibido_por_fkey', 'recibido_por', 'perfiles_usuarios'>,
+        ]
+      >
+      partidas_pedido: Tabla<
+        PartidaPedido,
+        'pedido_id' | 'tipo_producto' | 'servicio' | 'estacion_asignada' | 'origen_mercancia',
+        [
+          Relacion<'partidas_pedido_pedido_id_fkey', 'pedido_id', 'pedidos'>,
+          Relacion<'partidas_pedido_operario_asignado_id_fkey', 'operario_asignado_id', 'perfiles_usuarios'>,
+        ]
+      >
+      partidas_precios: Tabla<
+        PartidaPrecio,
+        'partida_id',
+        [Relacion<'partidas_precios_partida_id_fkey', 'partida_id', 'partidas_pedido', true>]
+      >
+      ubicaciones_partida: Tabla<
+        UbicacionPartida,
+        'partida_id' | 'ubicacion',
+        [
+          Relacion<'ubicaciones_partida_partida_id_fkey', 'partida_id', 'partidas_pedido'>,
+          Relacion<'ubicaciones_partida_version_diseno_id_fkey', 'version_diseno_id', 'versiones_diseno'>,
+        ]
+      >
+      bitacora_actividad: Tabla<
+        BitacoraActividad,
+        'tipo_evento',
+        [
+          Relacion<'bitacora_actividad_pedido_id_fkey', 'pedido_id', 'pedidos'>,
+          Relacion<'bitacora_actividad_usuario_id_fkey', 'usuario_id', 'perfiles_usuarios'>,
+        ]
+      >
+      solicitudes_cambio: Tabla<
+        SolicitudCambio,
+        'pedido_id' | 'descripcion_cambio',
+        [
+          Relacion<'solicitudes_cambio_pedido_id_fkey', 'pedido_id', 'pedidos'>,
+          Relacion<'solicitudes_cambio_solicitado_por_fkey', 'solicitado_por', 'perfiles_usuarios'>,
+          Relacion<'solicitudes_cambio_revisado_por_fkey', 'revisado_por', 'perfiles_usuarios'>,
+        ]
+      >
+    }
+    Views: { [_ in never]: never }
+    Functions: {
+      marcar_version_vigente: { Args: { p_version_id: string }; Returns: undefined }
+      rol_actual: { Args: never; Returns: Rol | null }
+      usuario_activo: { Args: never; Returns: boolean }
+      /** Único acceso del operario a datos de clientes: nombre y empresa. */
+      clientes_de_mis_partidas: {
+        Args: never
+        Returns: {
+          pedido_id: string
+          cliente_id: string
+          nombre_contacto: string
+          nombre_empresa: string | null
+        }[]
+      }
+    }
+    Enums: { [_ in never]: never }
+    CompositeTypes: { [_ in never]: never }
+  }
+}
