@@ -1,0 +1,7 @@
+# Configuración de la CLI de Supabase para este repositorio.
+project_id = "gestion-taller"
+
+# La plataforma rechaza peticiones sin un JWT válido antes de ejecutar el código;
+# la función además comprueba que el solicitante sea un admin activo.
+[functions.crear-usuario]
+verify_jwt = true

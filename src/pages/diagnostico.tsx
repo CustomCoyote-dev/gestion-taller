@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { IndicadorConexion } from '@/components/indicador-conexion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { diagnosticoEnv, supabaseConfigurado, type DiagnosticoVariable } from '@/lib/env'
@@ -32,7 +31,7 @@ function estadoDeVariable({ estado }: DiagnosticoVariable): Estado {
   return estado === 'faltante' ? 'pendiente' : 'error'
 }
 
-export function PaginaDiagnostico() {
+export default function PaginaDiagnostico() {
   const conexion = useQuery({
     queryKey: ['diagnostico', 'supabase'],
     queryFn: ({ signal }) => comprobarConexion(signal),
@@ -60,14 +59,8 @@ export function PaginaDiagnostico() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Gestión Taller</h1>
-          <p className="text-sm text-muted-foreground">Bordado y Láser</p>
-        </div>
-        <IndicadorConexion />
-      </header>
+    <div className="max-w-xl space-y-4">
+      <h1 className="text-2xl font-semibold">Diagnóstico</h1>
 
       <Card>
         <CardHeader>
@@ -102,6 +95,6 @@ export function PaginaDiagnostico() {
           )}
         </CardContent>
       </Card>
-    </main>
+    </div>
   )
 }

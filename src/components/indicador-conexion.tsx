@@ -4,14 +4,16 @@ import { useEnLinea } from '@/hooks/use-en-linea'
 import { cn } from '@/lib/utils'
 
 /** Estado de conexión del dispositivo. Reutilizable en cualquier encabezado. */
-export function IndicadorConexion({ className }: { className?: string }) {
+export function IndicadorConexion({ className, compacto = false }: { className?: string; compacto?: boolean }) {
   const enLinea = useEnLinea()
+  const texto = enLinea ? 'En línea' : 'Sin conexión'
   const Icono = enLinea ? Wifi : WifiOff
 
   return (
     <Badge
       role="status"
       variant="outline"
+      title={compacto ? texto : undefined}
       className={cn(
         'gap-1.5 px-2.5 py-1',
         enLinea
@@ -21,7 +23,7 @@ export function IndicadorConexion({ className }: { className?: string }) {
       )}
     >
       <Icono aria-hidden />
-      {enLinea ? 'En línea' : 'Sin conexión'}
+      <span className={compacto ? 'sr-only' : undefined}>{texto}</span>
     </Badge>
   )
 }
