@@ -13,6 +13,9 @@ import { PaginaLogin } from '@/pages/login'
 import { PaginaPlaceholder } from '@/pages/placeholder'
 
 const PaginaClientes = lazy(() => import('@/pages/clientes'))
+const PaginaPedidos = lazy(() => import('@/pages/pedidos'))
+const PaginaNuevoPedido = lazy(() => import('@/pages/pedidos/nuevo'))
+const PaginaDetallePedido = lazy(() => import('@/pages/pedidos/detalle'))
 const PaginaBoveda = lazy(() => import('@/pages/boveda'))
 // Solo admin las usa: se descargan al abrirlas.
 const PaginaDiagnostico = lazy(() => import('@/pages/diagnostico'))
@@ -22,11 +25,7 @@ const PaginaSucursales = lazy(() => import('@/pages/admin/sucursales'))
 const queryClient = new QueryClient()
 
 const PAGINAS: Record<RutaSeccion, ReactElement> = {
-  '/pedidos': (
-    <PaginaPlaceholder titulo="Pedidos" hito="1D">
-      Aquí levantarás pedidos nuevos y consultarás los existentes.
-    </PaginaPlaceholder>
-  ),
+  '/pedidos': <PaginaPedidos />,
   '/pizarron': (
     <PaginaPlaceholder titulo="Pizarrón" hito="1E">
       Aquí verás la producción ordenada por fecha compromiso, con el semáforo de arte y piezas.
@@ -42,6 +41,16 @@ const PAGINAS: Record<RutaSeccion, ReactElement> = {
   '/admin/usuarios': <PaginaUsuarios />,
   '/admin/sucursales': <PaginaSucursales />,
   '/diagnostico': <PaginaDiagnostico />,
+}
+
+/** Pantallas dentro de una sección: heredan sus roles. */
+const SUBRUTAS: Partial<Record<RutaSeccion, ReactElement>> = {
+  '/pedidos': (
+    <>
+      <Route path="/pedidos/nuevo" element={<PaginaNuevoPedido />} />
+      <Route path="/pedidos/:id" element={<PaginaDetallePedido />} />
+    </>
+  ),
 }
 
 function Inicio() {
@@ -75,6 +84,7 @@ export default function App() {
                 {SECCIONES.map(({ ruta, roles }) => (
                   <Route key={ruta} element={<RutaProtegida roles={roles} />}>
                     <Route path={ruta} element={PAGINAS[ruta]} />
+                    {SUBRUTAS[ruta]}
                   </Route>
                 ))}
                 <Route path="*" element={<NoEncontrada />} />

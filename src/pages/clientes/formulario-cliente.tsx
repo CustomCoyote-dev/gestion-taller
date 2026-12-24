@@ -21,7 +21,15 @@ import { supabase } from '@/lib/supabase'
 import { textoONulo } from '@/lib/texto'
 import type { Cliente } from '@/types/database'
 
-export function FormularioCliente({ cliente, onCerrar }: { cliente: Cliente | null; onCerrar: () => void }) {
+export function FormularioCliente({
+  cliente,
+  onCreado,
+  onCerrar,
+}: {
+  cliente: Cliente | null
+  onCreado?: (cliente: Cliente) => void
+  onCerrar: () => void
+}) {
   const esAdmin = usePerfil().rol === 'admin'
   const queryClient = useQueryClient()
 
@@ -47,13 +55,15 @@ export function FormularioCliente({ cliente, onCerrar }: { cliente: Cliente | nu
         // Solo admin lo envía: trg_seguridad_clientes rechaza a los demás.
         ...(esAdmin && { credito_autorizado: credito }),
       }
-      const { error } = await (cliente
-        ? supabase.from('clientes').update(datos).eq('id', cliente.id).select('id').single()
-        : supabase.from('clientes').insert(datos).select('id').single())
+      const { data, error } = await (cliente
+        ? supabase.from('clientes').update(datos).eq('id', cliente.id).select().single()
+        : supabase.from('clientes').insert(datos).select().single())
       if (error) throw error
+      return data
     },
-    onSuccess: async () => {
+    onSuccess: async (guardado) => {
       toast.success(cliente ? 'Cambios guardados' : `Se registró a ${contacto.trim()}`)
+      if (!cliente) onCreado?.(guardado)
       onCerrar()
       // Los diseños muestran el nombre del cliente.
       await Promise.all([

@@ -1,0 +1,261 @@
+import type { DisenoConDetalle } from '@/hooks/use-disenos'
+import type {
+  Cliente,
+  EstadoArte,
+  EstadoPiezas,
+  MatrizTallasColores,
+  MetodoPago,
+  OrigenMercancia,
+  Prioridad,
+  Rol,
+  Servicio,
+  UnidadMedida,
+} from '@/types/database'
+
+export const TIPOS_PRODUCTO = ['Gorra', 'Camisa', 'Chamarra', 'Termo', 'Llavero', 'Destapador', 'Otro'] as const
+export const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const
+export type Talla = (typeof TALLAS)[number]
+
+export const UBICACIONES_SUGERIDAS: Record<Servicio, string[]> = {
+  bordado: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Frente gorra', 'Lateral gorra'],
+  laser: ['Lateral termo', 'Tapa termo', 'Frente llavero', 'Reverso llavero', 'Frente destapador'],
+}
+
+const TASA_IVA = 0.16
+
+/** encargado_taller solo lee precios, y no puede leer abonos (RLS). */
+export function puedeCobrar(rol: Rol) {
+  return rol === 'admin' || rol === 'tienda'
+}
+
+// --- Borrador del asistente ----------------------------------------------------
+// Los números se guardan como texto, tal como están en el campo.
+export type FilaColor = { id: string; color: string; tallas: Record<Talla, string> }
+
+export type UbicacionBorrador = {
+  id: string
+  ubicacion: string
+  disenoId: string
+  ancho: string
+  alto: string
+  unidad: UnidadMedida
+  instrucciones: string
+}
+
+export type PartidaBorrador = {
+  id: string
+  tipo: string
+  servicio: Servicio
+  descripcion: string
+  foto: File | null
+  origen: OrigenMercancia
+  /** `null`: se usa el sugerido. */
+  estadoPiezas: EstadoPiezas | null
+  piezasRecibidas: string
+  modo: 'tallas' | 'unica'
+  filas: FilaColor[]
+  cantidadUnica: string
+  precio: string
+  /** `null`: se usa el sugerido. */
+  estadoArte: EstadoArte | null
+  ubicaciones: UbicacionBorrador[]
+}
+
+export type Borrador = {
+  paso: number
+  cliente: Cliente | null
+  sucursalOrigenId: string
+  sucursalProduccionId: string
+  partidas: PartidaBorrador[]
+  fechaCompromiso: string
+  prioridad: Prioridad
+  iva: boolean
+  anticipo: string
+  abono: { activo: boolean; monto: string; metodo: MetodoPago; referencia: string }
+  aprobadoPor: string
+  nota: string
+}
+
+export function filaNueva(): FilaColor {
+  return { id: crypto.randomUUID(), color: '', tallas: { XS: '', S: '', M: '', L: '', XL: '', XXL: '' } }
+}
+
+export function ubicacionNueva(): UbicacionBorrador {
+  return { id: crypto.randomUUID(), ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'cm', instrucciones: '' }
+}
+
+export function partidaNueva(): PartidaBorrador {
+  return {
+    id: crypto.randomUUID(),
+    tipo: 'Camisa',
+    servicio: 'bordado',
+    descripcion: '',
+    foto: null,
+    origen: 'inventario_propio',
+    estadoPiezas: null,
+    piezasRecibidas: '',
+    modo: 'tallas',
+    filas: [filaNueva()],
+    cantidadUnica: '',
+    precio: '',
+    estadoArte: null,
+    ubicaciones: [ubicacionNueva()],
+  }
+}
+
+export function borradorNuevo(sucursalId: string | null): Borrador {
+  return {
+    paso: 1,
+    cliente: null,
+    sucursalOrigenId: sucursalId ?? '',
+    sucursalProduccionId: sucursalId ?? '',
+    partidas: [partidaNueva()],
+    fechaCompromiso: '',
+    prioridad: 'normal',
+    iva: false,
+    anticipo: '',
+    abono: { activo: false, monto: '', metodo: 'efectivo', referencia: '' },
+    aprobadoPor: '',
+    nota: '',
+  }
+}
+
+// --- Cálculos --------------------------------------------------------------------
+export function aNumero(texto: string): number {
+  return Number(texto) || 0
+}
+
+export function redondear(cantidad: number): number {
+  return Math.round((cantidad + Number.EPSILON) * 100) / 100
+}
+
+function piezasFila(fila: FilaColor): number {
+  return TALLAS.reduce((suma, t) => suma + aNumero(fila.tallas[t]), 0)
+}
+
+export function totalPiezas(p: PartidaBorrador): number {
+  return p.modo === 'unica' ? aNumero(p.cantidadUnica) : p.filas.reduce((suma, f) => suma + piezasFila(f), 0)
+}
+
+export function matrizDe(p: PartidaBorrador): MatrizTallasColores {
+  if (p.modo === 'unica') return { cantidad_unica: aNumero(p.cantidadUnica) }
+  return p.filas
+    .filter((f) => piezasFila(f) > 0)
+    .map((f) => ({
+      color: f.color.trim(),
+      ...Object.fromEntries(TALLAS.map((t) => [t, aNumero(f.tallas[t])])),
+    }))
+}
+
+export function subtotalPartida(precio: number, piezas: number) {
+  return redondear(redondear(precio) * piezas)
+}
+
+export function calcularTotales(subtotales: number[], conIva: boolean) {
+  const subtotal = redondear(subtotales.reduce((a, b) => a + b, 0))
+  const iva = conIva ? redondear(subtotal * TASA_IVA) : 0
+  return { subtotal, iva, total: redondear(subtotal + iva) }
+}
+
+export function totalesDe(b: Borrador) {
+  return calcularTotales(
+    b.partidas.map((p) => subtotalPartida(aNumero(p.precio), totalPiezas(p))),
+    b.iva,
+  )
+}
+
+// --- Semáforos sugeridos -----------------------------------------------------------
+const PIEZAS_SUGERIDAS: Record<OrigenMercancia, EstadoPiezas> = {
+  inventario_propio: 'completo_en_taller',
+  compra_proveedor: 'por_pedir',
+  trae_cliente: 'esperando_cliente',
+}
+
+export function estadoPiezasDe(p: PartidaBorrador): EstadoPiezas {
+  return p.estadoPiezas ?? PIEZAS_SUGERIDAS[p.origen]
+}
+
+export function versionVigente(disenos: DisenoConDetalle[], disenoId: string) {
+  return disenos.find((d) => d.id === disenoId)?.versiones_diseno.find((v) => v.es_vigente)
+}
+
+export function arteSugerido(p: PartidaBorrador, disenos: DisenoConDetalle[]): EstadoArte {
+  const completo =
+    p.ubicaciones.length > 0 && p.ubicaciones.every((u) => versionVigente(disenos, u.disenoId)?.archivo_produccion_path)
+  return completo ? 'listo' : 'pendiente'
+}
+
+export function estadoArteDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): EstadoArte {
+  return p.estadoArte ?? arteSugerido(p, disenos)
+}
+
+// --- Fechas -------------------------------------------------------------------------
+/** Hoy en formato de <input type="date">, en hora local. */
+export function hoy(): string {
+  const f = new Date()
+  return [f.getFullYear(), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-')
+}
+
+/**
+ * Se captura solo el día y se guarda a las 18:00 locales: así, un equipo con
+ * otra zona horaria de México sigue mostrando la misma fecha.
+ */
+export function fechaCompromisoIso(dia: string): string {
+  return new Date(`${dia}T18:00:00`).toISOString()
+}
+
+// --- Validación por paso --------------------------------------------------------------
+const esEntero = (texto: string) => texto === '' || /^\d{1,6}$/.test(texto)
+const esMonto = (texto: string) => texto === '' || (Number(texto) >= 0 && Number(texto) < 1e8)
+
+export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean): string | null {
+  if (paso === 1) {
+    if (!b.cliente) return 'Elige un cliente para continuar'
+    if (!haySucursalUnica && (!b.sucursalOrigenId || !b.sucursalProduccionId)) return 'Elige las sucursales del pedido'
+  }
+
+  if (paso === 2) {
+    if (b.partidas.length === 0) return 'Agrega al menos un producto'
+    for (const [i, p] of b.partidas.entries()) {
+      const cual = `Producto ${i + 1}`
+      if (p.tipo === 'Otro' && !p.descripcion.trim()) return `${cual}: describe qué producto es`
+      const cantidades = p.modo === 'unica' ? [p.cantidadUnica] : p.filas.flatMap((f) => Object.values(f.tallas))
+      if (!cantidades.every(esEntero)) return `${cual}: las cantidades deben ser números enteros`
+      const total = totalPiezas(p)
+      if (total === 0) return `${cual}: captura al menos una pieza`
+      if (p.modo === 'tallas' && p.filas.some((f) => piezasFila(f) > 0 && !f.color.trim())) {
+        return `${cual}: escribe el color de cada renglón`
+      }
+      if (estadoPiezasDe(p) === 'recibido_parcial') {
+        const recibidas = aNumero(p.piezasRecibidas)
+        if (!esEntero(p.piezasRecibidas) || recibidas < 1 || recibidas >= total) {
+          return `${cual}: las piezas recibidas deben ser entre 1 y ${total - 1}`
+        }
+      }
+      if (!esMonto(p.precio)) return `${cual}: revisa el precio unitario`
+    }
+  }
+
+  if (paso === 3) {
+    for (const [i, p] of b.partidas.entries()) {
+      const cual = `Producto ${i + 1} (${p.tipo})`
+      if (p.ubicaciones.length === 0) return `${cual}: agrega al menos una ubicación`
+      if (p.ubicaciones.some((u) => !u.ubicacion.trim())) return `${cual}: escribe dónde va cada diseño`
+      if (p.ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
+        return `${cual}: las medidas deben ser mayores que cero`
+      }
+    }
+  }
+
+  if (paso === 4) {
+    if (!b.fechaCompromiso) return 'Elige la fecha compromiso'
+    if (b.fechaCompromiso < hoy()) return 'La fecha compromiso ya pasó. Elige hoy o una fecha posterior'
+    const { total } = totalesDe(b)
+    if (total >= 1e10) return 'El total es demasiado grande. Revisa precios y cantidades'
+    if (!esMonto(b.anticipo) || aNumero(b.anticipo) > total) return 'El anticipo requerido no puede ser mayor que el total'
+    if (b.abono.activo && !(esMonto(b.abono.monto) && redondear(aNumero(b.abono.monto)) > 0)) {
+      return 'Escribe el monto del abono inicial, o desmarca la casilla'
+    }
+  }
+  return null
+}

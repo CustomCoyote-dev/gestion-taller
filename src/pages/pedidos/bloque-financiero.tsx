@@ -1,0 +1,346 @@
+import { useMutation } from '@tanstack/react-query'
+import { HandCoins, Pencil, Trash2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
+import { Campo } from '@/components/campo'
+import { Casilla } from '@/components/casilla'
+import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
+import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { MensajeError } from '@/components/mensaje-error'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import { usePerfil } from '@/contexts/auth-context'
+import { usePagos, useRefrescarPedido, type PagoConAutor, type PedidoDetalle } from '@/hooks/use-pedidos'
+import { ErrorUsuario, mensajeError } from '@/lib/errores'
+import { ETIQUETA_METODO_PAGO } from '@/lib/etiquetas'
+import { aNumero, calcularTotales, puedeCobrar, redondear, subtotalPartida } from '@/lib/pedidos'
+import { supabase } from '@/lib/supabase'
+import { fechaHora, pesos, plural, textoONulo } from '@/lib/texto'
+import { CampoNumero } from '@/pages/pedidos/paso-productos'
+import type { MetodoPago } from '@/types/database'
+
+export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle; congelado: boolean }) {
+  const cobra = puedeCobrar(usePerfil().rol)
+  const [dialogo, setDialogo] = useState<'abono' | 'precios' | null>(null)
+  const f = pedido.pedidos_financiero
+  const sinPrecios = !f || pedido.partidas_pedido.some((p) => !p.partidas_precios)
+  const cancelado = pedido.estado_general === 'cancelado'
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Presupuesto y pagos</h2>
+        {cobra && !cancelado && (
+          <div className="flex flex-wrap gap-2">
+            {!congelado && pedido.partidas_pedido.length > 0 && (
+              <Button variant="outline" className="h-11" onClick={() => setDialogo('precios')}>
+                <Pencil aria-hidden />
+                {sinPrecios ? 'Capturar precios' : 'Editar precios'}
+              </Button>
+            )}
+            <Button className="h-11" onClick={() => setDialogo('abono')}>
+              <HandCoins aria-hidden />
+              Registrar abono
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <Card className="gap-4 p-4">
+        {f ? (
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <Dato etiqueta="Subtotal" valor={f.subtotal} />
+            <Dato etiqueta="IVA" valor={f.iva} />
+            <Dato etiqueta="Total" valor={f.total} fuerte />
+            <Dato etiqueta="Anticipo requerido" valor={f.anticipo_requerido} />
+            <Dato etiqueta="Pagado" valor={f.anticipo_pagado} />
+            <Dato etiqueta="Saldo pendiente" valor={f.saldo_pendiente} fuerte />
+          </dl>
+        ) : (
+          <p className="text-muted-foreground">
+            Todavía no se capturan los precios.{!cobra && ' Lo hace Tienda o un Administrador.'}
+          </p>
+        )}
+        {/* Se monta solo para quien puede leer la tabla: al encargado se la bloquea el RLS. */}
+        {cobra && <ListaPagos pedido={pedido} />}
+      </Card>
+
+      {dialogo === 'abono' && <DialogoAbono pedido={pedido} onCerrar={() => setDialogo(null)} />}
+      {dialogo === 'precios' && <DialogoPrecios pedido={pedido} onCerrar={() => setDialogo(null)} />}
+    </section>
+  )
+}
+
+function Dato({ etiqueta, valor, fuerte = false }: { etiqueta: string; valor: number; fuerte?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
+      <dd className={fuerte ? 'text-lg font-semibold' : 'font-medium'}>{pesos(valor)}</dd>
+    </div>
+  )
+}
+
+function ListaPagos({ pedido }: { pedido: PedidoDetalle }) {
+  const esAdmin = usePerfil().rol === 'admin'
+  const pagos = usePagos(pedido.id)
+  const refrescar = useRefrescarPedido()
+  const [porEliminar, setPorEliminar] = useState<PagoConAutor | null>(null)
+
+  const eliminar = useMutation({
+    mutationFn: async (pago: PagoConAutor) => {
+      const { error } = await supabase.from('pagos_pedido').delete().eq('id', pago.id).select('id').single()
+      if (error) throw error
+    },
+    onSuccess: () => toast.success('Se eliminó el abono'),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: () => refrescar(pedido.id),
+  })
+
+  if (pagos.data === undefined) {
+    return pagos.isError ? (
+      <ListaError error={pagos.error} reintentar={() => void pagos.refetch()} />
+    ) : (
+      <ListaCargando />
+    )
+  }
+
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <h3 className="font-medium">Abonos</h3>
+      {pagos.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Todavía no hay abonos.</p>
+      ) : (
+        <ul className="divide-y">
+          {pagos.data.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0 flex-1 basis-56 text-sm">
+                <p className="text-base font-medium">
+                  {pesos(p.monto)} · {ETIQUETA_METODO_PAGO[p.metodo_pago]}
+                </p>
+                <p className="text-muted-foreground">
+                  {fechaHora(p.creado_en)} · Recibió {p.perfiles_usuarios?.nombre_completo ?? 'usuario desconocido'}
+                </p>
+                {p.referencia && <p className="break-words">Referencia: {p.referencia}</p>}
+                {p.notas && <p className="break-words whitespace-pre-line">{p.notas}</p>}
+              </div>
+              {esAdmin && (
+                <Button
+                  variant="outline"
+                  className="h-11 text-destructive"
+                  disabled={eliminar.isPending}
+                  onClick={() => setPorEliminar(p)}
+                >
+                  <Trash2 aria-hidden />
+                  Eliminar
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmarEliminar
+        nombre={porEliminar && `el abono de ${pesos(porEliminar.monto)}`}
+        descripcion="Se borra definitivamente y el saldo del pedido se recalcula."
+        onConfirmar={() => porEliminar && eliminar.mutate(porEliminar)}
+        onCerrar={() => setPorEliminar(null)}
+      />
+    </div>
+  )
+}
+
+function DialogoAbono({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: () => void }) {
+  const yo = usePerfil()
+  const refrescar = useRefrescarPedido()
+  // Id fijo: reintentar tras perder la conexión no registra el abono dos veces.
+  const [id] = useState(() => crypto.randomUUID())
+  const [monto, setMonto] = useState('')
+  const [metodo, setMetodo] = useState<MetodoPago>('efectivo')
+  const [referencia, setReferencia] = useState('')
+  const [notas, setNotas] = useState('')
+  const saldo = pedido.pedidos_financiero?.saldo_pendiente ?? 0
+
+  const guardar = useMutation({
+    networkMode: 'always',
+    mutationFn: async () => {
+      const cantidad = redondear(aNumero(monto))
+      if (cantidad <= 0 || cantidad >= 1e10) throw new ErrorUsuario('Escribe un monto válido')
+      const { error } = await supabase.from('pagos_pedido').upsert(
+        {
+          id,
+          pedido_id: pedido.id,
+          monto: cantidad,
+          metodo_pago: metodo,
+          referencia: textoONulo(referencia),
+          notas: textoONulo(notas),
+          recibido_por: yo.id,
+        },
+        { ignoreDuplicates: true },
+      )
+      if (error) throw error
+      return cantidad
+    },
+    onSuccess: (cantidad) => {
+      toast.success(`Se registró el abono de ${pesos(cantidad)}`)
+      onCerrar()
+      // Pagado y saldo los recalcula la base: se vuelven a leer.
+      return refrescar(pedido.id)
+    },
+  })
+
+  return (
+    <Dialog open onOpenChange={(abierto) => !abierto && !guardar.isPending && onCerrar()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Registrar abono</DialogTitle>
+          <DialogDescription>
+            {pedido.folio} · Saldo pendiente: {pesos(saldo)}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            guardar.mutate()
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo etiqueta="Monto ($)">
+              {(a) => <CampoNumero {...a} required value={monto} onValor={setMonto} />}
+            </Campo>
+            <Campo etiqueta="Método de pago">
+              {(a) => (
+                <NativeSelect {...a} className="h-11" value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoPago)}>
+                  {Object.entries(ETIQUETA_METODO_PAGO).map(([valor, texto]) => (
+                    <NativeSelectOption key={valor} value={valor}>
+                      {texto}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </Campo>
+          </div>
+          {aNumero(monto) > saldo && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              El abono es mayor que el saldo pendiente. Revísalo antes de guardar.
+            </p>
+          )}
+          <Campo etiqueta="Referencia" ayuda="Folio de la transferencia, terminación de la tarjeta, etc.">
+            {(a) => (
+              <Input {...a} autoComplete="off" className="h-11" value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+            )}
+          </Campo>
+          <Campo etiqueta="Notas">{(a) => <Textarea {...a} value={notas} onChange={(e) => setNotas(e.target.value)} />}</Campo>
+          <MensajeError mensaje={guardar.error && mensajeError(guardar.error)} />
+          <DialogFooter>
+            <Button type="button" variant="outline" className="h-11" disabled={guardar.isPending} onClick={onCerrar}>
+              Cancelar
+            </Button>
+            <Button type="submit" className="h-11" disabled={guardar.isPending}>
+              {guardar.isPending ? 'Guardando…' : 'Registrar abono'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Necesario para los pedidos que levanta el encargado, que nacen sin precios. */
+function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: () => void }) {
+  const refrescar = useRefrescarPedido()
+  const f = pedido.pedidos_financiero
+  const [precios, setPrecios] = useState<Record<string, string>>(() =>
+    Object.fromEntries(pedido.partidas_pedido.map((p) => [p.id, p.partidas_precios ? String(p.partidas_precios.precio_unitario) : ''])),
+  )
+  const [conIva, setConIva] = useState((f?.iva ?? 0) > 0)
+  const [anticipo, setAnticipo] = useState(f?.anticipo_requerido ? String(f.anticipo_requerido) : '')
+
+  const filas = pedido.partidas_pedido.map((p) => {
+    const precio = redondear(aNumero(precios[p.id]))
+    return { partida_id: p.id, precio_unitario: precio, subtotal_partida: subtotalPartida(precio, p.cantidad_total_piezas) }
+  })
+  const totales = calcularTotales(
+    filas.map((x) => x.subtotal_partida),
+    conIva,
+  )
+
+  const guardar = useMutation({
+    networkMode: 'always',
+    mutationFn: async () => {
+      if (totales.total >= 1e10) throw new ErrorUsuario('El total es demasiado grande. Revisa los precios')
+      const requerido = redondear(aNumero(anticipo))
+      if (requerido > totales.total) throw new ErrorUsuario('El anticipo requerido no puede ser mayor que el total')
+      const deLasPartidas = await supabase.from('partidas_precios').upsert(filas)
+      if (deLasPartidas.error) throw deLasPartidas.error
+      const delPedido = await supabase
+        .from('pedidos_financiero')
+        .upsert({ pedido_id: pedido.id, ...totales, anticipo_requerido: requerido })
+      if (delPedido.error) throw delPedido.error
+    },
+    onSuccess: () => {
+      toast.success('Se guardaron los precios')
+      onCerrar()
+    },
+    onSettled: () => refrescar(pedido.id),
+  })
+
+  function enviar(evento: FormEvent) {
+    evento.preventDefault()
+    guardar.mutate()
+  }
+
+  return (
+    <Dialog open onOpenChange={(abierto) => !abierto && !guardar.isPending && onCerrar()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Precios de {pedido.folio}</DialogTitle>
+          <DialogDescription>Los totales se calculan solos.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={enviar} className="space-y-4">
+          {pedido.partidas_pedido.map((p) => (
+            <Campo
+              key={p.id}
+              etiqueta={`Precio unitario ($) — ${p.tipo_producto}, ${plural(p.cantidad_total_piezas, 'pieza')}`}
+            >
+              {(a) => (
+                <CampoNumero
+                  {...a}
+                  required
+                  value={precios[p.id]}
+                  onValor={(valor) => setPrecios((antes) => ({ ...antes, [p.id]: valor }))}
+                />
+              )}
+            </Campo>
+          ))}
+          <Casilla etiqueta="Incluir IVA (16%)" marcada={conIva} onCambiar={setConIva} />
+          <Campo etiqueta="Anticipo requerido ($)">
+            {(a) => <CampoNumero {...a} value={anticipo} onValor={setAnticipo} />}
+          </Campo>
+          <p className="font-medium" aria-live="polite">
+            Total: {pesos(totales.total)}
+          </p>
+          <MensajeError mensaje={guardar.error && mensajeError(guardar.error)} />
+          <DialogFooter>
+            <Button type="button" variant="outline" className="h-11" disabled={guardar.isPending} onClick={onCerrar}>
+              Cancelar
+            </Button>
+            <Button type="submit" className="h-11" disabled={guardar.isPending}>
+              {guardar.isPending ? 'Guardando…' : 'Guardar precios'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

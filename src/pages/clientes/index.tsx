@@ -12,20 +12,11 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente, useClientes } from '@/hooks/use-clientes'
+import { coincideCliente, nombreCliente, useClientes } from '@/hooks/use-clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
-import { sinAcentos } from '@/lib/texto'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 import type { Cliente } from '@/types/database'
-
-function coincide(cliente: Cliente, busqueda: string): boolean {
-  const buscado = sinAcentos(busqueda.trim())
-  if ([cliente.nombre_contacto, cliente.nombre_empresa].some((t) => t && sinAcentos(t).includes(buscado))) return true
-  // Teléfono: "5512" encuentra "55 1234 5678", se haya escrito como sea.
-  const digitos = buscado.replace(/[\s()+.-]/g, '')
-  return /^\d+$/.test(digitos) && (cliente.telefono ?? '').replace(/\D/g, '').includes(digitos)
-}
 
 export default function PaginaClientes() {
   const { rol } = usePerfil()
@@ -57,7 +48,7 @@ export default function PaginaClientes() {
     onError: (error) => toast.error(mensajeError(error)),
   })
 
-  const visibles = (clientes.data ?? []).filter((c) => coincide(c, busqueda))
+  const visibles = (clientes.data ?? []).filter((c) => coincideCliente(c, busqueda))
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   const botonNuevo = puedeEditar && (

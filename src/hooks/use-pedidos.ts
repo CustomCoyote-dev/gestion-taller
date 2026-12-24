@@ -1,0 +1,190 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ErrorUsuario } from '@/lib/errores'
+import { supabase } from '@/lib/supabase'
+import { traerTodo } from '@/lib/traer-todo'
+import type {
+  BitacoraActividad,
+  Cliente,
+  Database,
+  EstadoGeneral,
+  PagoPedido,
+  PartidaPedido,
+  PartidaPrecio,
+  Pedido,
+  PedidoFinanciero,
+  UbicacionPartida,
+  VersionDiseno,
+} from '@/types/database'
+
+export type PedidoResumen = Pedido & {
+  /** `null` si el cliente fue eliminado y el usuario no es admin (RLS). */
+  clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'> | null
+  partidas_pedido: Pick<PartidaPedido, 'id' | 'tipo_producto' | 'cantidad_total_piezas'>[]
+  pedidos_financiero: Pick<PedidoFinanciero, 'total' | 'saldo_pendiente'> | null
+}
+
+export function usePedidos() {
+  return useQuery({
+    queryKey: ['pedidos'],
+    queryFn: ({ signal }) =>
+      traerTodo<PedidoResumen>((desde, hasta) =>
+        supabase
+          .from('pedidos')
+          .select(
+            `*,
+             clientes(nombre_contacto, nombre_empresa),
+             partidas_pedido(id, tipo_producto, cantidad_total_piezas),
+             pedidos_financiero(total, saldo_pendiente)`,
+          )
+          // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
+          .is('eliminado_en', null)
+          .is('partidas_pedido.eliminado_en', null)
+          .order('creado_en', { ascending: false })
+          .order('id')
+          .range(desde, hasta)
+          .abortSignal(signal),
+      ),
+  })
+}
+
+type VersionArchivos = Pick<
+  VersionDiseno,
+  'id' | 'numero_version' | 'archivo_produccion_path' | 'archivo_produccion_nombre' | 'vista_previa_path'
+>
+
+export type UbicacionDetalle = UbicacionPartida & {
+  versiones_diseno:
+    | (VersionArchivos & {
+        disenos_boveda: {
+          nombre_diseno: string
+          imagen_referencia_path: string | null
+          /** La vigente de hoy: puede ser más nueva que la ligada al levantar el pedido. */
+          vigentes: VersionArchivos[]
+        } | null
+      })
+    | null
+}
+
+export type PartidaDetalle = PartidaPedido & {
+  partidas_precios: PartidaPrecio | null
+  ubicaciones_partida: UbicacionDetalle[]
+}
+
+export type PedidoDetalle = Pedido & {
+  clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'credito_autorizado'> | null
+  pedidos_financiero: PedidoFinanciero | null
+  partidas_pedido: PartidaDetalle[]
+}
+
+const ARCHIVOS = 'id, numero_version, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path' as const
+
+export function usePedido(id: string) {
+  return useQuery({
+    queryKey: ['pedido', id],
+    queryFn: async ({ signal }): Promise<PedidoDetalle | null> => {
+      // Una dirección mal escrita no es un error de servidor: el pedido no existe.
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null
+      const { data, error } = await supabase
+        .from('pedidos')
+        .select(
+          `*,
+           clientes(nombre_contacto, nombre_empresa, telefono, credito_autorizado),
+           pedidos_financiero(*),
+           partidas_pedido(*,
+             partidas_precios(*),
+             ubicaciones_partida(*,
+               versiones_diseno(${ARCHIVOS},
+                 disenos_boveda(nombre_diseno, imagen_referencia_path, vigentes:versiones_diseno(${ARCHIVOS})))))`,
+        )
+        .eq('id', id)
+        .is('eliminado_en', null)
+        .is('partidas_pedido.eliminado_en', null)
+        .eq('partidas_pedido.ubicaciones_partida.versiones_diseno.disenos_boveda.vigentes.es_vigente', true)
+        .order('creado_en', { referencedTable: 'partidas_pedido' })
+        .order('id', { referencedTable: 'partidas_pedido' })
+        .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
+        .abortSignal(signal)
+        .maybeSingle()
+      if (error) throw error
+      return data as PedidoDetalle | null
+    },
+  })
+}
+
+export type PagoConAutor = PagoPedido & { perfiles_usuarios: { nombre_completo: string } | null }
+
+/** Solo admin y tienda: el RLS bloquea esta tabla a los demás. */
+export function usePagos(pedidoId: string) {
+  return useQuery({
+    queryKey: ['pagos', pedidoId],
+    queryFn: async ({ signal }): Promise<PagoConAutor[]> => {
+      const { data, error } = await supabase
+        .from('pagos_pedido')
+        .select('*, perfiles_usuarios(nombre_completo)')
+        .eq('pedido_id', pedidoId)
+        .order('creado_en', { ascending: false })
+        .abortSignal(signal)
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export type EventoConAutor = BitacoraActividad & { perfiles_usuarios: { nombre_completo: string } | null }
+
+export function useBitacora(pedidoId: string) {
+  return useQuery({
+    queryKey: ['bitacora', pedidoId],
+    queryFn: ({ signal }) =>
+      traerTodo<EventoConAutor>((desde, hasta) =>
+        supabase
+          .from('bitacora_actividad')
+          .select('*, perfiles_usuarios(nombre_completo)')
+          .eq('pedido_id', pedidoId)
+          .order('creado_en', { ascending: false })
+          .order('id')
+          .range(desde, hasta)
+          .abortSignal(signal),
+      ),
+  })
+}
+
+export function useRefrescarPedido() {
+  const queryClient = useQueryClient()
+  return (id: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['pedidos'] }),
+      ...['pedido', 'pagos', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave, id] })),
+    ])
+}
+
+type EventoNuevo = Database['public']['Tables']['bitacora_actividad']['Insert'] & {
+  pedido_id: string
+  usuario_id: string
+}
+
+/** La lee encargado_taller: nunca incluir abonos ni datos fiscales. */
+export async function registrarEvento(evento: EventoNuevo) {
+  const { error } = await supabase.from('bitacora_actividad').insert(evento)
+  if (error) throw error
+}
+
+/**
+ * Cambia el estado solo si nadie lo cambió antes y devuelve el que quedó: al
+ * salir de cotización, la base puede promoverlo a `listo_para_producir`.
+ */
+export async function cambiarEstado(
+  pedido: Pick<Pedido, 'id' | 'estado_general'>,
+  cambios: Database['public']['Tables']['pedidos']['Update'],
+): Promise<EstadoGeneral> {
+  const { data, error } = await supabase
+    .from('pedidos')
+    .update(cambios)
+    .eq('id', pedido.id)
+    .eq('estado_general', pedido.estado_general)
+    .select('estado_general')
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new ErrorUsuario('El pedido cambió mientras lo veías. Revisa su estado actual e inténtalo de nuevo')
+  return data.estado_general
+}

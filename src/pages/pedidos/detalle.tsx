@@ -1,0 +1,291 @@
+import { useMutation } from '@tanstack/react-query'
+import { ArrowLeft, Ban, CalendarClock, ClipboardCheck, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { toast } from 'sonner'
+import { Campo } from '@/components/campo'
+import { ConfirmarAccion } from '@/components/confirmar-accion'
+import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
+import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
+import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { MensajeError } from '@/components/mensaje-error'
+import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { usePerfil } from '@/contexts/auth-context'
+import { nombreCliente } from '@/hooks/use-clientes'
+import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
+import { mensajeError } from '@/lib/errores'
+import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { supabase } from '@/lib/supabase'
+import { fecha, fechaHora, pesos, textoONulo } from '@/lib/texto'
+import { BitacoraPedido } from '@/pages/pedidos/bitacora'
+import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
+import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
+import { TarjetaPartida } from '@/pages/pedidos/tarjeta-partida'
+
+export default function PaginaDetallePedido() {
+  const { id = '' } = useParams()
+  const pedido = usePedido(id)
+
+  if (pedido.data === undefined) {
+    return pedido.isError ? (
+      <ListaError error={pedido.error} reintentar={() => void pedido.refetch()} />
+    ) : (
+      <ListaCargando />
+    )
+  }
+  if (pedido.data === null) {
+    return (
+      <PantallaMensaje
+        icono={SearchX}
+        titulo="No encontramos este pedido"
+        acciones={
+          <Button asChild className="h-12 px-6">
+            <Link to="/pedidos">Ver todos los pedidos</Link>
+          </Button>
+        }
+      >
+        Puede haberse eliminado o la dirección está incompleta.
+      </PantallaMensaje>
+    )
+  }
+  return <Detalle key={id} pedido={pedido.data} />
+}
+
+function Detalle({ pedido }: { pedido: PedidoDetalle }) {
+  const yo = usePerfil()
+  const esAdmin = yo.rol === 'admin'
+  const navigate = useNavigate()
+  const refrescar = useRefrescarPedido()
+  const [dialogo, setDialogo] = useState<'aprobar' | 'cancelar' | 'eliminar' | null>(null)
+  const cerrar = () => setDialogo(null)
+
+  const estado = pedido.estado_general
+  const congelado = estado === 'en_produccion' && yo.rol === 'tienda'
+  const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
+
+  const cancelar = useMutation({
+    mutationFn: async () => {
+      await cambiarEstado(pedido, { estado_general: 'cancelado' })
+      await registrarEvento({
+        pedido_id: pedido.id,
+        usuario_id: yo.id,
+        tipo_evento: 'cambio_estado',
+        mensaje: `Pedido cancelado. Estaba en “${ETIQUETA_ESTADO[estado]}”.`,
+        datos_anteriores: { estado_general: estado },
+        datos_nuevos: { estado_general: 'cancelado' },
+      })
+    },
+    onSuccess: () => toast.success(`Se canceló el pedido ${pedido.folio}`),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: () => refrescar(pedido.id),
+  })
+
+  const eliminar = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from('pedidos')
+        .update({ eliminado_en: new Date().toISOString() })
+        .eq('id', pedido.id)
+        .select('id')
+        .single()
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success(`Se eliminó el pedido ${pedido.folio}`)
+      void navigate('/pedidos', { replace: true })
+      return refrescar(pedido.id)
+    },
+    onError: (error) => toast.error(mensajeError(error)),
+  })
+
+  return (
+    <div className="space-y-6">
+      <Button asChild variant="ghost" className="-ml-3 h-11">
+        <Link to="/pedidos">
+          <ArrowLeft aria-hidden />
+          Pedidos
+        </Link>
+      </Button>
+
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 basis-72 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold">{pedido.folio}</h1>
+            <InsigniaEstado estado={estado} />
+            <InsigniaPrioridad prioridad={pedido.prioridad} />
+          </div>
+          <p className="text-lg font-medium break-words">
+            {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
+          </p>
+          {pedido.clientes?.telefono && (
+            <a href={`tel:${pedido.clientes.telefono}`} className="inline-flex items-center gap-1.5 text-sm hover:underline">
+              <Phone className="size-4 text-muted-foreground" aria-hidden />
+              {pedido.clientes.telefono}
+            </a>
+          )}
+          <p className="flex items-center gap-1.5">
+            <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            Fecha compromiso: <span className="font-medium">{fecha(pedido.fecha_compromiso)}</span>
+          </p>
+          {pedido.aprobacion_cliente && (
+            <p className="text-sm text-muted-foreground">
+              Aprobado{pedido.aprobado_por_nombre && ` por ${pedido.aprobado_por_nombre}`}
+              {pedido.fecha_aprobacion && ` · ${fechaHora(pedido.fecha_aprobacion)}`}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {estado === 'cotizacion' && (
+            <Button className="h-11" onClick={() => setDialogo('aprobar')}>
+              <ClipboardCheck aria-hidden />
+              Aprobar y preparar
+            </Button>
+          )}
+          {puedeCancelar && (
+            <Button variant="outline" className="h-11" disabled={cancelar.isPending} onClick={() => setDialogo('cancelar')}>
+              <Ban aria-hidden />
+              Cancelar pedido
+            </Button>
+          )}
+          {esAdmin && (
+            <Button
+              variant="outline"
+              className="h-11 text-destructive"
+              disabled={eliminar.isPending}
+              onClick={() => setDialogo('eliminar')}
+            >
+              <Trash2 aria-hidden />
+              Eliminar
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {congelado && (
+        <p className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900">
+          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Este pedido está congelado porque ya está en producción. Para cambiar algo, habla con el Encargado de Taller.
+          Puedes seguir registrando abonos y notas.
+        </p>
+      )}
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Productos</h2>
+        {pedido.partidas_pedido.length === 0 ? (
+          <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
+            Este pedido no tiene productos. Su captura quedó incompleta.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {pedido.partidas_pedido.map((p) => (
+              <li key={p.id}>
+                <TarjetaPartida partida={p} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <BloqueFinanciero pedido={pedido} congelado={congelado} />
+      <BitacoraPedido pedidoId={pedido.id} />
+
+      {dialogo === 'aprobar' && <DialogoAprobar pedido={pedido} onCerrar={cerrar} />}
+      <ConfirmarAccion
+        abierto={dialogo === 'cancelar'}
+        titulo={`¿Cancelar el pedido ${pedido.folio}?`}
+        descripcion="Saldrá del trabajo pendiente del taller. Sus productos, abonos y bitácora se conservan."
+        textoConfirmar="Cancelar pedido"
+        onConfirmar={() => cancelar.mutate()}
+        onCerrar={cerrar}
+      />
+      <ConfirmarEliminar
+        nombre={dialogo === 'eliminar' ? pedido.folio : null}
+        descripcion="Dejará de aparecer para todos. La información no se borra de la base de datos."
+        onConfirmar={() => eliminar.mutate()}
+        onCerrar={cerrar}
+      />
+    </div>
+  )
+}
+
+function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: () => void }) {
+  const yo = usePerfil()
+  const refrescar = useRefrescarPedido()
+  const [nombre, setNombre] = useState('')
+  const f = pedido.pedidos_financiero
+  const falta = f && !pedido.clientes?.credito_autorizado ? f.anticipo_requerido - f.anticipo_pagado : 0
+
+  const aprobar = useMutation({
+    mutationFn: async () => {
+      const aprobadoPor = textoONulo(nombre)
+      const final = await cambiarEstado(pedido, {
+        estado_general: 'en_preparacion',
+        aprobacion_cliente: true,
+        aprobado_por_nombre: aprobadoPor,
+        fecha_aprobacion: new Date().toISOString(),
+      })
+      await registrarEvento({
+        pedido_id: pedido.id,
+        usuario_id: yo.id,
+        tipo_evento: 'aprobacion',
+        mensaje: mensajeAprobacion(aprobadoPor, final),
+        datos_anteriores: { estado_general: pedido.estado_general },
+        datos_nuevos: { estado_general: final },
+      })
+      return final
+    },
+    onSuccess: (final) => {
+      toast.success(`${pedido.folio} pasó a “${ETIQUETA_ESTADO[final]}”`)
+      onCerrar()
+    },
+    onSettled: () => refrescar(pedido.id),
+  })
+
+  return (
+    <Dialog open onOpenChange={(abierto) => !abierto && !aprobar.isPending && onCerrar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Aprobar {pedido.folio}</DialogTitle>
+          <DialogDescription>Confirma que el cliente aceptó la cotización. El pedido pasará a preparación.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            aprobar.mutate()
+          }}
+        >
+          <Campo etiqueta="¿Quién aprobó? (opcional)">
+            {(a) => (
+              <Input {...a} autoComplete="off" className="h-11" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            )}
+          </Campo>
+          {falta > 0 && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Falta cubrir {pesos(falta)} del anticipo requerido.
+            </p>
+          )}
+          <MensajeError mensaje={aprobar.error && mensajeError(aprobar.error)} />
+          <DialogFooter>
+            <Button type="button" variant="outline" className="h-11" disabled={aprobar.isPending} onClick={onCerrar}>
+              Volver
+            </Button>
+            <Button type="submit" className="h-11" disabled={aprobar.isPending}>
+              {aprobar.isPending ? 'Guardando…' : 'Aprobar y preparar'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

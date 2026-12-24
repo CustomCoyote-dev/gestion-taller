@@ -28,10 +28,15 @@ import type { Servicio } from '@/types/database'
 export function FormularioDiseno({
   diseno,
   clienteInicial = '',
+  servicioInicial = '',
+  onCreado,
   onCerrar,
 }: {
   diseno: DisenoConDetalle | null
   clienteInicial?: string
+  servicioInicial?: Servicio | ''
+  /** Alta desde un pedido: cliente y servicio quedan fijos en los iniciales. */
+  onCreado?: (id: string) => void
   onCerrar: () => void
 }) {
   const { rol } = usePerfil()
@@ -40,17 +45,18 @@ export function FormularioDiseno({
 
   const [clienteId, setClienteId] = useState(diseno?.cliente_id ?? clienteInicial)
   const [nombre, setNombre] = useState(diseno?.nombre_diseno ?? '')
-  const [servicio, setServicio] = useState<Servicio | ''>(diseno?.tipo_servicio ?? '')
+  const [servicio, setServicio] = useState<Servicio | ''>(diseno?.tipo_servicio ?? servicioInicial)
   const [referencia, setReferencia] = useState<File | null>(null)
 
   const tieneVersiones = (diseno?.versiones_diseno.length ?? 0) > 0
   // Los archivos viven en la carpeta del cliente y los datos técnicos de cada
   // versión dependen del servicio: con ellos guardados ya no se pueden cambiar.
+  const desdePedido = onCreado !== undefined
   const clienteFijo = tieneVersiones || Boolean(diseno?.imagen_referencia_path)
 
   const guardar = useMutation({
     mutationFn: async () => {
-      if (servicio === '') return
+      if (servicio === '') return null
       // El id se genera aquí para subir la referencia antes de crear el diseño:
       // si la subida falla, no queda un diseño a medias.
       const id = diseno?.id ?? crypto.randomUUID()
@@ -64,9 +70,11 @@ export function FormularioDiseno({
         ? supabase.from('disenos_boveda').update(datos).eq('id', id).select('id').single()
         : supabase.from('disenos_boveda').insert({ id, ...datos }).select('id').single())
       if (error) throw error
+      return id
     },
-    onSuccess: () => {
+    onSuccess: (id) => {
       toast.success(diseno ? 'Cambios guardados' : `Se creó el diseño ${nombre.trim()}`)
+      if (!diseno && id) onCreado?.(id)
       onCerrar()
       return refrescar()
     },
@@ -102,7 +110,7 @@ export function FormularioDiseno({
               <NativeSelect
                 {...a}
                 required
-                disabled={clienteFijo || !clientes.data}
+                disabled={clienteFijo || desdePedido || !clientes.data}
                 className="h-11"
                 value={clienteId}
                 onChange={(e) => setClienteId(e.target.value)}
@@ -142,7 +150,7 @@ export function FormularioDiseno({
               <NativeSelect
                 {...a}
                 required
-                disabled={tieneVersiones}
+                disabled={tieneVersiones || desdePedido}
                 className="h-11"
                 value={servicio}
                 onChange={(e) => setServicio(e.target.value as Servicio)}

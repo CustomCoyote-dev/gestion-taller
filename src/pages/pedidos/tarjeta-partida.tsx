@@ -1,0 +1,150 @@
+import { BotonDescargar } from '@/components/boton-descargar'
+import { SemaforoDual } from '@/components/insignias-pedido'
+import { Miniatura } from '@/components/miniatura'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
+import type { PartidaDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
+import { extensionDe } from '@/lib/archivos'
+import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { TALLAS } from '@/lib/pedidos'
+import { pesos, plural } from '@/lib/texto'
+import type { MatrizTallasColores } from '@/types/database'
+
+export function TarjetaPartida({ partida: p }: { partida: PartidaDetalle }) {
+  return (
+    <Card className="gap-4 p-4">
+      <div className="flex flex-wrap gap-4">
+        <Miniatura ruta={p.foto_producto_path} alt={`Foto de ${p.tipo_producto}`} className="size-28 shrink-0" />
+        <div className="min-w-0 flex-1 basis-56 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold">{p.tipo_producto}</h3>
+            <Badge variant="secondary">{ETIQUETA_SERVICIO[p.servicio]}</Badge>
+            <span className="text-sm">{plural(p.cantidad_total_piezas, 'pieza')}</span>
+          </div>
+          {p.descripcion_producto && (
+            <p className="text-sm break-words whitespace-pre-line">{p.descripcion_producto}</p>
+          )}
+          <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />
+          <p className="text-sm text-muted-foreground">
+            {ETIQUETA_ORIGEN[p.origen_mercancia]}
+            {p.estado_piezas === 'recibido_parcial' &&
+              ` · ${p.cantidad_piezas_recibidas} de ${p.cantidad_total_piezas} recibidas`}
+          </p>
+          {p.partidas_precios && (
+            <p className="text-sm">
+              {pesos(p.partidas_precios.precio_unitario)} c/u · Importe{' '}
+              <span className="font-medium">{pesos(p.partidas_precios.subtotal_partida)}</span>
+            </p>
+          )}
+        </div>
+      </div>
+
+      <DesgloseTallas matriz={p.matriz_tallas_colores} />
+
+      {p.ubicaciones_partida.length > 0 && (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {p.ubicaciones_partida.map((u) => (
+            <li key={u.id} className="min-w-0">
+              <Ubicacion ubicacion={u} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+function DesgloseTallas({ matriz }: { matriz: MatrizTallasColores | null }) {
+  // La cantidad única ya se muestra como total de piezas.
+  if (!Array.isArray(matriz) || matriz.length === 0) return null
+  const tallas = TALLAS.filter((t) => matriz.some((fila) => Number(fila[t]) > 0))
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-sm">
+        <caption className="sr-only">Piezas por color y talla</caption>
+        <thead>
+          <tr className="border-b">
+            <th scope="col" className="py-2 pr-4 text-left font-medium">
+              Color
+            </th>
+            {tallas.map((t) => (
+              <th key={t} scope="col" className="px-3 py-2 text-right font-medium">
+                {t}
+              </th>
+            ))}
+            <th scope="col" className="px-3 py-2 text-right font-medium">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {matriz.map((fila, i) => (
+            <tr key={i} className="border-b last:border-0">
+              <th scope="row" className="max-w-48 py-2 pr-4 text-left font-normal break-words">
+                {fila.color}
+              </th>
+              {tallas.map((t) => (
+                <td key={t} className="px-3 py-2 text-right tabular-nums">
+                  {Number(fila[t]) || '—'}
+                </td>
+              ))}
+              <td className="px-3 py-2 text-right font-medium tabular-nums">
+                {tallas.reduce((suma, t) => suma + (Number(fila[t]) || 0), 0)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function Ubicacion({ ubicacion: u }: { ubicacion: UbicacionDetalle }) {
+  const ligada = u.versiones_diseno
+  const diseno = ligada?.disenos_boveda
+  const vigente = diseno?.vigentes[0]
+  const nombre = diseno?.nombre_diseno ?? 'diseño'
+
+  return (
+    <article className="flex h-full flex-wrap gap-3 rounded-md border p-3">
+      <Miniatura
+        ruta={vigente?.vista_previa_path ?? ligada?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
+        alt={`Vista de ${nombre}`}
+        className="size-24 shrink-0"
+      />
+      <div className="min-w-0 flex-1 basis-40 space-y-2 text-sm">
+        <h4 className="font-medium break-words">{u.ubicacion}</h4>
+        {(u.ancho_solicitado !== null || u.alto_solicitado !== null) && (
+          <p>
+            {u.ancho_solicitado ?? '—'} × {u.alto_solicitado ?? '—'} {u.unidad_medida} (ancho × alto)
+          </p>
+        )}
+        {ligada ? (
+          <p className="break-words">
+            {diseno?.nombre_diseno ?? 'Diseño eliminado de la bóveda'}
+            {vigente && ` · v${vigente.numero_version} vigente`}
+            {vigente && vigente.id !== ligada.id && (
+              <span className="text-muted-foreground"> (el pedido se levantó con la v{ligada.numero_version})</span>
+            )}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">Sin versión de diseño ligada</p>
+        )}
+        {u.instrucciones_especificas && (
+          <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>
+        )}
+        {vigente?.archivo_produccion_path && (
+          <BotonDescargar
+            ruta={vigente.archivo_produccion_path}
+            nombre={
+              vigente.archivo_produccion_nombre ??
+              `${nombre} v${vigente.numero_version}.${extensionDe(vigente.archivo_produccion_path)}`
+            }
+          >
+            Descargar vigente
+          </BotonDescargar>
+        )}
+      </div>
+    </article>
+  )
+}

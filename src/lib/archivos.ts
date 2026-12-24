@@ -12,7 +12,7 @@ const REFERENCIA = [...RASTER, 'pdf']
 const PRODUCCION = ['emb', 'dst', 'svg', 'ai', 'dxf']
 const TODAS = [...REFERENCIA, ...PRODUCCION]
 
-export type UsoArchivo = 'referencia' | 'produccion' | 'vista_previa'
+export type UsoArchivo = 'referencia' | 'produccion' | 'vista_previa' | 'foto'
 
 export const AVISO_SOLO_TALLER =
   'Los archivos de ponchado (.EMB/.DST) y los vectores (.SVG/.AI/.DXF) debe subirlos el Encargado de Taller o un Administrador.'
@@ -26,6 +26,8 @@ export const ACEPTA: Record<UsoArchivo, string | undefined> = {
   referencia: TODAS.map((e) => `.${e}`).join(','),
   produccion: undefined,
   vista_previa: RASTER.map((e) => `.${e}`).join(','),
+  // Por tipo MIME: Android ofrece la cámara y iOS convierte HEIC a JPEG.
+  foto: 'image/jpeg,image/png,image/webp',
 }
 
 export function extensionDe(nombre: string): string {
@@ -45,7 +47,7 @@ export function validarArchivo(archivo: File, rol: Rol, uso: UsoArchivo): string
   if (!esAdminOTaller && (uso === 'produccion' || PRODUCCION.includes(extension))) {
     return `${AVISO_SOLO_TALLER} Tú puedes subir una imagen (PNG, JPG, WebP) o un PDF como referencia.`
   }
-  const permitidas = uso === 'vista_previa' ? RASTER : esAdminOTaller ? TODAS : REFERENCIA
+  const permitidas = uso === 'vista_previa' || uso === 'foto' ? RASTER : esAdminOTaller ? TODAS : REFERENCIA
   if (!permitidas.includes(extension)) {
     return `Este tipo de archivo no se puede subir. Usa: ${permitidas.map((e) => `.${e}`).join(', ')}`
   }
@@ -174,6 +176,11 @@ export function subirProduccion(clienteId: string, disenoId: string, numeroVersi
 
 export async function subirVistaPrevia(clienteId: string, disenoId: string, numeroVersion: number, archivo: File) {
   return subir(`${carpetaDiseno(clienteId, disenoId)}/v${numeroVersion}`, await comprimirImagen(archivo))
+}
+
+/** La ruta debe coincidir con `puede_subir_archivo()`; no exige que el pedido ya exista. */
+export async function subirFotoPartida(pedidoId: string, partidaId: string, archivo: File) {
+  return subir(`pedidos/${pedidoId}/partidas/${partidaId}`, await comprimirImagen(archivo))
 }
 
 // --- URLs firmadas -----------------------------------------------------------
