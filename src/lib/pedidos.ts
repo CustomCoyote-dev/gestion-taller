@@ -190,10 +190,14 @@ export function estadoArteDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): E
 }
 
 // --- Fechas -------------------------------------------------------------------------
-/** Hoy en formato de <input type="date">, en hora local. */
-export function hoy(): string {
-  const f = new Date()
+/** Día local en formato de <input type="date">. Dos días se comparan como texto. */
+export function diaLocal(iso?: string): string {
+  const f = iso ? new Date(iso) : new Date()
   return [f.getFullYear(), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-')
+}
+
+export function hoy(): string {
+  return diaLocal()
 }
 
 /**

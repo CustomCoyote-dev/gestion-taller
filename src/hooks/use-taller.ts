@@ -1,0 +1,175 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { usePerfil } from '@/contexts/auth-context'
+import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
+import { mensajeError } from '@/lib/errores'
+import { supabase } from '@/lib/supabase'
+import { traerTodo } from '@/lib/traer-todo'
+import type { Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
+
+// PRIVACIDAD: el Modo Taller nunca consulta clientes, clientes_fiscales,
+// pedidos_financiero, partidas_precios ni pagos_pedido, sea cual sea el rol.
+// Por eso se piden columnas por nombre y no se reutilizan las consultas de Pedidos.
+
+type PedidoTaller = Pick<
+  Pedido,
+  'id' | 'folio' | 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'estado_general' | 'tiene_cambios_pendientes'
+>
+
+const PEDIDO = 'pedidos!inner(id, folio, fecha_compromiso, prioridad, orden_cola, estado_general, tiene_cambios_pendientes)' as const
+
+export type TrabajoResumen = Pick<
+  PartidaPedido,
+  | 'id'
+  | 'tipo_producto'
+  | 'estacion_asignada'
+  | 'cantidad_total_piezas'
+  | 'estado_produccion'
+  | 'estado_arte'
+  | 'estado_piezas'
+  | 'operario_asignado_id'
+> & { pedidos: PedidoTaller }
+
+/** Trabajos asignados. `operarioId` vacío: los de todos (solo admin y encargado; el RLS limita al operario). */
+export function useTrabajos(terminados: boolean, operarioId: string) {
+  return useQuery({
+    queryKey: ['taller', 'lista', terminados, operarioId],
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => {
+      const trabajos = await traerTodo<TrabajoResumen>((desde, hasta) => {
+        let consulta = supabase
+          .from('partidas_pedido')
+          .select(
+            `id, tipo_producto, estacion_asignada, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas,
+             operario_asignado_id, ${PEDIDO}`,
+          )
+          .is('eliminado_en', null)
+          .is('pedidos.eliminado_en', null)
+          .in('pedidos.estado_general', [...ESTADOS_OPERATIVOS, 'entregado'])
+        consulta = operarioId
+          ? consulta.eq('operario_asignado_id', operarioId)
+          : consulta.not('operario_asignado_id', 'is', null)
+        consulta = terminados
+          ? consulta.eq('estado_produccion', 'terminado')
+          : consulta.neq('estado_produccion', 'terminado')
+        return consulta
+          .order('id')
+          .range(desde, hasta)
+          .abortSignal(signal)
+          .overrideTypes<TrabajoResumen[], { merge: false }>()
+      })
+      trabajos.sort((a, b) => compararCola(a.pedidos, b.pedidos))
+      // De lo terminado interesa primero lo último.
+      return terminados ? trabajos.reverse() : trabajos
+    },
+  })
+}
+
+export type UbicacionTrabajo = UbicacionPartida & {
+  disenos_boveda:
+    | (Pick<DisenoBoveda, 'nombre_diseno' | 'imagen_referencia_path'> & {
+        vigentes: Pick<
+          VersionDiseno,
+          | 'id'
+          | 'numero_version'
+          | 'archivo_produccion_path'
+          | 'archivo_produccion_nombre'
+          | 'vista_previa_path'
+          | 'conteo_puntadas'
+          | 'secuencia_hilos'
+          | 'perfil_material_parametros'
+          | 'notas_tecnicas'
+        >[]
+      })
+    | null
+}
+
+export type Trabajo = PartidaPedido & { pedidos: PedidoTaller; ubicaciones_partida: UbicacionTrabajo[] }
+
+export function useTrabajo(id: string) {
+  return useQuery({
+    queryKey: ['taller', 'trabajo', id],
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }): Promise<Trabajo | null> => {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null
+      const { data, error } = await supabase
+        .from('partidas_pedido')
+        .select(
+          `*, ${PEDIDO},
+           ubicaciones_partida(*,
+             disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
+               vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, archivo_produccion_path,
+                 archivo_produccion_nombre, vista_previa_path, conteo_puntadas, secuencia_hilos,
+                 perfil_material_parametros, notas_tecnicas)))`,
+        )
+        .eq('id', id)
+        .is('eliminado_en', null)
+        .is('pedidos.eliminado_en', null)
+        .eq('ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+        .order('id', { referencedTable: 'ubicaciones_partida' })
+        .abortSignal(signal)
+        .maybeSingle()
+        .overrideTypes<Trabajo, { merge: false }>()
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+type ClienteTrabajo = Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'>
+
+/**
+ * Nombre y empresa por pedido, únicamente con la RPC. Solo responde al operario;
+ * admin y encargado consultan el cliente en el pedido.
+ */
+export function useClientesDeMisPartidas() {
+  const { rol } = usePerfil()
+  return useQuery({
+    queryKey: ['taller', 'clientes'],
+    enabled: rol === 'operario',
+    queryFn: async ({ signal }): Promise<Record<string, ClienteTrabajo>> => {
+      const { data, error } = await supabase.rpc('clientes_de_mis_partidas').abortSignal(signal)
+      if (error) throw error
+      return Object.fromEntries(data.map((c) => [c.pedido_id, c]))
+    },
+  })
+}
+
+function useRefrescarTrabajo() {
+  const queryClient = useQueryClient()
+  // Admin y encargado también tienen abiertas las pantallas de pedidos.
+  return () =>
+    Promise.all(
+      ['taller', 'pizarron', 'pedido', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
+    )
+}
+
+/** Solo las columnas que `trg_seguridad_partidas` permite al operario. */
+type Avance = Partial<
+  Pick<PartidaPedido, 'estado_produccion' | 'primera_pieza_verificada' | 'merma_piezas' | 'notas_merma'>
+>
+
+export function useAvance(partidaId: string) {
+  const refrescar = useRefrescarTrabajo()
+  return useMutation({
+    mutationFn: async ({ cambios }: { cambios: Avance; aviso: string }) => {
+      const { error } = await supabase.from('partidas_pedido').update(cambios).eq('id', partidaId).select('id').single()
+      if (error) throw error
+    },
+    onSuccess: (_, { aviso }) => toast.success(aviso),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: refrescar,
+  })
+}
+
+export function useReportarProblema(partidaId: string) {
+  const refrescar = useRefrescarTrabajo()
+  return useMutation({
+    mutationFn: async (motivo: string) => {
+      const { error } = await supabase.rpc('reportar_problema_partida', { p_partida_id: partidaId, p_motivo: motivo })
+      if (error) throw error
+    },
+    onSuccess: () => toast.success('Se avisó al encargado. El trabajo quedó en pausa'),
+    onSettled: refrescar,
+  })
+}

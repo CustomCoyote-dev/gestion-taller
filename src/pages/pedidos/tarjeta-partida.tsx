@@ -4,7 +4,7 @@ import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import type { PartidaDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
-import { extensionDe } from '@/lib/archivos'
+import { nombreProduccion } from '@/lib/archivos'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
@@ -137,10 +137,7 @@ function Ubicacion({ ubicacion: u }: { ubicacion: UbicacionDetalle }) {
         {vigente?.archivo_produccion_path && (
           <BotonDescargar
             ruta={vigente.archivo_produccion_path}
-            nombre={
-              vigente.archivo_produccion_nombre ??
-              `${nombre} v${vigente.numero_version}.${extensionDe(vigente.archivo_produccion_path)}`
-            }
+            nombre={nombreProduccion(nombre, { ...vigente, archivo_produccion_path: vigente.archivo_produccion_path })}
           >
             Descargar vigente
           </BotonDescargar>

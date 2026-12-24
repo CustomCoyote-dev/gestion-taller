@@ -18,8 +18,8 @@
 - [x] **Hito 1A:** Cimientos del proyecto (Vite + React + TS + Tailwind + shadcn/ui + PWA) + Migraciones SQL completas (tablas, secuencias, triggers, Storage privado y RLS) — **APROBADO**
 - [x] **Hito 1B:** Autenticación, protección por roles, layout responsivo + Edge Function `crear-usuario` y panel de usuarios y sucursales — **APROBADO**
 - [x] **Hito 1C:** Módulo de Clientes + Bóveda de Diseños (versionado único `.EMB`/vectores, compresión de imágenes y URLs firmadas) — **APROBADO**
-- [ ] **Hito 1D:** Asistente de Nuevo Pedido (Wizard 4 pasos) + Registro de pagos/anticipos + Bitácora de actividad
-- [ ] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios)
+- [x] **Hito 1D:** Asistente de Nuevo Pedido (Wizard 4 pasos) + Registro de pagos/anticipos + Bitácora de actividad — **APROBADO**
+- [ ] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios) — **CONSTRUIDO, pendiente de revisión**
 
 ### Fase 2 — Documentos, Candados y Control de Piso
 - [ ] **Hito 2A:** PDF Hoja de Cliente (Presupuesto) + PDF Hoja de Producción (con QR y control de vigencia)
@@ -54,3 +54,25 @@
 * **Clientes y Bóveda (`pages/clientes/`, `pages/boveda/`):** Filtros `.is('eliminado_en', null)` aplicados correctamente, búsqueda sin acentos y por dígitos de teléfono, `encargado_taller` en solo lectura en Clientes, `credito_autorizado` y borrado lógico exclusivos de `admin`, versionado atómico vía RPC `marcar_version_vigente` con manejo de colisión `23505`, y editor de secuencia de hilos / parámetros láser.
 * **Las 7 decisiones planteadas por Claude fueron validadas y aprobadas** (MIME en Blob, no comprimir archivo de producción, archivo opcional cuando ponchador está `por_enviar`/`enviado`, fecha automática en `enviado`, bloqueo de cambio de cliente/servicio con historial, ocultamiento de diseños de cliente eliminado, y sin limpieza automática de referencias anteriores en Storage).
 * **Pendiente de prueba manual al cierre de Fase 1:** recorrido como `encargado_taller`, subida de PDF de referencia al bucket real y prueba en celular real (se verificará en el checklist completo tras 1E).
+
+### Revisión Hito 1D — APROBADO (sin correcciones bloqueantes)
+* **Guardado idempotente y concurrencia (`guardar-pedido.ts`, `use-pedidos.ts`):** Excelente diseño de `PlanPedido` con UUIDs preasignados y `upsert(..., { ignoreDuplicates: true })` (reintentar tras corte de red no duplica pedido, partidas ni abonos), más concurrencia optimista en `cambiarEstado()`.
+* **Migración `003_diseno_en_ubicacion.sql`:** Bien resuelto el enlace directo `ubicaciones_partida.diseno_id` para logos aún sin digitalizar, con trigger de consistencia y actualización de `mis_disenos_operario()`.
+* **Seguridad y RLS (`bloque-financiero.tsx`, `detalle.tsx`):** `encargado_taller` no consulta `pagos_pedido` ni escribe precios/totales; abonos excluidos de `bitacora_actividad`; borrador en memoria sin persistir datos sensibles en equipos compartidos.
+* **Las 7 decisiones planteadas por Claude fueron validadas y aprobadas.** (Si más adelante se decide ocultar precios a `encargado_taller`, bastará ajustar 2 políticas RLS).
+* **Nota para Hito 1E:** Incluir controles claros para actualizar los semáforos (`estado_arte`, `estado_piezas`, `cantidad_piezas_recibidas`, `notas_recepcion`) y subir versión vigente directo desde el Pizarrón/detalle, además de la RPC `reportar_problema_partida` acordada en la revisión 1A.
+
+### Entrega Hito 1E — PENDIENTE DE REVISIÓN (escrito por Claude)
+* **Base de datos:** `004_operario_problemas.sql` ejecutada en `taller-pruebas` (RPC `reportar_problema_partida`; `bitacora_actividad` sigue bloqueada para `operario`).
+* **Pizarrón (`/pizarron`):** semáforo dual por partida, filtros de un clic, asignación, prioridad y orden de cola, avance de estado con bitácora y acceso al diseño sin salir. `tienda` en solo lectura. Se actualiza solo cada 30 s.
+* **Modo Taller (`/taller` y `/taller/:id`):** columnas pedidas por nombre; ningún rol consulta aquí clientes, precios, pagos ni datos fiscales.
+* **Probado en `taller-pruebas`** con cuentas temporales de los 4 roles (ya borradas) y navegador a 360 px: ciclo completo hasta `entregado`, red del operario sin datos sensibles y permisos de la RPC por rol.
+* **Decisiones por validar:**
+  1. La regla 4.3 se comprueba contra la base al avanzar, pero desde la app: no hay trigger que la imponga a quien llame directo a la API. Se sugiere agregarlo en el Hito 2B.
+  2. "En camino" pasó de amarillo a rojo en toda la app, según la definición de este hito.
+  3. "Listos para producir" incluye pedidos ya en producción que tengan otra partida en verde sin iniciar.
+  4. "Marcar terminado" se habilita después de "Iniciar trabajo". Un trabajo terminado por error se reabre con "Reportar problema".
+  5. `admin` y `encargado_taller` no ven el nombre del cliente en `/taller` (la RPC solo responde al operario): tienen un enlace al pedido.
+  6. El operario puede iniciar aunque falte un semáforo; la pantalla le avisa.
+* **Hueco detectado:** a un pedido ya levantado no se le puede asignar un diseño si la ubicación quedó "sin diseño".
+* **Sigue pendiente de prueba manual:** celular real y subida de PDF de referencia al bucket.

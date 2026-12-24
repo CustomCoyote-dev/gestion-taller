@@ -1,0 +1,294 @@
+import { ArrowLeft, ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { BotonDescargar } from '@/components/boton-descargar'
+import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
+import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { Miniatura } from '@/components/miniatura'
+import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { usePerfil } from '@/contexts/auth-context'
+import { nombreCliente } from '@/hooks/use-clientes'
+import { useClientesDeMisPartidas, useTrabajo, type Trabajo, type UbicacionTrabajo } from '@/hooks/use-taller'
+import { nombreProduccion } from '@/lib/archivos'
+import { ESTADOS_OPERATIVOS } from '@/lib/cola'
+import { ETIQUETA_ARTE, ETIQUETA_ESTACION, ETIQUETA_ESTADO, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
+import { TALLAS } from '@/lib/pedidos'
+import { plural } from '@/lib/texto'
+import { leerParametros } from '@/pages/boveda/parametros-laser'
+import { ControlesAvance } from '@/pages/taller/controles-avance'
+import type { MatrizTallasColores, Servicio } from '@/types/database'
+
+export default function PaginaTrabajo() {
+  const { id = '' } = useParams()
+  const trabajo = useTrabajo(id)
+
+  if (trabajo.data === undefined) {
+    return trabajo.isError ? (
+      <ListaError error={trabajo.error} reintentar={() => void trabajo.refetch()} />
+    ) : (
+      <ListaCargando />
+    )
+  }
+  if (trabajo.data === null) {
+    return (
+      <PantallaMensaje
+        icono={SearchX}
+        titulo="Este trabajo no está disponible"
+        acciones={
+          <Button asChild className="h-12 px-6">
+            <Link to="/taller">Ver mis trabajos</Link>
+          </Button>
+        }
+      >
+        Puede haberse asignado a otra persona o eliminado.
+      </PantallaMensaje>
+    )
+  }
+  return <DetalleTrabajo key={id} trabajo={trabajo.data} />
+}
+
+function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
+  const esOperario = usePerfil().rol === 'operario'
+  const clientes = useClientesDeMisPartidas()
+  const pedido = t.pedidos
+  const cliente = clientes.data?.[pedido.id]
+  const enOperacion = (ESTADOS_OPERATIVOS as readonly string[]).includes(pedido.estado_general)
+  const pendientes = [
+    t.estado_arte !== 'listo' && `arte (${ETIQUETA_ARTE[t.estado_arte].toLowerCase()})`,
+    t.estado_piezas !== 'completo_en_taller' && `piezas (${ETIQUETA_PIEZAS[t.estado_piezas].toLowerCase()})`,
+  ].filter(Boolean)
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Button asChild variant="outline" className="h-12 text-base">
+        <Link to="/taller">
+          <ArrowLeft aria-hidden />
+          Volver a la lista
+        </Link>
+      </Button>
+
+      <header className="space-y-3">
+        <h1 className="text-4xl font-bold">{pedido.folio}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <InsigniaProduccion estado={t.estado_produccion} />
+          <InsigniaPrioridad prioridad={pedido.prioridad} />
+          <Badge variant="secondary">{ETIQUETA_ESTACION[t.estacion_asignada]}</Badge>
+          {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+        </div>
+        {esOperario ? (
+          <p className="text-xl font-medium break-words">
+            {cliente ? nombreCliente(cliente) : clientes.isPending ? 'Cargando cliente…' : 'Cliente no disponible'}
+          </p>
+        ) : (
+          <Link to={`/pedidos/${pedido.id}`} className="inline-flex min-h-12 items-center gap-2 underline underline-offset-4">
+            <ExternalLink className="size-4" aria-hidden />
+            Ver cliente y pedido completo
+          </Link>
+        )}
+        <FechaCompromiso
+          iso={pedido.fecha_compromiso}
+          cumplido={t.estado_produccion === 'terminado'}
+          className="text-lg"
+        />
+      </header>
+
+      {!enOperacion && (
+        <Aviso>El pedido está en “{ETIQUETA_ESTADO[pedido.estado_general]}”. No hay trabajo que hacer aquí.</Aviso>
+      )}
+      {enOperacion && t.estado_produccion !== 'terminado' && pendientes.length > 0 && (
+        <Aviso>Todavía no está listo para producir. Falta: {pendientes.join(' y ')}.</Aviso>
+      )}
+
+      <Card className="gap-4 p-4">
+        <h2 className="text-2xl font-semibold break-words">
+          {t.tipo_producto} · {plural(t.cantidad_total_piezas, 'pieza')}
+        </h2>
+        {t.descripcion_producto && <p className="text-lg break-words whitespace-pre-line">{t.descripcion_producto}</p>}
+        {t.foto_producto_path && (
+          <Miniatura ruta={t.foto_producto_path} alt={`Foto de ${t.tipo_producto}`} className="h-64 w-full" />
+        )}
+        <Desglose matriz={t.matriz_tallas_colores} total={t.cantidad_total_piezas} />
+        {t.notas_recepcion && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
+            <p className="font-semibold">Notas de recepción</p>
+            <p className="break-words whitespace-pre-line">{t.notas_recepcion}</p>
+          </div>
+        )}
+      </Card>
+
+      <section className="space-y-4">
+        <h2 className="text-2xl font-semibold">Dónde va</h2>
+        {t.ubicaciones_partida.length === 0 ? (
+          <p className="rounded-md border border-dashed p-6 text-center">
+            No hay ubicaciones capturadas. Pregunta al encargado antes de empezar.
+          </p>
+        ) : (
+          t.ubicaciones_partida.map((u) => <Ubicacion key={u.id} ubicacion={u} servicio={t.servicio} />)
+        )}
+      </section>
+
+      {enOperacion && <ControlesAvance trabajo={t} />}
+    </div>
+  )
+}
+
+function Aviso({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-4 text-lg text-amber-900">
+      <TriangleAlert className="mt-1 size-5 shrink-0" aria-hidden />
+      <span className="min-w-0">{children}</span>
+    </p>
+  )
+}
+
+/** Bloques que se acomodan al ancho: en un celular no hay tabla que se corte. */
+function Desglose({ matriz, total }: { matriz: MatrizTallasColores | null; total: number }) {
+  if (!Array.isArray(matriz) || matriz.length === 0) {
+    return (
+      <p className="text-lg">
+        Cantidad: <span className="text-2xl font-bold tabular-nums">{total}</span>
+      </p>
+    )
+  }
+  return (
+    <ul aria-label="Piezas por color y talla" className="space-y-3">
+      {matriz.map((fila, i) => {
+        const tallas = TALLAS.filter((t) => Number(fila[t]) > 0)
+        return (
+          <li key={i} className="space-y-2 rounded-md border p-3">
+            <p className="flex flex-wrap justify-between gap-2 text-lg font-semibold">
+              <span className="min-w-0 break-words">{fila.color}</span>
+              <span>{plural(tallas.reduce((suma, t) => suma + Number(fila[t]), 0), 'pieza')}</span>
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {tallas.map((t) => (
+                <li key={t} className="flex items-baseline gap-2 rounded-md bg-secondary px-3 py-2">
+                  <span>{t}</span>
+                  <span className="text-2xl font-bold tabular-nums">{fila[t]}</span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; servicio: Servicio }) {
+  const diseno = u.disenos_boveda
+  const vigente = diseno?.vigentes[0]
+  const ruta = vigente?.archivo_produccion_path
+  const imagen = vigente?.vista_previa_path ?? diseno?.imagen_referencia_path
+  const conMedidas = u.ancho_solicitado !== null || u.alto_solicitado !== null
+  const hilos = [...(vigente?.secuencia_hilos ?? [])].sort((a, b) => a.orden - b.orden)
+  const parametros = leerParametros(vigente?.perfil_material_parametros ?? null)
+
+  return (
+    <Card className="gap-4 p-4">
+      <div>
+        <h3 className="text-2xl font-bold break-words">{u.ubicacion}</h3>
+        {conMedidas ? (
+          <p>
+            <span className="text-3xl font-bold tabular-nums">
+              {u.ancho_solicitado ?? '—'} × {u.alto_solicitado ?? '—'} {u.unidad_medida}
+            </span>{' '}
+            (ancho × alto)
+          </p>
+        ) : (
+          <p className="text-lg">Sin medidas capturadas</p>
+        )}
+      </div>
+
+      {u.instrucciones_especificas && (
+        <div className="rounded-md bg-secondary p-3 text-lg text-secondary-foreground">
+          <p className="font-semibold">Instrucciones</p>
+          <p className="break-words whitespace-pre-line">{u.instrucciones_especificas}</p>
+        </div>
+      )}
+
+      {imagen && <Miniatura ruta={imagen} alt={`Vista de ${diseno?.nombre_diseno}`} className="h-56 w-full" />}
+
+      <div className="space-y-1">
+        <p className="text-lg font-medium break-words">
+          {diseno?.nombre_diseno ?? 'Sin diseño'}
+          {vigente && ` · versión ${vigente.numero_version}`}
+        </p>
+        {diseno && vigente && ruta ? (
+          <p className="break-all">Archivo: {nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}</p>
+        ) : (
+          <p className="font-medium text-red-800">Todavía no hay archivo vigente. Avisa al encargado.</p>
+        )}
+        {servicio === 'bordado' && vigente?.conteo_puntadas && (
+          <p>
+            Puntadas: <span className="font-semibold">{vigente.conteo_puntadas.toLocaleString('es-MX')}</span>
+          </p>
+        )}
+      </div>
+
+      {diseno && vigente && ruta && (
+        <BotonDescargar
+          variante="default"
+          className="h-14 w-full text-base"
+          ruta={ruta}
+          nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
+        >
+          Descargar archivo vigente
+        </BotonDescargar>
+      )}
+
+      {servicio === 'bordado' && hilos.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-base">
+            <caption className="pb-2 text-left text-lg font-semibold">Secuencia de hilos</caption>
+            <thead>
+              <tr className="border-b text-left">
+                <th scope="col" className="py-2 pr-1">
+                  Orden
+                </th>
+                <th scope="col" className="px-1 py-2">
+                  Marca
+                </th>
+                <th scope="col" className="px-1 py-2">
+                  Código
+                </th>
+                <th scope="col" className="px-1 py-2">
+                  Color
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {hilos.map((h) => (
+                <tr key={h.orden} className="border-b align-top last:border-0">
+                  <td className="py-3 text-lg font-bold tabular-nums">{h.orden}</td>
+                  <td className="px-1 py-3 break-words">{h.marca || '—'}</td>
+                  <td className="px-1 py-3 font-semibold break-words">{h.codigo_hilo || '—'}</td>
+                  <td className="px-1 py-3 break-words">{h.nombre_color || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {servicio === 'laser' && parametros.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-lg font-semibold">Parámetros de la máquina</h4>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            {parametros.map((p) => (
+              <div key={p.etiqueta} className="rounded-md border p-3">
+                <dt>{p.etiqueta}</dt>
+                <dd className="text-xl font-bold break-words">{p.valor}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
+      {vigente?.notas_tecnicas && <p className="break-words whitespace-pre-line">Notas técnicas: {vigente.notas_tecnicas}</p>}
+    </Card>
+  )
+}

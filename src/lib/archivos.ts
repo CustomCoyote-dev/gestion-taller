@@ -34,6 +34,17 @@ export function extensionDe(nombre: string): string {
   return /\.([^./\\]+)$/.exec(nombre)?.[1].toLowerCase() ?? ''
 }
 
+/** Nombre original del archivo de producción, o uno legible si no se guardó. */
+export function nombreProduccion(
+  diseno: string,
+  version: { numero_version: number; archivo_produccion_path: string; archivo_produccion_nombre: string | null },
+): string {
+  return (
+    version.archivo_produccion_nombre ??
+    `${diseno} v${version.numero_version}.${extensionDe(version.archivo_produccion_path)}`
+  )
+}
+
 /** ¿El navegador puede mostrarlo dentro de un <img>? */
 export function esImagen(ruta: string): boolean {
   return [...RASTER, 'svg'].includes(extensionDe(ruta))

@@ -370,6 +370,8 @@ export type Database = {
     Views: { [_ in never]: never }
     Functions: {
       marcar_version_vigente: { Args: { p_version_id: string }; Returns: undefined }
+      /** Pausa la partida y registra la alerta. El operario solo puede con las suyas. */
+      reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
       rol_actual: { Args: never; Returns: Rol | null }
       usuario_activo: { Args: never; Returns: boolean }
       /** Único acceso del operario a datos de clientes: nombre y empresa. */

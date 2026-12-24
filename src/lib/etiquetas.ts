@@ -4,6 +4,7 @@ import type {
   EstadoGeneral,
   EstadoPiezas,
   EstadoPonchador,
+  EstadoProduccion,
   MetodoPago,
   OrigenMercancia,
   Prioridad,
@@ -77,6 +78,13 @@ export const ETIQUETA_PIEZAS: Record<EstadoPiezas, string> = {
   esperando_cliente: 'Esperando al cliente',
   recibido_parcial: 'Recibido parcial',
   completo_en_taller: 'Completo en taller',
+}
+
+export const ETIQUETA_PRODUCCION: Record<EstadoProduccion, string> = {
+  en_espera: 'En espera',
+  en_proceso: 'En proceso',
+  pausado_con_problema: 'Pausado con problema',
+  terminado: 'Terminado',
 }
 
 export const ETIQUETA_ORIGEN: Record<OrigenMercancia, string> = {

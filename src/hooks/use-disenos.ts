@@ -17,6 +17,11 @@ export type DisenoConDetalle = DisenoBoveda & {
 
 export type VersionConAutor = VersionDiseno & { perfiles_usuarios: { nombre_completo: string } | null }
 
+const DETALLE =
+  `*,
+   clientes!inner(id, nombre_contacto, nombre_empresa),
+   versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path)` as const
+
 export function useDisenos() {
   return useQuery({
     queryKey: ['disenos'],
@@ -24,11 +29,7 @@ export function useDisenos() {
       traerTodo<DisenoConDetalle>((desde, hasta) =>
         supabase
           .from('disenos_boveda')
-          .select(
-            `*,
-             clientes!inner(id, nombre_contacto, nombre_empresa),
-             versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path)`,
-          )
+          .select(DETALLE)
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
           .is('eliminado_en', null)
           .is('clientes.eliminado_en', null)
@@ -37,6 +38,24 @@ export function useDisenos() {
           .range(desde, hasta)
           .abortSignal(signal),
       ),
+  })
+}
+
+/** Un solo diseño, para abrirlo desde un pedido. `null` si se eliminó. */
+export function useDiseno(id: string) {
+  return useQuery({
+    queryKey: ['disenos', id],
+    queryFn: async ({ signal }): Promise<DisenoConDetalle | null> => {
+      const { data, error } = await supabase
+        .from('disenos_boveda')
+        .select(DETALLE)
+        .eq('id', id)
+        .is('eliminado_en', null)
+        .abortSignal(signal)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    },
   })
 }
 
@@ -62,6 +81,7 @@ export function useRefrescarBoveda() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['disenos'] }),
       queryClient.invalidateQueries({ queryKey: ['versiones'] }),
+      queryClient.invalidateQueries({ queryKey: ['pizarron'] }),
     ])
 }
 

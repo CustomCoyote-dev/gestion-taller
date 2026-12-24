@@ -1,7 +1,16 @@
+import { CalendarClock, CalendarX2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { ETIQUETA_ARTE, ETIQUETA_ESTADO, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
+import {
+  ETIQUETA_ARTE,
+  ETIQUETA_ESTADO,
+  ETIQUETA_PIEZAS,
+  ETIQUETA_PRIORIDAD,
+  ETIQUETA_PRODUCCION,
+} from '@/lib/etiquetas'
+import { diaLocal, hoy } from '@/lib/pedidos'
+import { fecha } from '@/lib/texto'
 import { cn } from '@/lib/utils'
-import type { EstadoArte, EstadoGeneral, EstadoPiezas, Prioridad } from '@/types/database'
+import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad } from '@/types/database'
 
 const GRIS = 'border-slate-300 bg-slate-100 text-slate-700'
 const AZUL = 'border-sky-300 bg-sky-50 text-sky-800'
@@ -22,19 +31,34 @@ const COLOR_ESTADO: Record<EstadoGeneral, string> = {
 
 const COLOR_PRIORIDAD: Record<Prioridad, string> = { baja: GRIS, normal: GRIS, alta: AMARILLO, urgente: ROJO }
 
-const COLOR_ARTE: Record<EstadoArte, string> = {
-  pendiente: ROJO,
-  en_ponchador: AMARILLO,
-  por_revisar: AMARILLO,
-  listo: VERDE,
+type Luz = 'rojo' | 'amarillo' | 'verde'
+
+const ESTILO_LUZ: Record<Luz, { caja: string; punto: string }> = {
+  rojo: { caja: ROJO, punto: 'bg-red-600' },
+  amarillo: { caja: AMARILLO, punto: 'bg-amber-500' },
+  verde: { caja: VERDE, punto: 'bg-emerald-600' },
 }
 
-const COLOR_PIEZAS: Record<EstadoPiezas, string> = {
-  por_pedir: ROJO,
-  esperando_cliente: ROJO,
-  pedido_en_camino: AMARILLO,
-  recibido_parcial: AMARILLO,
-  completo_en_taller: VERDE,
+const LUZ_ARTE: Record<EstadoArte, Luz> = {
+  pendiente: 'rojo',
+  en_ponchador: 'amarillo',
+  por_revisar: 'amarillo',
+  listo: 'verde',
+}
+
+const LUZ_PIEZAS: Record<EstadoPiezas, Luz> = {
+  por_pedir: 'rojo',
+  pedido_en_camino: 'rojo',
+  esperando_cliente: 'rojo',
+  recibido_parcial: 'amarillo',
+  completo_en_taller: 'verde',
+}
+
+const COLOR_PRODUCCION: Record<EstadoProduccion, string> = {
+  en_espera: GRIS,
+  en_proceso: AZUL,
+  pausado_con_problema: ROJO,
+  terminado: VERDE,
 }
 
 export function InsigniaEstado({ estado }: { estado: EstadoGeneral }) {
@@ -53,20 +77,62 @@ export function InsigniaPrioridad({ prioridad }: { prioridad: Prioridad }) {
   )
 }
 
+export function InsigniaProduccion({ estado }: { estado: EstadoProduccion }) {
+  return (
+    <Badge variant="outline" className={COLOR_PRODUCCION[estado]}>
+      {ETIQUETA_PRODUCCION[estado]}
+    </Badge>
+  )
+}
+
 export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: EstadoPiezas }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Luz color={COLOR_ARTE[arte]} texto={`Arte: ${ETIQUETA_ARTE[arte]}`} />
-      <Luz color={COLOR_PIEZAS[piezas]} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
+      <InsigniaLuz luz={LUZ_ARTE[arte]} texto={`Arte: ${ETIQUETA_ARTE[arte]}`} />
+      <InsigniaLuz luz={LUZ_PIEZAS[piezas]} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
     </div>
   )
 }
 
-function Luz({ color, texto }: { color: string; texto: string }) {
+function InsigniaLuz({ luz, texto }: { luz: Luz; texto: string }) {
   return (
-    <Badge variant="outline" className={cn('gap-1.5', color)}>
-      <span className="size-2 rounded-full bg-current" aria-hidden />
+    <Badge variant="outline" className={cn('gap-1.5', ESTILO_LUZ[luz].caja)}>
+      <span className={cn('size-3 rounded-full', ESTILO_LUZ[luz].punto)} aria-hidden />
       {texto}
     </Badge>
+  )
+}
+
+/** Fecha compromiso, resaltada si ya venció o vence hoy. */
+export function FechaCompromiso({
+  iso,
+  cumplido = false,
+  className,
+}: {
+  iso: string
+  /** Ya no corre prisa (entregado o terminado): sin alerta. */
+  cumplido?: boolean
+  className?: string
+}) {
+  const dia = diaLocal(iso)
+  const vencida = !cumplido && dia < hoy()
+  const venceHoy = !cumplido && dia === hoy()
+  const Icono = vencida || venceHoy ? CalendarX2 : CalendarClock
+  return (
+    <p
+      className={cn(
+        'flex w-fit items-center gap-1.5 text-sm',
+        (vencida || venceHoy) && 'rounded-md border px-2 py-1 font-semibold',
+        vencida && ROJO,
+        venceHoy && AMARILLO,
+        className,
+      )}
+    >
+      <Icono className="size-4 shrink-0" aria-hidden />
+      <span>
+        {vencida ? 'Vencido: ' : venceHoy ? 'Vence hoy: ' : 'Compromiso: '}
+        {fecha(iso)}
+      </span>
+    </p>
   )
 }

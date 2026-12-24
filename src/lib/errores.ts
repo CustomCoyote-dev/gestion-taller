@@ -51,6 +51,8 @@ export function mensajeError(error: unknown): string {
   }
   if (typeof error === 'object' && error !== null && 'code' in error) {
     if (error.code === '42501') return 'No tienes permiso para hacer este cambio'
+    // P0001: RAISE EXCEPTION de nuestras funciones SQL, ya redactado en español.
+    if (error.code === 'P0001' && 'message' in error) return String(error.message)
     // PGRST116: el UPDATE no afectó filas (RLS lo impidió o ya no existe).
     if (error.code === 'PGRST116') return 'No se guardó el cambio: el registro no existe o no tienes permiso'
   }

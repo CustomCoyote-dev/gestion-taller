@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button'
 import { AuthProvider, usePerfil } from '@/contexts/auth-context'
 import { rutaInicial, SECCIONES, type RutaSeccion } from '@/lib/secciones'
 import { PaginaLogin } from '@/pages/login'
-import { PaginaPlaceholder } from '@/pages/placeholder'
 
 const PaginaClientes = lazy(() => import('@/pages/clientes'))
 const PaginaPedidos = lazy(() => import('@/pages/pedidos'))
 const PaginaNuevoPedido = lazy(() => import('@/pages/pedidos/nuevo'))
 const PaginaDetallePedido = lazy(() => import('@/pages/pedidos/detalle'))
+const PaginaPizarron = lazy(() => import('@/pages/pizarron'))
+const PaginaTaller = lazy(() => import('@/pages/taller'))
+const PaginaTrabajo = lazy(() => import('@/pages/taller/trabajo'))
 const PaginaBoveda = lazy(() => import('@/pages/boveda'))
 // Solo admin las usa: se descargan al abrirlas.
 const PaginaDiagnostico = lazy(() => import('@/pages/diagnostico'))
@@ -26,16 +28,8 @@ const queryClient = new QueryClient()
 
 const PAGINAS: Record<RutaSeccion, ReactElement> = {
   '/pedidos': <PaginaPedidos />,
-  '/pizarron': (
-    <PaginaPlaceholder titulo="Pizarrón" hito="1E">
-      Aquí verás la producción ordenada por fecha compromiso, con el semáforo de arte y piezas.
-    </PaginaPlaceholder>
-  ),
-  '/taller': (
-    <PaginaPlaceholder titulo="Taller" hito="1E">
-      Aquí aparecerán los trabajos asignados, listos para iniciar y reportar avance.
-    </PaginaPlaceholder>
-  ),
+  '/pizarron': <PaginaPizarron />,
+  '/taller': <PaginaTaller />,
   '/clientes': <PaginaClientes />,
   '/boveda': <PaginaBoveda />,
   '/admin/usuarios': <PaginaUsuarios />,
@@ -51,6 +45,7 @@ const SUBRUTAS: Partial<Record<RutaSeccion, ReactElement>> = {
       <Route path="/pedidos/:id" element={<PaginaDetallePedido />} />
     </>
   ),
+  '/taller': <Route path="/taller/:id" element={<PaginaTrabajo />} />,
 }
 
 function Inicio() {
