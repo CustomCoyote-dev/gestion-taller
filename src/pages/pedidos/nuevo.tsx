@@ -157,12 +157,12 @@ export default function PaginaNuevoPedido() {
   return (
     <div className="space-y-4 lg:space-y-6">
       <div>
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-1">
           <h1 className="text-xl font-semibold lg:text-2xl">Nuevo pedido</h1>
           {capturando && !bloqueado && (
             <Button
               variant="outline"
-              className="h-11 gap-1 bg-card has-[>svg]:px-2"
+              className="h-11 gap-1 bg-card has-[>svg]:px-1.5 sm:has-[>svg]:px-3"
               onClick={() => setConfirmarDescartar(true)}
             >
               <RotateCcw aria-hidden />
