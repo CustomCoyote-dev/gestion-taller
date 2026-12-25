@@ -1,6 +1,7 @@
 import { CircleUserRound, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { AvisoVersion } from '@/components/aviso-version'
 import { IndicadorConexion } from '@/components/indicador-conexion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,7 +32,10 @@ export function AppLayout() {
     <div className="flex min-h-dvh">
       <BarraLateral secciones={secciones} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <EncabezadoMovil />
+        <div className="sticky top-0 z-30">
+          <EncabezadoMovil />
+          <AvisoVersion />
+        </div>
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-28 lg:p-8">
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
             <Outlet />
@@ -132,7 +136,7 @@ function EncabezadoMovil() {
   const { cerrar, cerrando } = useCerrarSesion()
 
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-card px-4 pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="flex items-center gap-3 border-b bg-card px-4 pt-[env(safe-area-inset-top)] lg:hidden">
       <img src="/icono.svg" alt="" className="size-8 rounded-md" />
       <p className="min-w-0 flex-1 truncate font-semibold">Gestión Taller</p>
       <IndicadorConexion />

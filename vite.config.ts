@@ -28,9 +28,14 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // La versión nueva espera a que el usuario toque "Actualizar" (src/lib/actualizacion.ts).
+      registerType: 'prompt',
+      injectRegister: false,
       // El generador de PDF es pesado y muchos equipos nunca lo usan.
-      workbox: { globIgnores: ['**/node_modules/**/*', '**/pdf-*.js'] },
+      workbox: {
+        globIgnores: ['**/node_modules/**/*', '**/pdf-*.js', 'sw-transicion.js'],
+        importScripts: ['/sw-transicion.js'],
+      },
       includeAssets: ['icono.svg', 'apple-touch-icon.png'],
       // Solo se precachea la app. Las respuestas de Supabase nunca se guardan
       // en caché, para no dejar datos del taller en equipos compartidos.
