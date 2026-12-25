@@ -12,7 +12,8 @@ import { useDisenos } from '@/hooks/use-disenos'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
-import { borradorNuevo, validarPaso, type Borrador } from '@/lib/pedidos'
+import { aNumero, anticipoFaltante, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
+import { pesos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
 import { PasoArte } from '@/pages/pedidos/paso-arte'
@@ -121,6 +122,16 @@ export default function PaginaNuevoPedido() {
       if (problema.paso !== b.paso) irA(problema.paso)
       setError(problema.motivo)
       return
+    }
+    if (aprobar && puedeCobrar(yo.rol)) {
+      const abono = b.abono.activo ? aNumero(b.abono.monto) : 0
+      const falta = anticipoFaltante(aNumero(b.anticipo), abono, !!b.cliente?.credito_autorizado)
+      if (falta > 0) {
+        setError(
+          `Falta cubrir ${pesos(falta)} del anticipo para enviar a preparación. Registra el abono inicial o guárdalo como cotización`,
+        )
+        return
+      }
     }
     setError(null)
     guardar.mutate(aprobar)

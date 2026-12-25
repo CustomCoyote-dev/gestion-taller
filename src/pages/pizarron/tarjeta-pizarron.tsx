@@ -34,6 +34,7 @@ import { plural } from '@/lib/texto'
 import { DialogoDiseno } from '@/pages/boveda/dialogo-diseno'
 import { BotonHojaProduccion } from '@/pages/documentos/botones'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
+import { TarjetaSolicitud } from '@/pages/pedidos/solicitudes-cambio'
 import { DialogoSemaforos } from '@/pages/pizarron/dialogo-semaforos'
 import type { EstadoGeneral, PerfilUsuario, Prioridad } from '@/types/database'
 
@@ -55,7 +56,7 @@ export function TarjetaPizarron({
   const partidaSemaforos = pedido.partidas_pedido.find((p) => p.id === semaforosId)
 
   return (
-    <Card className={conProblema.length > 0 ? 'gap-4 border-red-400 p-4' : 'gap-4 p-4'}>
+    <Card className={conProblema.length > 0 || pedido.tiene_cambios_pendientes ? 'gap-4 border-red-400 p-4' : 'gap-4 p-4'}>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold">
@@ -76,6 +77,9 @@ export function TarjetaPizarron({
 
       {conProblema.map((p) => (
         <Problema key={p.id} pedido={pedido} partida={p} />
+      ))}
+      {pedido.solicitudes_cambio.map((s) => (
+        <TarjetaSolicitud key={s.id} pedido={pedido} solicitud={s} />
       ))}
 
       {pedido.partidas_pedido.length === 0 ? (
@@ -227,7 +231,8 @@ function GestionPedido({ pedido }: { pedido: PedidoPizarron }) {
   const [confirmarEntrega, setConfirmarEntrega] = useState(false)
   const siguiente = SIGUIENTE_ESTADO[pedido.estado_general]
   const sinTerminar = pedido.partidas_pedido.filter((p) => p.estado_produccion !== 'terminado')
-  const bloqueado = siguiente !== undefined && exigeTodoTerminado(siguiente) && sinTerminar.length > 0
+  const faltaTerminar = siguiente !== undefined && exigeTodoTerminado(siguiente) && sinTerminar.length > 0
+  const faltaResolver = pedido.tiene_cambios_pendientes && siguiente !== 'en_produccion'
 
   const editar = useMutation({
     mutationFn: (cambios: { prioridad?: Prioridad; orden_cola?: number }) => actualizarPedido(pedido.id, cambios),
@@ -293,7 +298,12 @@ function GestionPedido({ pedido }: { pedido: PedidoPizarron }) {
 
       {siguiente ? (
         <>
-          {bloqueado && (
+          {faltaResolver && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Acepta o rechaza la solicitud de cambio antes de avanzar el pedido.
+            </p>
+          )}
+          {faltaTerminar && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               Para pasar a “{ETIQUETA_ESTADO[siguiente]}”, {sinTerminar.length === 1 ? 'falta' : 'faltan'} por terminar:{' '}
               {sinTerminar.map((p) => p.tipo_producto).join(', ')}.
@@ -301,7 +311,7 @@ function GestionPedido({ pedido }: { pedido: PedidoPizarron }) {
           )}
           <Button
             className="h-auto min-h-12 w-full whitespace-normal"
-            disabled={bloqueado || avanzar.isPending}
+            disabled={faltaTerminar || faltaResolver || avanzar.isPending}
             onClick={() => (siguiente === 'entregado' ? setConfirmarEntrega(true) : avanzar.mutate(siguiente))}
           >
             <ArrowRight aria-hidden />

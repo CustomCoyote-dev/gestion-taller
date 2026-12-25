@@ -5,6 +5,7 @@ import type {
   EstadoPiezas,
   EstadoPonchador,
   EstadoProduccion,
+  EstadoSolicitud,
   MetodoPago,
   OrigenMercancia,
   Prioridad,
@@ -99,6 +100,12 @@ export const ETIQUETA_METODO_PAGO: Record<MetodoPago, string> = {
   tarjeta: 'Tarjeta',
   cheque: 'Cheque',
   otro: 'Otro',
+}
+
+export const ETIQUETA_SOLICITUD: Record<EstadoSolicitud, string> = {
+  pendiente_revisar: 'Por revisar',
+  aceptado_por_taller: 'Aceptado',
+  rechazado: 'Rechazado',
 }
 
 export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {

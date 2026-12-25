@@ -19,7 +19,7 @@ import { useAsignarDiseno } from '@/hooks/use-asignar-diseno'
 import { useDisenos } from '@/hooks/use-disenos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
-import { puedeAsignarDiseno } from '@/lib/pedidos'
+import { admiteSolicitudes, puedeAsignarDiseno } from '@/lib/pedidos'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import type { PartidaPedido, Pedido, UbicacionPartida } from '@/types/database'
 
@@ -163,8 +163,11 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
                 semáforo en el Pizarrón.
               </Aviso>
             )}
-            {cambio && pedido.estado_general === 'en_produccion' && (
-              <Aviso>El pedido ya está en producción. El cambio quedará en la bitácora; avisa al operario.</Aviso>
+            {cambio && admiteSolicitudes(pedido.estado_general) && (
+              <Aviso>
+                El pedido ya está en producción. La orden subirá de versión: imprime de nuevo la Hoja de Producción y avisa
+                al operario.
+              </Aviso>
             )}
             <MensajeError mensaje={guardar.error && mensajeError(guardar.error)} />
 

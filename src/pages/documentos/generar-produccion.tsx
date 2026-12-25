@@ -12,7 +12,15 @@ import type { Documento } from '@/pages/documentos/botones'
 import { desglosar, imprimible, textoMedidas, type DatosProduccion } from '@/pages/documentos/datos'
 import { HojaProduccion } from '@/pages/documentos/hoja-produccion'
 import { crearCargador } from '@/pages/documentos/imagenes'
-import type { Cliente, EstadoGeneral, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
+import type {
+  Cliente,
+  EstadoGeneral,
+  PartidaPedido,
+  Pedido,
+  SolicitudCambio,
+  UbicacionPartida,
+  VersionDiseno,
+} from '@/types/database'
 
 type Fila = Pick<
   Pedido,
@@ -26,6 +34,7 @@ type Fila = Pick<
   | 'ultima_modificacion_en'
 > & {
   clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'> | null
+  solicitudes_cambio: Pick<SolicitudCambio, 'id' | 'descripcion_cambio' | 'revisado_en'>[]
   partidas_pedido: (Pick<
     PartidaPedido,
     | 'id'
@@ -74,6 +83,7 @@ async function leer(pedidoId: string): Promise<Fila> {
     .select(
       `id, folio, estado_general, fecha_compromiso, prioridad, version_orden, tiene_cambios_pendientes, ultima_modificacion_en,
        clientes(nombre_contacto, nombre_empresa),
+       solicitudes_cambio(id, descripcion_cambio, revisado_en),
        partidas_pedido(id, tipo_producto, servicio, descripcion_producto, foto_producto_path, matriz_tallas_colores,
          cantidad_total_piezas, origen_mercancia, estado_piezas, cantidad_piezas_recibidas, notas_recepcion,
          operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
@@ -87,6 +97,8 @@ async function leer(pedidoId: string): Promise<Fila> {
     .is('eliminado_en', null)
     .is('partidas_pedido.eliminado_en', null)
     .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+    .eq('solicitudes_cambio.estado', 'aceptado_por_taller')
+    .order('revisado_en', { referencedTable: 'solicitudes_cambio' })
     .order('creado_en', { referencedTable: 'partidas_pedido' })
     .order('id', { referencedTable: 'partidas_pedido' })
     .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
@@ -114,6 +126,11 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
     estado: ETIQUETA_ESTADO[pedido.estado_general],
     alto: ALTO[pedido.estado_general] ?? null,
     cambiosPendientes: pedido.tiene_cambios_pendientes,
+    cambiosAceptados: pedido.solicitudes_cambio.map((s) => ({
+      id: s.id,
+      fecha: s.revisado_en ? fechaHora(s.revisado_en) : '',
+      texto: s.descripcion_cambio,
+    })),
     cliente: pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible',
     fechaCompromiso: fecha(pedido.fecha_compromiso),
     prioridad: ETIQUETA_PRIORIDAD[pedido.prioridad],

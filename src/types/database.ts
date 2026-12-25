@@ -372,6 +372,13 @@ export type Database = {
       marcar_version_vigente: { Args: { p_version_id: string }; Returns: undefined }
       /** Pausa la partida y registra la alerta. El operario solo puede con las suyas. */
       reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
+      /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */
+      solicitar_cambio: { Args: { p_pedido_id: string; p_descripcion: string }; Returns: string }
+      /** admin y encargado. Devuelve la versión en que queda la orden. */
+      resolver_solicitud_cambio: {
+        Args: { p_solicitud_id: string; p_aceptar: boolean; p_motivo?: string }
+        Returns: number
+      }
       rol_actual: { Args: never; Returns: Rol | null }
       usuario_activo: { Args: never; Returns: boolean }
       /** Único acceso del operario a datos de clientes: nombre y empresa. */

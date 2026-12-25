@@ -153,7 +153,7 @@ export function useRefrescarPedido() {
   return (id: string) =>
     Promise.all([
       ...['pedidos', 'pizarron', 'taller'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
-      ...['pedido', 'pagos', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave, id] })),
+      ...['pedido', 'pagos', 'bitacora', 'solicitudes'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave, id] })),
     ])
 }
 

@@ -63,6 +63,8 @@ export type DatosProduccion = SinDatosSensibles & {
   /** Por qué no se debe producir con esta hoja, si aplica. */
   alto: string | null
   cambiosPendientes: boolean
+  /** Texto de las solicitudes que aceptó el taller, de la primera a la última. */
+  cambiosAceptados: { id: string; fecha: string; texto: string }[]
   cliente: string
   fechaCompromiso: string
   prioridad: string

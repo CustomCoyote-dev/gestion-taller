@@ -13,10 +13,10 @@ import type { Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, Ve
 
 type PedidoTaller = Pick<
   Pedido,
-  'id' | 'folio' | 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'estado_general' | 'tiene_cambios_pendientes'
+  'id' | 'folio' | 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'estado_general' | 'tiene_cambios_pendientes' | 'version_orden'
 >
 
-const PEDIDO = 'pedidos!inner(id, folio, fecha_compromiso, prioridad, orden_cola, estado_general, tiene_cambios_pendientes)' as const
+const PEDIDO = 'pedidos!inner(id, folio, fecha_compromiso, prioridad, orden_cola, estado_general, tiene_cambios_pendientes, version_orden)' as const
 
 export type TrabajoResumen = Pick<
   PartidaPedido,

@@ -48,10 +48,25 @@ export function puedeCobrar(rol: Rol) {
   return rol === 'admin' || rol === 'tienda'
 }
 
-/** Regla 4.4: tienda no cambia diseños en producción. A un pedido cerrado nadie se los cambia. */
+/** Regla 4.4: desde que entra a producción, tienda ya no edita. Igual que `pedido_editable_por_tienda` en la base. */
+export function congeladoParaTienda(estado: EstadoGeneral) {
+  return estado !== 'cotizacion' && estado !== 'en_preparacion' && estado !== 'listo_para_producir'
+}
+
+/** En producción y sin entregar: los cambios se piden al taller y suben la versión de la orden. */
+export function admiteSolicitudes(estado: EstadoGeneral) {
+  return estado === 'en_produccion' || estado === 'control_calidad' || estado === 'listo_entrega'
+}
+
+/** A un pedido cerrado nadie le cambia los diseños. */
 export function puedeAsignarDiseno(rol: Rol, estado: EstadoGeneral) {
   if (rol === 'operario' || estado === 'entregado' || estado === 'cancelado') return false
-  return rol !== 'tienda' || estado !== 'en_produccion'
+  return rol !== 'tienda' || !congeladoParaTienda(estado)
+}
+
+/** Regla 4.1: lo que falta para poder enviar a preparación. */
+export function anticipoFaltante(requerido: number, pagado: number, conCredito: boolean) {
+  return conCredito ? 0 : Math.max(redondear(requerido - pagado), 0)
 }
 
 // --- Borrador del asistente ----------------------------------------------------

@@ -10,6 +10,7 @@ import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -25,13 +26,14 @@ import { nombreCliente } from '@/hooks/use-clientes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { puedeCobrar } from '@/lib/pedidos'
+import { admiteSolicitudes, anticipoFaltante, congeladoParaTienda, puedeCobrar } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora, pesos, textoONulo } from '@/lib/texto'
 import { AccionesHojaCliente, BotonHojaProduccion } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
+import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
 import { TarjetaPartida } from '@/pages/pedidos/tarjeta-partida'
 
 export default function PaginaDetallePedido() {
@@ -72,7 +74,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   const cerrar = () => setDialogo(null)
 
   const estado = pedido.estado_general
-  const congelado = estado === 'en_produccion' && yo.rol === 'tienda'
+  const congelado = yo.rol === 'tienda' && congeladoParaTienda(estado)
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
 
   const cancelar = useMutation({
@@ -125,6 +127,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
             <h1 className="text-2xl font-semibold">{pedido.folio}</h1>
             <InsigniaEstado estado={estado} />
             <InsigniaPrioridad prioridad={pedido.prioridad} />
+            {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           </div>
           <p className="text-lg font-medium break-words">
             {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
@@ -182,13 +185,15 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         <BotonHojaProduccion pedidoId={pedido.id} />
       </div>
 
-      {congelado && (
+      {congelado && admiteSolicitudes(estado) && (
         <p className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Este pedido está congelado porque ya está en producción. Para cambiar algo, habla con el Encargado de Taller.
-          Puedes seguir registrando abonos y notas.
+          Este pedido está congelado porque ya entró a producción. Para cambiar algo usa “Solicitar cambio”. Puedes seguir
+          registrando abonos y notas.
         </p>
       )}
+
+      <SolicitudesCambio pedido={pedido} />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Productos</h2>
@@ -234,7 +239,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const refrescar = useRefrescarPedido()
   const [nombre, setNombre] = useState('')
   const f = pedido.pedidos_financiero
-  const falta = f && !pedido.clientes?.credito_autorizado ? f.anticipo_requerido - f.anticipo_pagado : 0
+  const falta = f ? anticipoFaltante(f.anticipo_requerido, f.anticipo_pagado, !!pedido.clientes?.credito_autorizado) : 0
 
   const aprobar = useMutation({
     mutationFn: async () => {
@@ -283,7 +288,15 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           </Campo>
           {falta > 0 && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              Falta cubrir {pesos(falta)} del anticipo requerido.
+              Falta cubrir {pesos(falta)} del anticipo requerido.{' '}
+              {puedeCobrar(yo.rol)
+                ? 'Regístralo en “Presupuesto y pagos” para poder aprobar.'
+                : 'Tienda o un Administrador debe registrar el abono para poder aprobar.'}
+            </p>
+          )}
+          {!f && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Este pedido todavía no tiene precios ni anticipo capturados.
             </p>
           )}
           <MensajeError mensaje={aprobar.error && mensajeError(aprobar.error)} />
@@ -291,7 +304,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
             <Button type="button" variant="outline" className="h-11" disabled={aprobar.isPending} onClick={onCerrar}>
               Volver
             </Button>
-            <Button type="submit" className="h-11" disabled={aprobar.isPending}>
+            <Button type="submit" className="h-11" disabled={aprobar.isPending || falta > 0}>
               {aprobar.isPending ? 'Guardando…' : 'Aprobar y preparar'}
             </Button>
           </DialogFooter>

@@ -4,7 +4,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { registrarEvento, useRefrescarPedido } from '@/hooks/use-pedidos'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { puedeAsignarDiseno } from '@/lib/pedidos'
+import { admiteSolicitudes, puedeAsignarDiseno } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import type { EstadoGeneral, PerfilUsuario, Servicio } from '@/types/database'
 
@@ -69,7 +69,7 @@ async function asignarDiseno(pedidoId: string, ubicacionId: string, disenoId: st
   // El RLS no devuelve la fila si el pedido se congeló entre la lectura y el cambio.
   if (!guardada) throw new ErrorUsuario('No se guardó el cambio: el pedido ya entró a producción o no tienes permiso')
 
-  if (estado === 'en_produccion') {
+  if (admiteSolicitudes(estado)) {
     const anterior = antes.disenos_boveda
       ? nombreConVersion(antes.disenos_boveda.nombre_diseno, antes.versiones_diseno?.numero_version)
       : antes.diseno_id

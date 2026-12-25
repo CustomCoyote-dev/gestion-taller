@@ -93,7 +93,21 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
           cumplido={t.estado_produccion === 'terminado'}
           className="text-lg"
         />
+        <p className="text-lg">
+          Versión de la orden: <span className="font-bold">v{pedido.version_orden}</span>. Si tu hoja impresa dice otra, pide
+          una nueva.
+        </p>
       </header>
+
+      {pedido.tiene_cambios_pendientes && (
+        <p className="flex items-start gap-3 rounded-md bg-destructive p-4 text-lg text-white">
+          <TriangleAlert className="mt-1 size-6 shrink-0" aria-hidden />
+          <span className="min-w-0">
+            <span className="font-bold">MODIFICADO.</span> Tienda pidió un cambio en este pedido. Pregunta al encargado antes de
+            seguir.
+          </span>
+        </p>
+      )}
 
       {!enOperacion && (
         <Aviso>El pedido está en “{ETIQUETA_ESTADO[pedido.estado_general]}”. No hay trabajo que hacer aquí.</Aviso>

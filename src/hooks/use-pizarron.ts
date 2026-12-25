@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { cambiarEstado, registrarEvento } from '@/hooks/use-pedidos'
+import { SOLICITUD, type SolicitudConAutores } from '@/hooks/use-solicitudes'
 import { compararCola, ESTADOS_OPERATIVOS, exigeTodoTerminado } from '@/lib/cola'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
@@ -35,6 +36,8 @@ export type PedidoPizarron = Pedido & {
   partidas_pedido: PartidaPizarron[]
   /** Solo eventos `alerta_problema`, del más reciente al más antiguo. */
   bitacora_actividad: Pick<BitacoraActividad, 'mensaje' | 'datos_nuevos' | 'creado_en'>[]
+  /** Solo las que faltan por revisar. */
+  solicitudes_cambio: SolicitudConAutores[]
 }
 
 /** Sin datos económicos. Se actualiza solo: el tablero suele quedarse abierto en el taller. */
@@ -51,6 +54,7 @@ export function usePizarron(conEntregados: boolean) {
             `*,
              clientes(nombre_contacto, nombre_empresa),
              bitacora_actividad(mensaje, datos_nuevos, creado_en),
+             solicitudes_cambio(${SOLICITUD}),
              partidas_pedido(*,
                operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
                ubicaciones_partida(id, ubicacion, diseno_id,
@@ -62,10 +66,12 @@ export function usePizarron(conEntregados: boolean) {
           .is('partidas_pedido.eliminado_en', null)
           .in('estado_general', estados)
           .eq('bitacora_actividad.tipo_evento', 'alerta_problema')
+          .eq('solicitudes_cambio.estado', 'pendiente_revisar')
           .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
           .order('fecha_compromiso')
           .order('id')
           .order('creado_en', { referencedTable: 'bitacora_actividad', ascending: false })
+          .order('creado_en', { referencedTable: 'solicitudes_cambio' })
           .order('creado_en', { referencedTable: 'partidas_pedido' })
           .order('id', { referencedTable: 'partidas_pedido' })
           .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
@@ -113,7 +119,7 @@ export const FILTROS = [
   },
   {
     clave: 'problemas',
-    texto: 'Urgentes / Con problema',
+    texto: 'Urgentes / Con alerta',
     pasa: (p: PedidoPizarron) =>
       p.prioridad === 'urgente' ||
       p.tiene_cambios_pendientes ||
@@ -176,7 +182,7 @@ async function estadoDe(pedidoId: string): Promise<EstadoGeneral> {
   return data.estado_general
 }
 
-/** Avanza el pedido y lo registra. Verifica la regla 4.3 contra la base, no contra la pantalla. */
+/** Avanza el pedido y lo registra. La base también exige la regla 4.3; aquí se explica cuántos faltan. */
 export async function avanzarPedido(pedido: Pick<Pedido, 'id' | 'estado_general'>, nuevo: EstadoGeneral, usuarioId: string) {
   if (exigeTodoTerminado(nuevo)) {
     const { count, error } = await supabase

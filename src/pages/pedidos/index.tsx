@@ -5,6 +5,7 @@ import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -145,6 +146,7 @@ function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
           <h2 className="text-lg font-semibold">{p.folio}</h2>
           <InsigniaEstado estado={p.estado_general} />
           <InsigniaPrioridad prioridad={p.prioridad} />
+          {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
         </div>
         <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
         <p className="flex items-center gap-1.5 text-sm">

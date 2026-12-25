@@ -155,7 +155,8 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
           )}
           {!b.cliente?.credito_autorizado && abono < aNumero(b.anticipo) && (
             <p className="text-sm font-medium text-amber-900">
-              Falta cubrir {pesos(redondear(aNumero(b.anticipo) - abono))} del anticipo requerido.
+              Falta cubrir {pesos(redondear(aNumero(b.anticipo) - abono))} del anticipo requerido. Sin él, solo se puede guardar
+              como cotización.
             </p>
           )}
         </Card>

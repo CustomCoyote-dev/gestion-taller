@@ -58,6 +58,16 @@ export function HojaProduccion({ datos: d }: { datos: DatosProduccion }) {
         </View>
         {d.alto && <Alerta>{d.alto}</Alerta>}
         {d.cambiosPendientes && <Alerta>MODIFICADO: hay cambios por revisar en la app</Alerta>}
+        {d.cambiosAceptados.length > 0 && (
+          <View style={{ marginTop: 6, padding: 6, borderWidth: 2, gap: 2 }}>
+            <Text style={e.negrita}>CAMBIOS ACEPTADOS — mandan sobre lo que dice abajo</Text>
+            {d.cambiosAceptados.map((c) => (
+              <Text key={c.id}>
+                {c.fecha}: {c.texto}
+              </Text>
+            ))}
+          </View>
+        )}
 
         {d.partidas.map((p, i) => (
           <Partida key={p.id} partida={p} numero={i + 1} />
