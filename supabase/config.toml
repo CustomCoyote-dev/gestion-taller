@@ -5,3 +5,6 @@ project_id = "gestion-taller"
 # la función además comprueba que el solicitante sea un admin activo.
 [functions.crear-usuario]
 verify_jwt = true
+
+[functions.cambiar-acceso]
+verify_jwt = true

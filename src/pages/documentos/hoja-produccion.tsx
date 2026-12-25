@@ -2,7 +2,7 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLER } from '@/lib/taller-info'
 import { plural } from '@/lib/texto'
-import { COLOR, Dato, e, Imagen, Tabla, TablaTallas } from '@/pages/documentos/comun'
+import { COLOR, Dato, e, Imagen, Tabla, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
 import type { DatosProduccion, PartidaProduccion, UbicacionProduccion } from '@/pages/documentos/datos'
 
 const CASILLAS = [
@@ -129,6 +129,7 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
         </View>
       </View>
       {p.desglose && <TablaTallas desglose={p.desglose} tamano={12} />}
+      <TablaNombres nombres={p.nombres} tamano={12} />
       {p.notasRecepcion && (
         <Text>
           <Text style={e.negrita}>Notas de recepción: </Text>

@@ -1,7 +1,9 @@
 import { Font, Image, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { ReactNode } from 'react'
+import { tablaNombres } from '@/lib/nombres'
 import type { Desglose } from '@/pages/documentos/datos'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
+import type { NombreLista } from '@/types/database'
 
 // La librería separa sílabas en inglés: aquí las palabras quedan enteras y solo
 // se parten las que no cabrían en un renglón.
@@ -115,5 +117,18 @@ export function TablaTallas({ desglose: { tallas, filas }, tamano }: { desglose:
       derechaDesde={1}
       filas={filas.map((f) => [f.color, ...f.cantidades.map((n) => (n ? String(n) : '—')), String(f.total)])}
     />
+  )
+}
+
+export function TablaNombres({ nombres, tamano }: { nombres: NombreLista[]; tamano?: number }) {
+  if (nombres.length === 0) return null
+  const { columnas, filas } = tablaNombres(nombres)
+  return (
+    <View style={{ gap: 3 }}>
+      <Text style={e.negrita} minPresenceAhead={40}>
+        Lista de nombres ({nombres.length})
+      </Text>
+      <Tabla tamano={tamano} columnas={columnas} anchos={[0.6, 5, 1.5, 2.5].slice(0, columnas.length)} filas={filas} />
+    </View>
   )
 }

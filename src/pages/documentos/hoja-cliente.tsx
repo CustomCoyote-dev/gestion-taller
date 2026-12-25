@@ -2,7 +2,7 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { AVISO_CLIENTE, TALLER } from '@/lib/taller-info'
 import { pesos, plural } from '@/lib/texto'
-import { COLOR, Dato, e, Imagen, TablaTallas } from '@/pages/documentos/comun'
+import { COLOR, Dato, e, Imagen, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
 import type { DatosCliente } from '@/pages/documentos/datos'
 
 /** Documento A: especificaciones y presupuesto para el cliente. */
@@ -56,6 +56,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
               </View>
             </View>
             {p.desglose && <TablaTallas desglose={p.desglose} />}
+            <TablaNombres nombres={p.nombres} />
 
             {p.ubicaciones.map((u, j) => (
               <View key={j} style={[e.fila, { gap: 10 }]} wrap={false}>

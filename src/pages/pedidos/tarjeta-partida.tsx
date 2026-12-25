@@ -1,5 +1,6 @@
 import { BotonDescargar } from '@/components/boton-descargar'
 import { SemaforoDual } from '@/components/insignias-pedido'
+import { ListaNombres } from '@/components/lista-nombres'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -9,7 +10,9 @@ import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
+import { EditarNombres } from '@/pages/pedidos/editar-nombres'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
+import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
 import type { MatrizTallasColores } from '@/types/database'
 
 export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; partida: PartidaDetalle }) {
@@ -42,8 +45,17 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
       </div>
 
       <DesgloseTallas matriz={p.matriz_tallas_colores} />
-      <div className="empty:hidden">
+      {p.lista_personalizacion && p.lista_personalizacion.length > 0 && (
+        <details className="rounded-md border px-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+            Lista de nombres ({p.lista_personalizacion.length})
+          </summary>
+          <ListaNombres lista={p.lista_personalizacion} />
+        </details>
+      )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
         <EditarPartida pedido={pedido} partida={p} />
+        <EditarNombres pedido={pedido} partida={p} />
       </div>
 
       {p.ubicaciones_partida.length > 0 && (
@@ -157,7 +169,9 @@ function Ubicacion({
             </BotonDescargar>
           )}
           <AsignarDiseno pedido={pedido} partida={partida} ubicacion={u} />
+          <FichaPonchador pedido={pedido} partida={partida} ubicacion={u} />
         </div>
+        <EsperaPonchador partida={partida} ubicacion={u} />
       </div>
     </article>
   )

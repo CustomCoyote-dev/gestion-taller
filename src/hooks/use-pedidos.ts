@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorUsuario } from '@/lib/errores'
+import type { EnvioPonchador } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
 import type {
@@ -59,6 +60,8 @@ export type UbicacionDetalle = UbicacionPartida & {
     imagen_referencia_path: string | null
     /** La vigente de hoy: puede ser más nueva que la ligada al levantar el pedido. */
     vigentes: VersionArchivos[]
+    /** Las que siguen con el ponchador, sin archivo todavía. */
+    envios: EnvioPonchador[]
   } | null
   versiones_diseno: Pick<VersionDiseno, 'id' | 'numero_version'> | null
 }
@@ -93,12 +96,15 @@ export function usePedido(id: string) {
              ubicaciones_partida(*,
                versiones_diseno(id, numero_version),
                disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
-                 vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(${ARCHIVOS}))))`,
+                 vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(${ARCHIVOS}),
+                 envios:versiones_diseno!versiones_diseno_diseno_id_fkey(fecha_envio_ponchador))))`,
         )
         .eq('id', id)
         .is('eliminado_en', null)
         .is('partidas_pedido.eliminado_en', null)
         .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+        .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.estado_ponchador', 'enviado')
+        .is('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.archivo_produccion_path', null)
         .order('creado_en', { referencedTable: 'partidas_pedido' })
         .order('id', { referencedTable: 'partidas_pedido' })
         .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })

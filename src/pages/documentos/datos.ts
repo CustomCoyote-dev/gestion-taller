@@ -1,6 +1,6 @@
 import { TALLAS } from '@/lib/pedidos'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
-import type { ClienteFiscal, MatrizTallasColores, PagoPedido, PartidaPrecio, PedidoFinanciero, UnidadMedida } from '@/types/database'
+import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, UnidadMedida } from '@/types/database'
 
 // --- Hoja de Producción ----------------------------------------------------------
 type Sensibles =
@@ -46,6 +46,8 @@ type Producto = {
   foto: ImagenPdf
   piezas: number
   desglose: Desglose | null
+  /** Nombres para personalizar; vacía si no lleva. */
+  nombres: NombreLista[]
 }
 
 export type PartidaProduccion = SinDatosSensibles &

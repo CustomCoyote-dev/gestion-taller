@@ -50,6 +50,8 @@ export type HiloSecuencia = {
   codigo_hilo: string
   nombre_color: string
 }
+/** Un nombre o texto individual para personalizar una pieza. */
+export type NombreLista = { texto: string; talla: string | null; color: string | null }
 /** Un renglón por color con cantidades por talla, o una cantidad única. */
 export type MatrizTallasColores = { [colorOTalla: string]: string | number }[] | { cantidad_unica: number }
 
@@ -215,7 +217,8 @@ export type PartidaPedido = {
   foto_producto_path: string | null
   matriz_tallas_colores: MatrizTallasColores | null
   cantidad_total_piezas: number
-  lista_personalizacion: Json | null
+  /** Cambiar con la RPC `guardar_lista_nombres`: sube la versión y lo anota en la bitácora. */
+  lista_personalizacion: NombreLista[] | null
   estado_arte: EstadoArte
   origen_mercancia: OrigenMercancia
   estado_piezas: EstadoPiezas
@@ -405,6 +408,14 @@ export type Database = {
         }
         Returns: { version: number; piezas: number; reabierta: boolean }
       }
+      /** admin y encargado. Marca el arte como enviado; `reenvio` si ya se estaba esperando. */
+      enviar_a_ponchador: { Args: { p_ubicacion_id: string; p_tela: string }; Returns: { fecha: string; reenvio: boolean } }
+      guardar_lista_nombres: {
+        Args: { p_partida_id: string; p_antes: NombreLista[] | null; p_lista: NombreLista[]; p_solicitudes?: string[] }
+        Returns: { version: number; nombres: number; reabierta: boolean }
+      }
+      /** Solo admin. */
+      correos_usuarios: { Args: never; Returns: { id: string; correo: string }[] }
       rol_actual: { Args: never; Returns: Rol | null }
       usuario_activo: { Args: never; Returns: boolean }
       /** Único acceso del operario a datos de clientes: nombre y empresa. */

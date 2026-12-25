@@ -60,7 +60,7 @@ export function mensajeError(error: unknown): string {
 }
 
 /** Las Edge Functions responden `{ error: "mensaje en español" }`. */
-export async function mensajeErrorFuncion(error: unknown): Promise<string> {
+export async function mensajeErrorFuncion(error: unknown, funcion = 'crear-usuario'): Promise<string> {
   if (error instanceof FunctionsHttpError) {
     try {
       const cuerpo: unknown = await (error.context as Response).json()
@@ -71,7 +71,7 @@ export async function mensajeErrorFuncion(error: unknown): Promise<string> {
       // Respuesta sin JSON: se usa el mensaje genérico.
     }
     if ((error.context as Response).status === 404) {
-      return 'La función "crear-usuario" todavía no está desplegada en Supabase'
+      return `La función "${funcion}" todavía no está desplegada en Supabase`
     }
   }
   return mensajeError(error)

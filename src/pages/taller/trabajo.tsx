@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { ListaNombres } from '@/components/lista-nombres'
 import { Miniatura } from '@/components/miniatura'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
@@ -125,6 +126,12 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
           <Miniatura ruta={t.foto_producto_path} alt={`Foto de ${t.tipo_producto}`} className="h-64 w-full" />
         )}
         <Desglose matriz={t.matriz_tallas_colores} total={t.cantidad_total_piezas} />
+        {t.lista_personalizacion && t.lista_personalizacion.length > 0 && (
+          <div className="space-y-1">
+            <h3 className="text-lg font-semibold">Nombres ({t.lista_personalizacion.length})</h3>
+            <ListaNombres lista={t.lista_personalizacion} className="text-lg" />
+          </div>
+        )}
         {t.notas_recepcion && (
           <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
             <p className="font-semibold">Notas de recepción</p>

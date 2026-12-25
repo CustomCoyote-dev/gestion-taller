@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Power, SearchX, UserPlus, Users } from 'lucide-react'
+import { KeyRound, Pencil, Power, SearchX, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmarDesactivar } from '@/components/confirmar-desactivar'
@@ -17,6 +17,7 @@ import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTACION, ETIQUETA_ROL } from '@/lib/etiquetas'
 import { supabase } from '@/lib/supabase'
 import { sinAcentos } from '@/lib/texto'
+import { FormularioAcceso } from '@/pages/admin/formulario-acceso'
 import { FormularioUsuario } from '@/pages/admin/formulario-usuario'
 import type { PerfilUsuario, Rol } from '@/types/database'
 
@@ -28,6 +29,7 @@ export default function PaginaUsuarios() {
   const [rol, setRol] = useState<Rol | ''>('')
   const [estado, setEstado] = useState<'' | 'activo' | 'inactivo'>('')
   const [formulario, setFormulario] = useState<'nuevo' | PerfilUsuario | null>(null)
+  const [acceso, setAcceso] = useState<PerfilUsuario | null>(null)
   const [porDesactivar, setPorDesactivar] = useState<PerfilUsuario | null>(null)
 
   const usuarios = useQuery({
@@ -40,6 +42,15 @@ export default function PaginaUsuarios() {
         .abortSignal(signal)
       if (error) throw error
       return data
+    },
+  })
+
+  const correos = useQuery({
+    queryKey: ['usuarios', 'correos'],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('correos_usuarios').abortSignal(signal)
+      if (error) throw error
+      return Object.fromEntries(data.map((c) => [c.id, c.correo]))
     },
   })
 
@@ -65,7 +76,7 @@ export default function PaginaUsuarios() {
   const buscado = sinAcentos(busqueda.trim())
   const visibles = (usuarios.data ?? []).filter(
     (u) =>
-      sinAcentos(u.nombre_completo).includes(buscado) &&
+      sinAcentos(`${u.nombre_completo} ${correos.data?.[u.id] ?? ''}`).includes(buscado) &&
       (rol === '' || u.rol === rol) &&
       (estado === '' || u.activo === (estado === 'activo')),
   )
@@ -126,6 +137,9 @@ export default function PaginaUsuarios() {
                     {u.nombre_completo}
                     {soyYo && <span className="font-normal text-muted-foreground"> (tú)</span>}
                   </p>
+                  <p className="text-sm break-all">
+                    {correos.data?.[u.id] ?? (correos.isPending ? 'Cargando correo…' : 'Correo no disponible')}
+                  </p>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <Badge variant="secondary">{ETIQUETA_ROL[u.rol]}</Badge>
                     <EstadoActivo activo={u.activo} textos={['Activo', 'Inactivo']} />
@@ -139,6 +153,15 @@ export default function PaginaUsuarios() {
                   <Button variant="outline" className="h-11" onClick={() => setFormulario(u)}>
                     <Pencil aria-hidden />
                     Editar
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    disabled={correos.data?.[u.id] === undefined}
+                    onClick={() => setAcceso(u)}
+                  >
+                    <KeyRound aria-hidden />
+                    Correo y contraseña
                   </Button>
                   {!soyYo && (
                     <Button
@@ -167,8 +190,8 @@ export default function PaginaUsuarios() {
       <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
         <Input
           type="search"
-          aria-label="Buscar por nombre"
-          placeholder="Buscar por nombre"
+          aria-label="Buscar por nombre o correo"
+          placeholder="Buscar por nombre o correo"
           className="h-11"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
@@ -205,6 +228,9 @@ export default function PaginaUsuarios() {
           usuario={formulario === 'nuevo' ? null : formulario}
           onCerrar={() => setFormulario(null)}
         />
+      )}
+      {acceso && (
+        <FormularioAcceso usuario={acceso} correo={correos.data?.[acceso.id] ?? ''} onCerrar={() => setAcceso(null)} />
       )}
       <ConfirmarDesactivar
         nombre={porDesactivar?.nombre_completo ?? null}

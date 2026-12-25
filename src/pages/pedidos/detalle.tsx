@@ -1,12 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, Ban, CalendarClock, ClipboardCheck, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
+import { ArrowLeft, Ban, ClipboardCheck, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
-import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -27,8 +27,9 @@ import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type Ped
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { admiteSolicitudes, anticipoFaltante, congeladoParaTienda, puedeCobrar } from '@/lib/pedidos'
+import { sinPrisa } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
-import { fecha, fechaHora, pesos, textoONulo } from '@/lib/texto'
+import { fechaHora, pesos, textoONulo } from '@/lib/texto'
 import { AccionesHojaCliente, BotonHojaProduccion } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
@@ -138,10 +139,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
               {pedido.clientes.telefono}
             </a>
           )}
-          <p className="flex items-center gap-1.5">
-            <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            Fecha compromiso: <span className="font-medium">{fecha(pedido.fecha_compromiso)}</span>
-          </p>
+          <FechaCompromiso iso={pedido.fecha_compromiso} cumplido={sinPrisa(estado)} className="text-base" />
           {/* Para cotejar con la Hoja de Producción impresa. */}
           <p className="text-sm text-muted-foreground">
             Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}

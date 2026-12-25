@@ -1,7 +1,7 @@
-import { CalendarClock, ClipboardList, ClipboardPlus, Eye, Package, SearchX } from 'lucide-react'
+import { ClipboardList, ClipboardPlus, Eye, Package, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -13,7 +13,8 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { ETIQUETA_ESTADO, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
-import { fecha, pesos, plural, sinAcentos } from '@/lib/texto'
+import { sinPrisa } from '@/lib/retraso'
+import { pesos, plural, sinAcentos } from '@/lib/texto'
 import type { EstadoGeneral, Prioridad } from '@/types/database'
 
 export default function PaginaPedidos() {
@@ -149,10 +150,7 @@ function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
         </div>
         <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
-        <p className="flex items-center gap-1.5 text-sm">
-          <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          Compromiso: {fecha(p.fecha_compromiso)}
-        </p>
+        <FechaCompromiso iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
           <Package className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">

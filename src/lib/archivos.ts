@@ -195,11 +195,15 @@ export async function subirFotoPartida(pedidoId: string, partidaId: string, arch
 }
 
 // --- URLs firmadas -----------------------------------------------------------
-/** URL privada de 15 minutos. Con `nombreDescarga`, el navegador la descarga con ese nombre. */
-export async function crearUrlFirmada(ruta: string, nombreDescarga?: string): Promise<string> {
+/** URL privada, de 15 minutos salvo que se pida otra vigencia. Con `nombreDescarga`, el navegador la descarga con ese nombre. */
+export async function crearUrlFirmada(
+  ruta: string,
+  nombreDescarga?: string,
+  segundos = VIGENCIA_URL_SEGUNDOS,
+): Promise<string> {
   const { data, error } = await supabase.storage
     .from(BUCKET)
-    .createSignedUrl(ruta, VIGENCIA_URL_SEGUNDOS, nombreDescarga ? { download: nombreDescarga } : undefined)
+    .createSignedUrl(ruta, segundos, nombreDescarga ? { download: nombreDescarga } : undefined)
   if (error) throw error
   return data.signedUrl
 }

@@ -4,6 +4,7 @@ import { SOLICITUD, type SolicitudConAutores } from '@/hooks/use-solicitudes'
 import { compararCola, ESTADOS_OPERATIVOS, exigeTodoTerminado } from '@/lib/cola'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { DIAS_PONCHADOR, diasConPonchador, diasDesde, sinPrisa, type EnvioPonchador } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { plural } from '@/lib/texto'
 import { traerTodo } from '@/lib/traer-todo'
@@ -18,11 +19,23 @@ import type {
   VersionDiseno,
 } from '@/types/database'
 
-export type UbicacionPizarron = Pick<UbicacionPartida, 'id' | 'ubicacion' | 'diseno_id'> & {
+export type UbicacionPizarron = Pick<
+  UbicacionPartida,
+  | 'id'
+  | 'ubicacion'
+  | 'diseno_id'
+  | 'ancho_solicitado'
+  | 'alto_solicitado'
+  | 'unidad_medida'
+  | 'instrucciones_especificas'
+> & {
   /** `null` si no se eligió, o si se eliminó de la bóveda y el usuario no es admin. */
   disenos_boveda: {
     nombre_diseno: string
+    imagen_referencia_path: string | null
     vigentes: Pick<VersionDiseno, 'numero_version' | 'archivo_produccion_path'>[]
+    /** Las que siguen con el ponchador, sin archivo todavía. */
+    envios: EnvioPonchador[]
   } | null
 }
 
@@ -57,9 +70,10 @@ export function usePizarron(conEntregados: boolean) {
              solicitudes_cambio(${SOLICITUD}),
              partidas_pedido(*,
                operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
-               ubicaciones_partida(id, ubicacion, diseno_id,
-                 disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno,
-                   vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path))))`,
+               ubicaciones_partida(id, ubicacion, diseno_id, ancho_solicitado, alto_solicitado, unidad_medida, instrucciones_especificas,
+                 disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
+                   vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path),
+                   envios:versiones_diseno!versiones_diseno_diseno_id_fkey(fecha_envio_ponchador))))`,
           )
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
           .is('eliminado_en', null)
@@ -68,6 +82,8 @@ export function usePizarron(conEntregados: boolean) {
           .eq('bitacora_actividad.tipo_evento', 'alerta_problema')
           .eq('solicitudes_cambio.estado', 'pendiente_revisar')
           .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+          .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.estado_ponchador', 'enviado')
+          .is('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.archivo_produccion_path', null)
           .order('fecha_compromiso')
           .order('id')
           .order('creado_en', { referencedTable: 'bitacora_actividad', ascending: false })
@@ -106,6 +122,18 @@ export const FILTROS = [
     clave: 'piezas',
     texto: 'Esperando piezas',
     pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estado_piezas !== 'completo_en_taller'),
+  },
+  {
+    clave: 'retrasados',
+    texto: 'Retrasados',
+    pasa: (p: PedidoPizarron) =>
+      (!sinPrisa(p.estado_general) && diasDesde(p.fecha_compromiso) > 0) ||
+      (p.estado_general !== 'entregado' &&
+        p.partidas_pedido.some((x) =>
+          x.ubicaciones_partida.some(
+            (u) => (diasConPonchador(x.estado_arte, u.disenos_boveda?.envios) ?? 0) > DIAS_PONCHADOR,
+          ),
+        )),
   },
   {
     clave: 'bordado',

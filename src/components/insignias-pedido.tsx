@@ -8,7 +8,8 @@ import {
   ETIQUETA_PRODUCCION,
 } from '@/lib/etiquetas'
 import { diaLocal, hoy } from '@/lib/pedidos'
-import { fecha } from '@/lib/texto'
+import { diasDesde } from '@/lib/retraso'
+import { fecha, plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad } from '@/types/database'
 
@@ -130,7 +131,7 @@ export function FechaCompromiso({
     >
       <Icono className="size-4 shrink-0" aria-hidden />
       <span>
-        {vencida ? 'Vencido: ' : venceHoy ? 'Vence hoy: ' : 'Compromiso: '}
+        {vencida ? `Vencido hace ${plural(diasDesde(iso), 'día')}: ` : venceHoy ? 'Vence hoy: ' : 'Compromiso: '}
         {fecha(iso)}
       </span>
     </p>

@@ -1,6 +1,5 @@
 import { Pencil, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Casilla } from '@/components/casilla'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,7 +13,6 @@ import {
 import { usePerfil } from '@/contexts/auth-context'
 import { edicionDe, especificacionDe, useEditarPartida } from '@/hooks/use-editar-partida'
 import type { PartidaDetalle, PedidoDetalle } from '@/hooks/use-pedidos'
-import { useSolicitudes } from '@/hooks/use-solicitudes'
 import { mensajeError } from '@/lib/errores'
 import {
   admiteSolicitudes,
@@ -27,6 +25,7 @@ import {
 } from '@/lib/pedidos'
 import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
 import { EditorCantidades } from '@/pages/pedidos/paso-productos'
+import { SolicitudesPorCapturar } from '@/pages/pedidos/solicitudes-por-capturar'
 
 type Props = { pedido: PedidoDetalle; partida: PartidaDetalle }
 
@@ -54,9 +53,6 @@ export function EditarPartida(props: Props) {
 
 function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => void }) {
   const guardar = useEditarPartida(pedido.id, partida.id)
-  const porCapturar = (useSolicitudes(pedido.id).data ?? []).filter(
-    (s) => s.estado === 'aceptado_por_taller' && !s.aplicado_en,
-  )
   // Se fija al abrir: si otra persona edita mientras tanto, la base lo detecta.
   const [antes] = useState(() => especificacionDe(partida))
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
@@ -138,24 +134,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
               </Button>
             </section>
 
-            {porCapturar.length > 0 && (
-              <section className="space-y-2">
-                <h3 className="text-sm font-medium">¿Qué cambios aceptados quedan capturados con esta edición?</h3>
-                {porCapturar.map((s) => (
-                  <Casilla
-                    key={s.id}
-                    etiqueta={s.descripcion_cambio}
-                    marcada={capturadas.includes(s.id)}
-                    onCambiar={(marcada) =>
-                      setCapturadas((antes) => (marcada ? [...antes, s.id] : antes.filter((id) => id !== s.id)))
-                    }
-                  />
-                ))}
-                <p className="text-sm text-muted-foreground">
-                  Los que marques dejan de imprimirse como texto en la Hoja de Producción, para que no se cuenten dos veces.
-                </p>
-              </section>
-            )}
+            <SolicitudesPorCapturar pedidoId={pedido.id} marcadas={capturadas} onCambiar={setCapturadas} />
           </fieldset>
 
           <div className="space-y-2">
@@ -172,6 +151,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
             {quitaDiseno && <Aviso>Se quitará una ubicación que ya tenía diseño. El diseño sigue en la bóveda.</Aviso>}
             {partida.estado_produccion === 'terminado' && (
               <Aviso>Este producto está terminado. Al guardar regresa a “En proceso” para que el operario lo confirme.</Aviso>
+            )}
+            {total > 0 && total < (partida.lista_personalizacion?.length ?? 0) && (
+              <Aviso>La lista de nombres tiene {partida.lista_personalizacion?.length}: habrá más nombres que piezas. Ajústala.</Aviso>
             )}
             {admiteSolicitudes(pedido.estado_general) && (
               <Aviso>El pedido está en producción: la orden subirá de versión. Avisa al operario.</Aviso>

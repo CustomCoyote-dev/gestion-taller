@@ -67,12 +67,15 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
         {!terminado && (
           <Button
             className={`${GRANDE} bg-emerald-700 hover:bg-emerald-800`}
-            disabled={guardando || estado !== 'en_proceso'}
+            disabled={guardando || estado !== 'en_proceso' || !t.primera_pieza_verificada}
             onClick={() => setDialogo('terminar')}
           >
             <CircleCheckBig aria-hidden />
             Marcar terminado
           </Button>
+        )}
+        {estado === 'en_proceso' && !verificada && (
+          <p className="text-center text-lg">Para terminar, marca primero “Primera pieza verificada”.</p>
         )}
         {estado !== 'pausado_con_problema' && (
           <Button variant="destructive" className={GRANDE} disabled={guardando} onClick={() => setDialogo('problema')}>
@@ -84,14 +87,10 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
 
       <ConfirmarAccion
         abierto={dialogo === 'terminar'}
-        titulo={t.primera_pieza_verificada ? '¿Terminaste este trabajo?' : 'Falta verificar la primera pieza'}
-        descripcion={
-          t.primera_pieza_verificada
-            ? 'Confirma que todas las piezas están listas.'
-            : 'No has marcado la casilla “Primera pieza verificada”. Vuelve y márcala si ya la revisaste.'
-        }
-        textoConfirmar={t.primera_pieza_verificada ? 'Sí, terminé' : 'Terminar sin verificar'}
-        destructiva={!t.primera_pieza_verificada}
+        titulo="¿Terminaste este trabajo?"
+        descripcion="Confirma que todas las piezas están listas."
+        textoConfirmar="Sí, terminé"
+        destructiva={false}
         onConfirmar={() => avance.mutate({ cambios: { estado_produccion: 'terminado' }, aviso: 'Trabajo terminado' })}
         onCerrar={cerrar}
       />

@@ -34,6 +34,7 @@ import { plural } from '@/lib/texto'
 import { DialogoDiseno } from '@/pages/boveda/dialogo-diseno'
 import { BotonHojaProduccion } from '@/pages/documentos/botones'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
+import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
 import { TarjetaSolicitud } from '@/pages/pedidos/solicitudes-cambio'
 import { DialogoSemaforos } from '@/pages/pizarron/dialogo-semaforos'
 import type { EstadoGeneral, PerfilUsuario, Prioridad } from '@/types/database'
@@ -142,6 +143,8 @@ export function TarjetaPizarron({
                       </p>
                     )}
                     <AsignarDiseno pedido={pedido} partida={p} ubicacion={u} />
+                    <FichaPonchador pedido={pedido} partida={p} ubicacion={u} />
+                    <EsperaPonchador partida={p} ubicacion={u} />
                   </div>
                 )
               })}
