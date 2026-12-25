@@ -5,14 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { mensajeError } from '@/lib/errores'
 
-export function EncabezadoPagina({ titulo, descripcion, accion }: { titulo: string; descripcion: string; accion?: ReactNode }) {
+/** Título y acción principal en el mismo renglón; solo se separan si de verdad no caben. */
+export function EncabezadoPagina({ titulo, accion }: { titulo: string; accion?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{titulo}</h1>
-        <p className="text-muted-foreground">{descripcion}</p>
-      </div>
-      {accion}
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <h1 className="min-w-0 text-2xl font-semibold break-words">{titulo}</h1>
+      {accion && <div className="shrink-0">{accion}</div>}
     </div>
   )
 }

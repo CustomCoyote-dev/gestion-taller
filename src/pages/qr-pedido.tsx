@@ -45,10 +45,7 @@ function TrabajosDelPedido({ pedidoId, operarioId }: { pedidoId: string; operari
 
   return (
     <div className="space-y-6">
-      <EncabezadoPagina
-        titulo={`Tus trabajos de ${trabajos.data[0].pedidos.folio}`}
-        descripcion="Toca el que vas a trabajar."
-      />
+      <EncabezadoPagina titulo={`Tus trabajos de ${trabajos.data[0].pedidos.folio}`} />
       <ul className="grid gap-4 md:grid-cols-2">
         {trabajos.data.map((t) => (
           <li key={t.id} className="min-w-0">

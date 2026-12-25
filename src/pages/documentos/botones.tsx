@@ -45,9 +45,9 @@ const ACCIONES_CLIENTE: AccionCliente[] = [
   { texto: 'WhatsApp', icono: MessageCircle, entregar: enviarPorWhatsApp },
   { texto: 'Correo', icono: Mail, entregar: enviarPorCorreo },
   ...(puedeCompartirArchivo()
-    ? [{ texto: 'Compartir con PDF adjunto', icono: Share2, entregar: (d: DocumentoCliente) => compartirArchivo(d), ancho: true }]
+    ? [{ texto: 'Compartir PDF', icono: Share2, entregar: (d: DocumentoCliente) => compartirArchivo(d), ancho: true }]
     : []),
-  { texto: 'Descargar PDF Cliente', icono: FileText, entregar: descargar, ancho: true },
+  { texto: 'PDF cliente', icono: FileText, entregar: descargar, ancho: true },
 ]
 
 /** Lleva precios: solo para admin y tienda. */
@@ -98,7 +98,7 @@ export function BotonHojaProduccion({ pedidoId }: { pedidoId: string }) {
   return (
     <BotonDocumento
       icono={Printer}
-      texto="Descargar Hoja de Producción"
+      texto="Hoja PDF"
       generar={async () =>
         (await cargar(import('@/pages/documentos/generar-produccion'))).generarHojaProduccion(pedidoId)
       }

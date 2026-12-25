@@ -5,6 +5,7 @@ import {
   Kanban,
   Palette,
   Scissors,
+  Settings,
   Store,
   UserCog,
   Users,
@@ -32,13 +33,44 @@ export const SECCIONES = [
   { ruta: '/catalogo-fotos', etiqueta: 'Catálogo de fotos', icono: BookImage, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: UserCog, roles: ['admin'] },
   { ruta: '/admin/sucursales', etiqueta: 'Sucursales', icono: Store, roles: ['admin'] },
+  { ruta: '/ajustes', etiqueta: 'Ajustes', icono: Settings, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/diagnostico', etiqueta: 'Diagnóstico', icono: Activity, roles: ['admin'] },
 ] as const satisfies readonly Seccion[]
 
 export type RutaSeccion = (typeof SECCIONES)[number]['ruta']
 
-export function seccionesPara(rol: Rol): Seccion[] {
-  return (SECCIONES as readonly Seccion[]).filter((s) => s.roles.includes(rol))
+/** Barra inferior del celular: cinco botones como máximo, sin menús escondidos. */
+const BARRA: Record<Rol, readonly RutaSeccion[]> = {
+  admin: ['/pedidos', '/pizarron', '/boveda', '/clientes', '/ajustes'],
+  tienda: ['/pedidos', '/pizarron', '/boveda', '/clientes', '/ajustes'],
+  encargado_taller: ['/pizarron', '/taller', '/boveda', '/pedidos', '/ajustes'],
+  operario: ['/taller', '/boveda'],
+}
+
+/** Tarjetas de `/ajustes`: lo que no cabe en la barra. */
+const EN_AJUSTES: Record<Rol, readonly RutaSeccion[]> = {
+  admin: ['/admin/usuarios', '/admin/sucursales', '/catalogo-fotos', '/taller', '/diagnostico'],
+  tienda: ['/catalogo-fotos'],
+  encargado_taller: ['/clientes', '/catalogo-fotos'],
+  operario: [],
+}
+
+function seccion(ruta: RutaSeccion): Seccion {
+  return SECCIONES.find((s) => s.ruta === ruta)!
+}
+
+export function seccionesBarra(rol: Rol): Seccion[] {
+  return BARRA[rol].map(seccion)
+}
+
+export function seccionesAjustes(rol: Rol): Seccion[] {
+  return EN_AJUSTES[rol].map(seccion)
+}
+
+/** Botón que se ilumina: las pantallas que se abren desde Ajustes cuentan como Ajustes. */
+export function seccionActiva(rol: Rol, pathname: string): RutaSeccion | undefined {
+  const contiene = (ruta: string) => pathname === ruta || pathname.startsWith(`${ruta}/`)
+  return BARRA[rol].find(contiene) ?? (EN_AJUSTES[rol].some(contiene) ? '/ajustes' : undefined)
 }
 
 const RUTA_INICIAL: Record<Rol, RutaSeccion> = {

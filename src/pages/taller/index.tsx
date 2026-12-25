@@ -1,6 +1,5 @@
 import { CircleCheckBig, Scissors } from 'lucide-react'
 import { useState } from 'react'
-import { Campo } from '@/components/campo'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -63,11 +62,8 @@ export default function PaginaTaller() {
   }
 
   return (
-    <div className="space-y-6">
-      <EncabezadoPagina
-        titulo={esOperario ? 'Mis trabajos' : 'Modo Taller'}
-        descripcion={esOperario ? 'Toca un trabajo para abrirlo.' : 'Trabajos asignados a los operarios.'}
-      />
+    <div className="space-y-4">
+      <EncabezadoPagina titulo={esOperario ? 'Mis trabajos' : 'Modo Taller'} />
       <div className="grid items-end gap-4 md:grid-cols-2">
         <div role="group" aria-label="Qué trabajos ver" className="flex gap-3">
           {[
@@ -86,18 +82,14 @@ export default function PaginaTaller() {
           ))}
         </div>
         {!esOperario && (
-          <Campo etiqueta="Operario">
-            {(a) => (
-              <NativeSelect {...a} className="h-12" value={operarioId} onChange={(e) => setOperarioId(e.target.value)}>
-                <NativeSelectOption value="">Todos los operarios</NativeSelectOption>
-                {operarios.data?.map((o) => (
-                  <NativeSelectOption key={o.id} value={o.id}>
-                    {o.nombre_completo}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            )}
-          </Campo>
+          <NativeSelect aria-label="Operario" className="h-12" value={operarioId} onChange={(e) => setOperarioId(e.target.value)}>
+            <NativeSelectOption value="">Todos los operarios</NativeSelectOption>
+            {operarios.data?.map((o) => (
+              <NativeSelectOption key={o.id} value={o.id}>
+                {o.nombre_completo}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
         )}
       </div>
       {lista}

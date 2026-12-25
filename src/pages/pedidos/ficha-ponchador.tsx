@@ -89,7 +89,7 @@ export function FichaPonchador(props: Props) {
         onClick={() => setAbierta(true)}
       >
         <Send aria-hidden />
-        Ficha para ponchador
+        Ponchador
       </Button>
       {abierta && u.disenos_boveda && (
         <DialogoFicha {...props} diseno={u.disenos_boveda} onCerrar={() => setAbierta(false)} />

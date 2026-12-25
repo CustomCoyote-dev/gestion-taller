@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2 } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, Clock, X, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   ETIQUETA_ARTE,
@@ -9,7 +9,7 @@ import {
 } from '@/lib/etiquetas'
 import { diaLocal, hoy } from '@/lib/pedidos'
 import { diasDesde } from '@/lib/retraso'
-import { fecha, plural } from '@/lib/texto'
+import { fecha, fechaCorta, plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad } from '@/types/database'
 
@@ -95,6 +95,35 @@ export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: Estad
   )
 }
 
+const ICONO_LUZ: Record<Luz, LucideIcon> = { rojo: X, amarillo: Clock, verde: Check }
+const PEOR: Luz[] = ['rojo', 'amarillo', 'verde']
+
+/** Todo el pedido en dos luces: manda el producto más atrasado. El ícono evita depender solo del color. */
+export function SemaforoPedido({ partidas }: { partidas: { estado_arte: EstadoArte; estado_piezas: EstadoPiezas }[] }) {
+  if (partidas.length === 0) return null
+  const peor = (luces: Luz[]) => PEOR.find((l) => luces.includes(l))!
+  const luces = [
+    { nombre: 'Arte', luz: peor(partidas.map((p) => LUZ_ARTE[p.estado_arte])) },
+    { nombre: 'Piezas', luz: peor(partidas.map((p) => LUZ_PIEZAS[p.estado_piezas])) },
+  ]
+  return (
+    <span className="flex flex-wrap gap-2">
+      {luces.map(({ nombre, luz }) => {
+        const Icono = ICONO_LUZ[luz]
+        return (
+          <Badge key={nombre} variant="outline" className={cn('gap-1.5 py-1', ESTILO_LUZ[luz].caja)}>
+            <span className={cn('flex size-4 items-center justify-center rounded-full text-white', ESTILO_LUZ[luz].punto)}>
+              <Icono className="size-3" strokeWidth={3} aria-hidden />
+            </span>
+            {nombre}
+            <span className="sr-only">: {luz === 'verde' ? 'listo' : luz === 'amarillo' ? 'en camino' : 'falta'}</span>
+          </Badge>
+        )
+      })}
+    </span>
+  )
+}
+
 function InsigniaLuz({ luz, texto }: { luz: Luz; texto: string }) {
   return (
     <Badge variant="outline" className={cn('gap-1.5', ESTILO_LUZ[luz].caja)}>
@@ -108,11 +137,14 @@ function InsigniaLuz({ luz, texto }: { luz: Luz; texto: string }) {
 export function FechaCompromiso({
   iso,
   cumplido = false,
+  corta = false,
   className,
 }: {
   iso: string
   /** Ya no corre prisa (entregado o terminado): sin alerta. */
   cumplido?: boolean
+  /** Para tarjetas: cabe en un renglón. */
+  corta?: boolean
   className?: string
 }) {
   const dia = diaLocal(iso)
@@ -120,7 +152,8 @@ export function FechaCompromiso({
   const venceHoy = !cumplido && dia === hoy()
   const Icono = vencida || venceHoy ? CalendarX2 : CalendarClock
   return (
-    <p
+    // `span`: también va dentro de tarjetas que son botones.
+    <span
       className={cn(
         'flex w-fit items-center gap-1.5 text-sm',
         (vencida || venceHoy) && 'rounded-md border px-2 py-1 font-semibold',
@@ -131,9 +164,10 @@ export function FechaCompromiso({
     >
       <Icono className="size-4 shrink-0" aria-hidden />
       <span>
-        {vencida ? `Vencido hace ${plural(diasDesde(iso), 'día')}: ` : venceHoy ? 'Vence hoy: ' : 'Compromiso: '}
-        {fecha(iso)}
+        {corta
+          ? `${vencida ? 'Venció ' : venceHoy ? 'Hoy, ' : ''}${fechaCorta(iso)}`
+          : `${vencida ? `Vencido hace ${plural(diasDesde(iso), 'día')}: ` : venceHoy ? 'Vence hoy: ' : 'Compromiso: '}${fecha(iso)}`}
       </span>
-    </p>
+    </span>
   )
 }

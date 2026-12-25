@@ -61,7 +61,7 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
             onClick={() => avance.mutate({ cambios: { estado_produccion: 'en_proceso' }, aviso: 'Trabajo en proceso' })}
           >
             <Play aria-hidden />
-            {estado === 'pausado_con_problema' ? 'Reanudar trabajo' : 'Iniciar trabajo'}
+            {estado === 'pausado_con_problema' ? 'Reanudar' : 'Iniciar'}
           </Button>
         )}
         {!terminado && (
@@ -71,7 +71,7 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
             onClick={() => setDialogo('terminar')}
           >
             <CircleCheckBig aria-hidden />
-            Marcar terminado
+            Terminar
           </Button>
         )}
         {estado === 'en_proceso' && !verificada && (
@@ -80,7 +80,7 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
         {estado !== 'pausado_con_problema' && (
           <Button variant="destructive" className={GRANDE} disabled={guardando} onClick={() => setDialogo('problema')}>
             <TriangleAlert aria-hidden />
-            Reportar problema / Pausar
+            Reportar problema
           </Button>
         )}
       </div>

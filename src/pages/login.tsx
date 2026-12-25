@@ -109,7 +109,9 @@ export function PaginaLogin() {
         </CardContent>
       </Card>
 
-      <IndicadorConexion className="self-center" />
+      <div className="self-center">
+        <IndicadorConexion />
+      </div>
     </main>
   )
 }

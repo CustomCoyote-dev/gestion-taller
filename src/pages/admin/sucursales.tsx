@@ -126,7 +126,7 @@ export default function PaginaSucursales() {
 
   return (
     <div className="space-y-6">
-      <EncabezadoPagina titulo="Sucursales" descripcion="Locales donde se vende o se produce." accion={botonNueva} />
+      <EncabezadoPagina titulo="Sucursales" accion={botonNueva} />
       {lista}
       {formulario && (
         <FormularioSucursal

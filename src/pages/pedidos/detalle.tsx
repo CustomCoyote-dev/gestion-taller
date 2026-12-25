@@ -155,13 +155,13 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
           {estado === 'cotizacion' && (
             <Button className="h-11" onClick={() => setDialogo('aprobar')}>
               <ClipboardCheck aria-hidden />
-              Aprobar y preparar
+              Aprobar
             </Button>
           )}
           {puedeCancelar && (
             <Button variant="outline" className="h-11" disabled={cancelar.isPending} onClick={() => setDialogo('cancelar')}>
               <Ban aria-hidden />
-              Cancelar pedido
+              Cancelar
             </Button>
           )}
           {esAdmin && (

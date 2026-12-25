@@ -68,7 +68,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
       <Button asChild variant="outline" className="h-12 text-base">
         <Link to="/taller">
           <ArrowLeft aria-hidden />
-          Volver a la lista
+          Trabajos
         </Link>
       </Button>
 
@@ -87,7 +87,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         ) : (
           <Link to={`/pedidos/${pedido.id}`} className="inline-flex min-h-12 items-center gap-2 underline underline-offset-4">
             <ExternalLink className="size-4" aria-hidden />
-            Ver cliente y pedido completo
+            Ver pedido
           </Link>
         )}
         <FechaCompromiso
@@ -256,7 +256,7 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; se
           ruta={ruta}
           nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
         >
-          Descargar archivo vigente
+          Descargar archivo
         </BotonDescargar>
       )}
 

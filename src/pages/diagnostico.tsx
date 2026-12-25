@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { IndicadorConexion } from '@/components/indicador-conexion'
+import { EncabezadoPagina } from '@/components/lista-admin'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { diagnosticoEnv, supabaseConfigurado, type DiagnosticoVariable } from '@/lib/env'
@@ -60,7 +62,7 @@ export default function PaginaDiagnostico() {
 
   return (
     <div className="max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold">Diagnóstico</h1>
+      <EncabezadoPagina titulo="Diagnóstico" accion={<IndicadorConexion completo />} />
 
       <Card>
         <CardHeader>

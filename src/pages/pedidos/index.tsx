@@ -1,39 +1,41 @@
-import { ClipboardList, ClipboardPlus, Eye, Package, SearchX } from 'lucide-react'
+import { ChevronRight, ClipboardList, ClipboardPlus, Package, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { BarraFiltros, opcionesDe, type Filtro } from '@/components/barra-filtros'
 import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { ETIQUETA_ESTADO, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { sinPrisa } from '@/lib/retraso'
 import { pesos, plural, sinAcentos } from '@/lib/texto'
-import type { EstadoGeneral, Prioridad } from '@/types/database'
+
+const FILTROS: Filtro<'estado' | 'prioridad'>[] = [
+  { clave: 'estado', etiqueta: 'Estado', opciones: opcionesDe(ETIQUETA_ESTADO) },
+  { clave: 'prioridad', etiqueta: 'Prioridad', opciones: opcionesDe(ETIQUETA_PRIORIDAD) },
+]
+const SIN_FILTROS = { estado: '', prioridad: '' }
 
 export default function PaginaPedidos() {
   const pedidos = usePedidos()
   const [busqueda, setBusqueda] = useState('')
-  const [estado, setEstado] = useState<EstadoGeneral | ''>('')
-  const [prioridad, setPrioridad] = useState<Prioridad | ''>('')
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
 
   const buscado = sinAcentos(busqueda.trim())
   const visibles = (pedidos.data ?? []).filter(
     (p) =>
-      (estado === '' || p.estado_general === estado) &&
-      (prioridad === '' || p.prioridad === prioridad) &&
+      (filtros.estado === '' || p.estado_general === filtros.estado) &&
+      (filtros.prioridad === '' || p.prioridad === filtros.prioridad) &&
       sinAcentos(`${p.folio} ${p.clientes ? nombreCliente(p.clientes) : ''}`).includes(buscado),
   )
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   const botonNuevo = (
-    <Button asChild className="h-12 px-6">
+    <Button asChild className="h-11">
       <Link to="/pedidos/nuevo">
         <ClipboardPlus aria-hidden />
         Nuevo pedido
@@ -65,8 +67,7 @@ export default function PaginaPedidos() {
             className="h-12 px-6"
             onClick={() => {
               setBusqueda('')
-              setEstado('')
-              setPrioridad('')
+              setFiltros(SIN_FILTROS)
             }}
           >
             Quitar filtros
@@ -92,46 +93,16 @@ export default function PaginaPedidos() {
   }
 
   return (
-    <div className="space-y-6">
-      <EncabezadoPagina titulo="Pedidos" descripcion="Cotizaciones y órdenes del taller." accion={botonNuevo} />
-
-      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-[2fr_1fr_1fr]">
-        <Input
-          type="search"
-          aria-label="Buscar por folio, contacto o empresa"
-          placeholder="Buscar por folio, contacto o empresa"
-          className="h-11 sm:col-span-2 md:col-span-1"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
-        <NativeSelect
-          aria-label="Filtrar por estado"
-          className="h-11"
-          value={estado}
-          onChange={(e) => setEstado(e.target.value as EstadoGeneral | '')}
-        >
-          <NativeSelectOption value="">Todos los estados</NativeSelectOption>
-          {Object.entries(ETIQUETA_ESTADO).map(([valor, texto]) => (
-            <NativeSelectOption key={valor} value={valor}>
-              {texto}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Filtrar por prioridad"
-          className="h-11"
-          value={prioridad}
-          onChange={(e) => setPrioridad(e.target.value as Prioridad | '')}
-        >
-          <NativeSelectOption value="">Todas las prioridades</NativeSelectOption>
-          {Object.entries(ETIQUETA_PRIORIDAD).map(([valor, texto]) => (
-            <NativeSelectOption key={valor} value={valor}>
-              {texto}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-
+    <div className="space-y-3">
+      <EncabezadoPagina titulo="Pedidos" accion={botonNuevo} />
+      <BarraFiltros
+        textoBusqueda="Folio o cliente"
+        busqueda={busqueda}
+        onBusqueda={setBusqueda}
+        filtros={FILTROS}
+        valores={filtros}
+        onCambiar={setFiltros}
+      />
       {lista}
     </div>
   )
@@ -141,42 +112,45 @@ function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
   const piezas = p.partidas_pedido.reduce((suma, x) => suma + x.cantidad_total_piezas, 0)
   const productos = [...new Set(p.partidas_pedido.map((x) => x.tipo_producto))].join(', ')
   return (
-    <Card className="flex-row flex-wrap items-start justify-between gap-4 p-4">
-      <div className="min-w-0 flex-1 basis-64 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold">{p.folio}</h2>
-          <InsigniaEstado estado={p.estado_general} />
-          <InsigniaPrioridad prioridad={p.prioridad} />
-          {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+    <Link
+      to={`/pedidos/${p.id}`}
+      className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0 basis-64 space-y-2 max-sm:w-full">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">{p.folio}</h2>
+            <InsigniaEstado estado={p.estado_general} />
+            {/* La prioridad normal es lo común: solo se señala lo que se sale de ahí. */}
+            {p.prioridad !== 'normal' && <InsigniaPrioridad prioridad={p.prioridad} />}
+            {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+          </div>
+          <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
+          <FechaCompromiso corta iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
+          <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+            <Package className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">
+              {plural(piezas, 'pieza')}
+              {productos && ` · ${productos}`}
+            </span>
+          </p>
         </div>
-        <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
-        <FechaCompromiso iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
-        <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
-          <Package className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="min-w-0 break-words">
-            {plural(p.partidas_pedido.length, 'producto')} · {plural(piezas, 'pieza')}
-            {productos && ` (${productos})`}
-          </span>
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-4">
         {p.pedidos_financiero ? (
-          <dl className="grid grid-cols-[auto_auto] gap-x-3 text-sm">
-            <dt className="text-muted-foreground">Total</dt>
-            <dd className="text-right font-medium">{pesos(p.pedidos_financiero.total)}</dd>
-            <dt className="text-muted-foreground">Saldo</dt>
-            <dd className="text-right font-medium">{pesos(p.pedidos_financiero.saldo_pendiente)}</dd>
+          <dl className="flex flex-wrap gap-x-4 text-sm sm:grid sm:grid-cols-[auto_auto]">
+            <div className="flex gap-1.5 sm:contents">
+              <dt className="text-muted-foreground">Total</dt>
+              <dd className="font-medium sm:text-right">{pesos(p.pedidos_financiero.total)}</dd>
+            </div>
+            <div className="flex gap-1.5 sm:contents">
+              <dt className="text-muted-foreground">Saldo</dt>
+              <dd className="font-medium sm:text-right">{pesos(p.pedidos_financiero.saldo_pendiente)}</dd>
+            </div>
           </dl>
         ) : (
           <p className="text-sm text-muted-foreground">Precios sin capturar</p>
         )}
-        <Button asChild variant="outline" className="h-11">
-          <Link to={`/pedidos/${p.id}`} aria-label={`Ver pedido ${p.folio}`}>
-            <Eye aria-hidden />
-            Ver pedido
-          </Link>
-        </Button>
       </div>
-    </Card>
+      <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   )
 }

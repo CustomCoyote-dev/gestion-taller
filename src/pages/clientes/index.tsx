@@ -3,6 +3,7 @@ import { Mail, MapPin, Palette, Pencil, Phone, SearchX, StickyNote, Trash2, User
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
+import { BarraFiltros } from '@/components/barra-filtros'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
@@ -10,7 +11,6 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { coincideCliente, nombreCliente, useClientes } from '@/hooks/use-clientes'
 import { mensajeError } from '@/lib/errores'
@@ -52,7 +52,7 @@ export default function PaginaClientes() {
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   const botonNuevo = puedeEditar && (
-    <Button className="h-12 px-6" onClick={() => setFormulario('nuevo')}>
+    <Button className="h-11" onClick={() => setFormulario('nuevo')}>
       <UserPlus aria-hidden />
       Nuevo cliente
     </Button>
@@ -134,7 +134,7 @@ export default function PaginaClientes() {
                   <Button asChild variant="outline" className="h-11">
                     <Link to={`/boveda?cliente=${c.id}`}>
                       <Palette aria-hidden />
-                      Ver bóveda
+                      Diseños
                     </Link>
                   </Button>
                   {puedeEditar && (
@@ -165,21 +165,9 @@ export default function PaginaClientes() {
   }
 
   return (
-    <div className="space-y-6">
-      <EncabezadoPagina
-        titulo="Clientes"
-        descripcion={puedeEditar ? 'Datos de contacto y entrega.' : 'Datos de contacto y entrega (solo consulta).'}
-        accion={botonNuevo}
-      />
-      <Input
-        type="search"
-        aria-label="Buscar por contacto, empresa o teléfono"
-        placeholder="Buscar por contacto, empresa o teléfono"
-        className="h-11"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-      />
-
+    <div className="space-y-3">
+      <EncabezadoPagina titulo="Clientes" accion={botonNuevo} />
+      <BarraFiltros textoBusqueda="Nombre o teléfono" busqueda={busqueda} onBusqueda={setBusqueda} />
       {lista}
 
       {formulario && (

@@ -96,7 +96,7 @@ export function FormularioDiseno({
           <DialogTitle>{diseno ? 'Editar diseño' : 'Nuevo diseño'}</DialogTitle>
           <DialogDescription>
             {diseno
-              ? 'Los archivos de producción se manejan en “Versiones / Detalle”.'
+              ? 'Los archivos de producción se manejan al abrir el diseño.'
               : 'Después podrás agregar sus versiones de producción.'}
           </DialogDescription>
         </DialogHeader>

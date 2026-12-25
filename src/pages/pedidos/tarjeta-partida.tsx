@@ -167,7 +167,7 @@ function Ubicacion({
               ruta={vigente.archivo_produccion_path}
               nombre={nombreProduccion(nombre, { ...vigente, archivo_produccion_path: vigente.archivo_produccion_path })}
             >
-              Descargar vigente
+              Descargar
             </BotonDescargar>
           )}
           <AsignarDiseno pedido={pedido} partida={partida} ubicacion={u} />

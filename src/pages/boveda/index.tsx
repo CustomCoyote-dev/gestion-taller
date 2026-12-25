@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { History, ImagePlus, Palette, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { ChevronRight, ImagePlus, Palette, Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { BarraFiltros, opcionesDe } from '@/components/barra-filtros'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoPagina, ListaError } from '@/components/lista-admin'
@@ -12,8 +13,6 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente, useClientesDeBoveda } from '@/hooks/use-clientes'
@@ -25,7 +24,6 @@ import { supabase } from '@/lib/supabase'
 import { sinAcentos } from '@/lib/texto'
 import { DetalleDiseno } from '@/pages/boveda/detalle-diseno'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
-import type { Servicio } from '@/types/database'
 
 export default function PaginaBoveda() {
   const { rol } = usePerfil()
@@ -38,7 +36,7 @@ export default function PaginaBoveda() {
   const [parametros, setParametros] = useSearchParams()
   const clienteId = parametros.get('cliente') ?? ''
   const [busqueda, setBusqueda] = useState('')
-  const [servicio, setServicio] = useState<Servicio | ''>('')
+  const [servicio, setServicio] = useState('')
   const [formulario, setFormulario] = useState<'nuevo' | DisenoConDetalle | null>(null)
   const [detalleId, setDetalleId] = useState<string | null>(null)
   const [porEliminar, setPorEliminar] = useState<DisenoConDetalle | null>(null)
@@ -73,11 +71,18 @@ export default function PaginaBoveda() {
   )
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
   const clienteConocido = clientes.data?.some((c) => c.id === clienteId) ?? false
+  const opcionesCliente = [
+    ...(clientes.data ?? []).map((c) => ({ valor: c.id, texto: nombreCliente(c) })),
+    // El enlace desde Clientes puede traer uno que ya no está en la lista.
+    ...(clienteId && !clienteConocido
+      ? [{ valor: clienteId, texto: clientes.isPending ? 'Cargando…' : 'Cliente no disponible' }]
+      : []),
+  ]
   // Se toma de la lista (no una copia) para que refleje cada cambio.
   const detalle = disenos.data?.find((d) => d.id === detalleId)
 
   const botonNuevo = !soloConsulta && (
-    <Button className="h-12 px-6" onClick={() => setFormulario('nuevo')}>
+    <Button className="h-11" onClick={() => setFormulario('nuevo')}>
       <ImagePlus aria-hidden />
       Nuevo diseño
     </Button>
@@ -135,26 +140,34 @@ export default function PaginaBoveda() {
             return (
               <li key={d.id} className="min-w-0">
                 <Card className="h-full gap-3 p-4">
-                  <Miniatura
-                    ruta={vigente?.vista_previa_path ?? d.imagen_referencia_path}
-                    alt={`Vista de ${d.nombre_diseno}`}
-                    className="h-40 w-full"
-                  />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div>
-                      <h2 className="font-medium break-words">{d.nombre_diseno}</h2>
-                      <p className="text-sm break-words text-muted-foreground">{nombreCliente(d.clientes)}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                  {/* Toda la parte de arriba abre el detalle; abajo quedan solo las acciones. */}
+                  <button
+                    type="button"
+                    className="-m-2 min-w-0 flex-1 rounded-lg p-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    onClick={() => setDetalleId(d.id)}
+                  >
+                    <Miniatura
+                      ruta={vigente?.vista_previa_path ?? d.imagen_referencia_path}
+                      alt=""
+                      className="h-40 w-full"
+                    />
+                    <span className="mt-3 flex items-center gap-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium break-words">{d.nombre_diseno}</span>
+                        <span className="block text-sm break-words text-muted-foreground">{nombreCliente(d.clientes)}</span>
+                      </span>
+                      <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden />
+                    </span>
+                    <span className="mt-2 flex flex-wrap gap-2">
                       <Badge variant="secondary">{ETIQUETA_SERVICIO[d.tipo_servicio]}</Badge>
                       {vigente ? (
                         <Badge>v{vigente.numero_version} · Vigente</Badge>
                       ) : (
                         <Badge variant="outline">Sin versión vigente</Badge>
                       )}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                    </span>
+                  </button>
+                  <div className="flex flex-wrap gap-2 empty:hidden">
                     {vigente?.archivo_produccion_path && (
                       <BotonDescargar
                         variante="default"
@@ -164,7 +177,7 @@ export default function PaginaBoveda() {
                           `${d.nombre_diseno} v${vigente.numero_version}.${extensionDe(vigente.archivo_produccion_path)}`
                         }
                       >
-                        Descargar vigente
+                        Descargar
                       </BotonDescargar>
                     )}
                     {soloConsulta && vigente?.vista_previa_path && (
@@ -175,10 +188,6 @@ export default function PaginaBoveda() {
                         Vista previa
                       </BotonDescargar>
                     )}
-                    <Button variant="outline" className="h-11" onClick={() => setDetalleId(d.id)}>
-                      <History aria-hidden />
-                      {soloConsulta ? 'Ver detalle' : 'Versiones / Detalle'}
-                    </Button>
                     {!soloConsulta && (
                       <Button variant="outline" className="h-11" onClick={() => setFormulario(d)}>
                         <Pencil aria-hidden />
@@ -188,12 +197,12 @@ export default function PaginaBoveda() {
                     {esAdmin && (
                       <Button
                         variant="outline"
-                        className="h-11 text-destructive"
+                        className="size-11 text-destructive"
+                        aria-label={`Eliminar ${d.nombre_diseno}`}
                         disabled={eliminar.isPending && eliminar.variables.id === d.id}
                         onClick={() => setPorEliminar(d)}
                       >
                         <Trash2 aria-hidden />
-                        Eliminar
                       </Button>
                     )}
                   </div>
@@ -208,51 +217,22 @@ export default function PaginaBoveda() {
   }
 
   return (
-    <div className="space-y-6">
-      <EncabezadoPagina titulo="Bóveda de diseños" descripcion="Logos de cada cliente y sus versiones." accion={botonNuevo} />
-
-      <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-        <Input
-          type="search"
-          aria-label="Buscar por diseño o cliente"
-          placeholder="Buscar por diseño o cliente"
-          className="h-11"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
-        <NativeSelect
-          aria-label="Filtrar por cliente"
-          className="h-11"
-          value={clienteId}
-          onChange={(e) => elegirCliente(e.target.value)}
-        >
-          <NativeSelectOption value="">Todos los clientes</NativeSelectOption>
-          {clienteId && !clienteConocido && (
-            <NativeSelectOption value={clienteId}>
-              {clientes.isPending ? 'Cargando…' : 'Cliente no disponible'}
-            </NativeSelectOption>
-          )}
-          {clientes.data?.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
-              {nombreCliente(c)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Filtrar por servicio"
-          className="h-11"
-          value={servicio}
-          onChange={(e) => setServicio(e.target.value as Servicio | '')}
-        >
-          <NativeSelectOption value="">Todos los servicios</NativeSelectOption>
-          {Object.entries(ETIQUETA_SERVICIO).map(([valor, texto]) => (
-            <NativeSelectOption key={valor} value={valor}>
-              {texto}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-
+    <div className="space-y-3">
+      <EncabezadoPagina titulo="Bóveda" accion={botonNuevo} />
+      <BarraFiltros
+        textoBusqueda="Diseño o cliente"
+        busqueda={busqueda}
+        onBusqueda={setBusqueda}
+        filtros={[
+          { clave: 'servicio', etiqueta: 'Servicio', opciones: opcionesDe(ETIQUETA_SERVICIO) },
+          { clave: 'cliente', etiqueta: 'Cliente', opciones: opcionesCliente },
+        ]}
+        valores={{ servicio, cliente: clienteId }}
+        onCambiar={(v) => {
+          setServicio(v.servicio)
+          elegirCliente(v.cliente)
+        }}
+      />
       {lista}
 
       {formulario && (

@@ -139,7 +139,7 @@ export function FormularioVersion({
     },
     onSuccess: ({ numero, faltoMarcar }) => {
       if (faltoMarcar) {
-        toast.warning(`La versión ${numero} se guardó, pero no quedó vigente. Usa “Marcar como vigente” en el historial`)
+        toast.warning(`La versión ${numero} se guardó, pero no quedó vigente. Usa “Hacer vigente” en el historial`)
       } else {
         toast.success(vigente ? `La versión ${numero} se guardó y quedó vigente` : `Se guardó la versión ${numero}`)
       }

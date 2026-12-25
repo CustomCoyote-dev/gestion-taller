@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { BookImage, ImagePlus, Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { BarraFiltros } from '@/components/barra-filtros'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
@@ -9,7 +10,6 @@ import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
 import { mensajeError } from '@/lib/errores'
@@ -49,7 +49,7 @@ export default function PaginaCatalogoFotos() {
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   const botonNueva = (
-    <Button className="h-12 px-6" onClick={() => setFormulario('nueva')}>
+    <Button className="h-11" onClick={() => setFormulario('nueva')}>
       <ImagePlus aria-hidden />
       Agregar foto
     </Button>
@@ -124,16 +124,9 @@ export default function PaginaCatalogoFotos() {
   }
 
   return (
-    <div className="space-y-6">
-      <EncabezadoPagina titulo="Catálogo de fotos" descripcion="Productos del taller." accion={botonNueva} />
-      <Input
-        type="search"
-        aria-label="Buscar por nombre o tipo de producto"
-        placeholder="Buscar foto"
-        className="h-11"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-      />
+    <div className="space-y-3">
+      <EncabezadoPagina titulo="Catálogo" accion={botonNueva} />
+      <BarraFiltros textoBusqueda="Nombre o producto" busqueda={busqueda} onBusqueda={setBusqueda} />
       {lista}
       {formulario && (
         <FormularioFoto foto={formulario === 'nueva' ? null : formulario} onCerrar={() => setFormulario(null)} />

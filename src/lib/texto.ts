@@ -25,6 +25,12 @@ export function fecha(iso: string) {
   return FECHA.format(new Date(iso))
 }
 
+const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
+
+export function fechaCorta(iso: string) {
+  return FECHA_CORTA.format(new Date(iso))
+}
+
 const PESOS = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 
 export function pesos(cantidad: number) {

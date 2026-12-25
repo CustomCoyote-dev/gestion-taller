@@ -54,12 +54,12 @@ export type PedidoPizarron = Pedido & {
 }
 
 /** Sin datos económicos. Se actualiza solo: el tablero suele quedarse abierto en el taller. */
-export function usePizarron(conEntregados: boolean) {
+export function usePizarron(entregados: boolean) {
   return useQuery({
-    queryKey: ['pizarron', conEntregados],
+    queryKey: ['pizarron', entregados],
     refetchInterval: 30_000,
     queryFn: async ({ signal }) => {
-      const estados: EstadoGeneral[] = [...ESTADOS_OPERATIVOS, ...(conEntregados ? (['entregado'] as const) : [])]
+      const estados: readonly EstadoGeneral[] = entregados ? ['entregado'] : ESTADOS_OPERATIVOS
       const pedidos = await traerTodo<PedidoPizarron>((desde, hasta) =>
         supabase
           .from('pedidos')
@@ -95,7 +95,8 @@ export function usePizarron(conEntregados: boolean) {
           .abortSignal(signal)
           .overrideTypes<PedidoPizarron[], { merge: false }>(),
       )
-      return pedidos.sort(compararCola)
+      // Lo último en entregarse va primero; lo pendiente, en orden de cola.
+      return entregados ? pedidos.reverse() : pedidos.sort(compararCola)
     },
   })
 }
@@ -103,64 +104,50 @@ export function usePizarron(conEntregados: boolean) {
 // --- Filtros de un clic --------------------------------------------------------
 const enVerde = (p: PartidaPedido) => p.estado_arte === 'listo' && p.estado_piezas === 'completo_en_taller'
 
-export const FILTROS = [
-  { clave: 'todos', texto: 'Todos', pasa: () => true },
+export const conProblema = (p: PedidoPizarron) =>
+  p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema')
+
+/** Pasó su fecha compromiso y sigue pendiente. */
+export const vencido = (p: PedidoPizarron) => !sinPrisa(p.estado_general) && diasDesde(p.fecha_compromiso) > 0
+
+/** Qué muestra cada opción del filtro "Situación". Sin elegir ninguna: todo lo que sigue en el taller. */
+export const SITUACIONES: { valor: string; texto: string; pasa: (p: PedidoPizarron) => boolean }[] = [
   {
-    clave: 'listos',
+    valor: 'listos',
     texto: 'Listos para producir',
     // Incluye pedidos ya en producción que tengan otra partida en verde sin iniciar.
-    pasa: (p: PedidoPizarron) =>
+    pasa: (p) =>
       p.estado_general === 'listo_para_producir' ||
       p.partidas_pedido.some((x) => enVerde(x) && x.estado_produccion === 'en_espera'),
   },
   {
-    clave: 'ponchador',
+    valor: 'ponchador',
     texto: 'Esperando ponchador',
-    pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estado_arte === 'en_ponchador'),
+    pasa: (p) => p.partidas_pedido.some((x) => x.estado_arte === 'en_ponchador'),
   },
   {
-    clave: 'piezas',
+    valor: 'piezas',
     texto: 'Esperando piezas',
-    pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estado_piezas !== 'completo_en_taller'),
+    pasa: (p) => p.partidas_pedido.some((x) => x.estado_piezas !== 'completo_en_taller'),
   },
   {
-    clave: 'retrasados',
+    valor: 'retrasados',
     texto: 'Retrasados',
-    pasa: (p: PedidoPizarron) =>
-      (!sinPrisa(p.estado_general) && diasDesde(p.fecha_compromiso) > 0) ||
-      (p.estado_general !== 'entregado' &&
-        p.partidas_pedido.some((x) =>
-          x.ubicaciones_partida.some(
-            (u) => (diasConPonchador(x.estado_arte, u.disenos_boveda?.envios) ?? 0) > DIAS_PONCHADOR,
-          ),
-        )),
+    pasa: (p) =>
+      vencido(p) ||
+      p.partidas_pedido.some((x) =>
+        x.ubicaciones_partida.some(
+          (u) => (diasConPonchador(x.estado_arte, u.disenos_boveda?.envios) ?? 0) > DIAS_PONCHADOR,
+        ),
+      ),
   },
   {
-    clave: 'bordado',
-    texto: 'Bordado',
-    pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estacion_asignada === 'bordado'),
+    valor: 'problemas',
+    texto: 'Urgentes o con alerta',
+    pasa: (p) => p.prioridad === 'urgente' || p.tiene_cambios_pendientes || conProblema(p),
   },
-  {
-    clave: 'laser',
-    texto: 'Láser',
-    pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estacion_asignada === 'laser'),
-  },
-  {
-    clave: 'vinil',
-    texto: 'Corte de vinil',
-    pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estacion_asignada === 'vinil'),
-  },
-  {
-    clave: 'problemas',
-    texto: 'Urgentes / Con alerta',
-    pasa: (p: PedidoPizarron) =>
-      p.prioridad === 'urgente' ||
-      p.tiene_cambios_pendientes ||
-      p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema'),
-  },
-] as const
-
-export type ClaveFiltro = (typeof FILTROS)[number]['clave']
+  { valor: 'entregados', texto: 'Entregados', pasa: (p) => p.estado_general === 'entregado' },
+]
 
 // --- Cambios ---------------------------------------------------------------------
 export async function actualizarPedido(

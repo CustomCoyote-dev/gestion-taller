@@ -80,11 +80,11 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
                     ruta={referencia}
                     nombre={`${diseno.nombre_diseno} - referencia.${extensionDe(referencia)}`}
                   >
-                    Descargar referencia
+                    Referencia
                   </BotonDescargar>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {soloVigente ? 'Sin referencia.' : 'Agrégala con “Editar” en la tarjeta del diseño.'}
+                    {soloVigente ? 'Sin referencia.' : 'Agrégala con “Editar”.'}
                   </p>
                 )}
               </div>
@@ -95,7 +95,7 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
               {puedeVersionar && (
                 <Button className="h-11" onClick={() => setSubiendo(true)}>
                   <Upload aria-hidden />
-                  Subir nueva versión
+                  Subir versión
                 </Button>
               )}
             </div>
@@ -204,7 +204,7 @@ function FilaVersion({
           {onMarcar && (
             <Button variant="outline" className="h-11" disabled={marcando} onClick={onMarcar}>
               <CircleCheck aria-hidden />
-              Marcar como vigente
+              Hacer vigente
             </Button>
           )}
         </div>

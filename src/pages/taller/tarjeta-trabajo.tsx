@@ -24,7 +24,7 @@ export function TarjetaTrabajo({
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-2xl font-bold">{t.pedidos.folio}</h2>
           <InsigniaProduccion estado={t.estado_produccion} />
-          <InsigniaPrioridad prioridad={t.pedidos.prioridad} />
+          {t.pedidos.prioridad !== 'normal' && <InsigniaPrioridad prioridad={t.pedidos.prioridad} />}
           {t.pedidos.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
         </div>
         {cliente && <p className="font-medium break-words">{cliente}</p>}

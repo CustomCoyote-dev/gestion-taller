@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Pencil, Power, SearchX, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { BarraFiltros, opcionesDe, type Filtro } from '@/components/barra-filtros'
 import { ConfirmarDesactivar } from '@/components/confirmar-desactivar'
 import { EstadoActivo } from '@/components/estado-activo'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
@@ -9,8 +10,6 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { mensajeError } from '@/lib/errores'
@@ -19,15 +18,20 @@ import { supabase } from '@/lib/supabase'
 import { sinAcentos } from '@/lib/texto'
 import { FormularioAcceso } from '@/pages/admin/formulario-acceso'
 import { FormularioUsuario } from '@/pages/admin/formulario-usuario'
-import type { PerfilUsuario, Rol } from '@/types/database'
+import type { PerfilUsuario } from '@/types/database'
+
+const FILTROS: Filtro<'rol' | 'estado'>[] = [
+  { clave: 'rol', etiqueta: 'Rol', opciones: opcionesDe(ETIQUETA_ROL) },
+  { clave: 'estado', etiqueta: 'Estado', opciones: opcionesDe({ activo: 'Activos', inactivo: 'Inactivos' }) },
+]
+const SIN_FILTROS = { rol: '', estado: '' }
 
 export default function PaginaUsuarios() {
   const yo = usePerfil()
   const queryClient = useQueryClient()
   const sucursales = useSucursales()
   const [busqueda, setBusqueda] = useState('')
-  const [rol, setRol] = useState<Rol | ''>('')
-  const [estado, setEstado] = useState<'' | 'activo' | 'inactivo'>('')
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [formulario, setFormulario] = useState<'nuevo' | PerfilUsuario | null>(null)
   const [acceso, setAcceso] = useState<PerfilUsuario | null>(null)
   const [porDesactivar, setPorDesactivar] = useState<PerfilUsuario | null>(null)
@@ -77,12 +81,12 @@ export default function PaginaUsuarios() {
   const visibles = (usuarios.data ?? []).filter(
     (u) =>
       sinAcentos(`${u.nombre_completo} ${correos.data?.[u.id] ?? ''}`).includes(buscado) &&
-      (rol === '' || u.rol === rol) &&
-      (estado === '' || u.activo === (estado === 'activo')),
+      (filtros.rol === '' || u.rol === filtros.rol) &&
+      (filtros.estado === '' || u.activo === (filtros.estado === 'activo')),
   )
 
   const botonNuevo = (
-    <Button className="h-12 px-6" onClick={() => setFormulario('nuevo')}>
+    <Button className="h-11" onClick={() => setFormulario('nuevo')}>
       <UserPlus aria-hidden />
       Nuevo usuario
     </Button>
@@ -112,8 +116,7 @@ export default function PaginaUsuarios() {
             className="h-12 px-6"
             onClick={() => {
               setBusqueda('')
-              setRol('')
-              setEstado('')
+              setFiltros(SIN_FILTROS)
             }}
           >
             Quitar filtros
@@ -161,7 +164,7 @@ export default function PaginaUsuarios() {
                     onClick={() => setAcceso(u)}
                   >
                     <KeyRound aria-hidden />
-                    Correo y contraseña
+                    Acceso
                   </Button>
                   {!soyYo && (
                     <Button
@@ -184,43 +187,16 @@ export default function PaginaUsuarios() {
   }
 
   return (
-    <div className="space-y-6">
-      <EncabezadoPagina titulo="Usuarios" descripcion="Cuentas del personal y sus permisos." accion={botonNuevo} />
-
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-        <Input
-          type="search"
-          aria-label="Buscar por nombre o correo"
-          placeholder="Buscar por nombre o correo"
-          className="h-11"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
-        <NativeSelect
-          aria-label="Filtrar por rol"
-          className="h-11"
-          value={rol}
-          onChange={(e) => setRol(e.target.value as Rol | '')}
-        >
-          <NativeSelectOption value="">Todos los roles</NativeSelectOption>
-          {Object.entries(ETIQUETA_ROL).map(([valor, texto]) => (
-            <NativeSelectOption key={valor} value={valor}>
-              {texto}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Filtrar por estado"
-          className="h-11"
-          value={estado}
-          onChange={(e) => setEstado(e.target.value as typeof estado)}
-        >
-          <NativeSelectOption value="">Activos e inactivos</NativeSelectOption>
-          <NativeSelectOption value="activo">Solo activos</NativeSelectOption>
-          <NativeSelectOption value="inactivo">Solo inactivos</NativeSelectOption>
-        </NativeSelect>
-      </div>
-
+    <div className="space-y-3">
+      <EncabezadoPagina titulo="Usuarios" accion={botonNuevo} />
+      <BarraFiltros
+        textoBusqueda="Nombre o correo"
+        busqueda={busqueda}
+        onBusqueda={setBusqueda}
+        filtros={FILTROS}
+        valores={filtros}
+        onCambiar={setFiltros}
+      />
       {lista}
 
       {formulario && (

@@ -30,7 +30,7 @@
 - [x] **Ajuste 2B.2 (Aviso de versión nueva PWA):** Franja "Hay una versión nueva" con botón Actualizar, protección de capturas en curso (`694d932`) — **APROBADO**
 - [x] **Hito 2C:** Ficha para ponchador externo, alertas de retraso, verificación obligatoria de primera pieza, listas de nombres + correos y cambio de acceso en panel de usuarios (`82bddd6`, `007`, Edge Function `cambiar-acceso`) — **APROBADO**
 - [x] **Ajuste 2D (Bloque A — Datos y Operación):** Servicio `vinil` (Corte de vinil, sin espejo), Bóveda en solo lectura + descarga vigente para `operario`, Catálogo de fotos de productos + botón directo de cámara, Medidas proporcionales y Mayúsculas automáticas (excepto nombres personalizados)
-- [ ] **Ajuste 2E (Bloque B — Rediseño UX TDAH-friendly y Navegación):** Buscador + Filtros estilo Mercado Libre, Pizarrón con tarjetas limpias (máx. 1 nivel de profundidad) + Lista por fecha / Vista Calendario, quitar descripciones largas y badge "En línea" constante, botones claros con íconos, y barra inferior sin menú "Más" (agrupando Admin en `/ajustes`)
+- [x] **Ajuste 2E (Bloque B — Rediseño UX TDAH-friendly y Navegación):** Buscador + Filtros estilo Mercado Libre, Pizarrón con tarjetas limpias (máx. 1 nivel de profundidad) + Lista por fecha / Vista Calendario, quitar descripciones largas y badge "En línea" constante, botones claros con íconos, y barra inferior sin menú "Más" (agrupando Admin en `/ajustes`)
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -109,7 +109,9 @@
 
 ---
 
-## Entrega del Ajuste 2D (Bloque A) — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+## Entrega de los Ajustes 2D y 2E — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+### Ajuste 2D (Bloque A)
 
 - **Migración `008_vinil_catalogo_boveda.sql`** aplicada directo en `taller-pruebas`: servicio y estación `vinil`, estación `todas`, `clientes_de_boveda()`, bóveda de solo lectura para `operario`, tabla `catalogo_fotos` y permisos de Storage.
 - **Vinil** en el asistente, editor, bóveda (tipo, colores, notas y vector; sin campo de espejo), pizarrón, Modo Taller y ambos PDF.
@@ -130,6 +132,30 @@
 7. Reemplazar o eliminar una foto del catálogo no cambia los pedidos que ya la usan.
 8. Los SVG se descargan a través de la app para conservar su nombre original: Storage lo ignora en ese formato.
 9. El nombre comercial sigue siendo "Bordado y Láser".
+
+### Ajuste 2E (Bloque B)
+
+- **Navegación:** barra inferior sin "Más" (5 botones; 2 para operario) y pantalla `/ajustes`. En escritorio, los mismos accesos con Ajustes hasta abajo.
+- **Encabezados:** título y acción en un renglón, sin descripciones. El aviso de conexión solo aparece sin conexión; en `/diagnostico` se ve siempre.
+- **`src/components/barra-filtros.tsx`:** búsqueda fija, botón `Filtros` con número, panel `Aplicar` / `Limpiar` y etiquetas que se quitan con `×`. Se usa en Pizarrón, Pedidos, Bóveda y Usuarios; Clientes y Catálogo usan solo la búsqueda.
+- **Pizarrón:** Lista por secciones y Calendario mensual con franja de vencidos. Tarjetas sin botones.
+- **Panel único del pedido:** semáforos por producto, operario, prioridad, siguiente estado, diseño, `Hoja PDF` y `Ver pedido completo`.
+- **Botones:** ícono y verbo corto; tarjetas de Pedidos y Bóveda clicables con `›`; el botón de cerrar ventanas creció a 44 px.
+- **Pruebas:** Chromium a 360, 390, 768 y 1280 px con los cuatro roles, sin desbordes horizontales. El operario sigue sin consultar tablas prohibidas. Datos temporales eliminados y huella comparada.
+
+### Decisiones por validar (2E)
+
+1. En el Pizarrón, Tienda abre directo `/pedidos/:id` al tocar una tarjeta. Los pedidos entregados también, para todos los roles.
+2. Los semáforos se guardan con un botón `Guardar` que aparece al cambiar algo: dos verdes promueven el pedido y un toque accidental no debe hacerlo. Operario y prioridad se guardan al elegir.
+3. Los semáforos de la tarjeta resumen todo el pedido: manda el producto más atrasado.
+4. Las solicitudes de cambio, asignar diseño y la ficha del ponchador se resuelven en el pedido completo; el panel solo enlaza. Así no hay ventanas encimadas.
+5. Al ver un diseño, su ventana reemplaza al panel; al cerrarla se regresa a él.
+6. La entrega se confirma dentro del panel.
+7. La semana va de domingo a sábado.
+8. "Entregados" es una opción del filtro Situación y muestra solo esos pedidos.
+9. Puntos del calendario: rojo = urgente, con problema, modificado o vencido; azul = en el taller; verde = listo para entregar o entregado.
+10. La prioridad "Normal" ya no se muestra en las tarjetas de Pedidos y Taller.
+11. El operario cierra sesión desde el ícono de usuario, porque no tiene Ajustes.
 
 ### Pendiente de autorización
 

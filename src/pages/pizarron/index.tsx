@@ -1,33 +1,68 @@
-import { Kanban, SearchX } from 'lucide-react'
+import { CalendarDays, Kanban, List, SearchX } from 'lucide-react'
 import { useState } from 'react'
-import { Casilla } from '@/components/casilla'
+import { BarraFiltros, opcionesDe, type Filtro } from '@/components/barra-filtros'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { useOperarios } from '@/hooks/use-operarios'
-import { FILTROS, usePizarron, type ClaveFiltro } from '@/hooks/use-pizarron'
+import { SITUACIONES, usePizarron, type PedidoPizarron } from '@/hooks/use-pizarron'
+import { porTramos } from '@/lib/agenda'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { sinAcentos } from '@/lib/texto'
+import { cn } from '@/lib/utils'
+import { DialogoDiseno } from '@/pages/boveda/dialogo-diseno'
+import { Calendario } from '@/pages/pizarron/calendario'
+import { PanelPedido } from '@/pages/pizarron/panel-pedido'
 import { TarjetaPizarron } from '@/pages/pizarron/tarjeta-pizarron'
+
+const FILTROS: Filtro<'situacion' | 'servicio'>[] = [
+  { clave: 'situacion', etiqueta: 'Situación', opciones: SITUACIONES },
+  { clave: 'servicio', etiqueta: 'Servicio', opciones: opcionesDe(ETIQUETA_SERVICIO) },
+]
+const SIN_FILTROS = { situacion: '', servicio: '' }
+
+const VISTAS = [
+  { valor: 'lista', texto: 'Lista', icono: List },
+  { valor: 'calendario', texto: 'Calendario', icono: CalendarDays },
+] as const
 
 export default function PaginaPizarron() {
   const { rol } = usePerfil()
   const gestiona = rol === 'admin' || rol === 'encargado_taller'
-  const [conEntregados, setConEntregados] = useState(false)
-  const [filtro, setFiltro] = useState<ClaveFiltro>('todos')
+  const [vista, setVista] = useState<'lista' | 'calendario'>('lista')
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [busqueda, setBusqueda] = useState('')
-  const pizarron = usePizarron(conEntregados)
+  const [abiertoId, setAbiertoId] = useState<string | null>(null)
+  const [disenoId, setDisenoId] = useState<string | null>(null)
+  const entregados = filtros.situacion === 'entregados'
+  const pizarron = usePizarron(entregados)
   const operarios = useOperarios(gestiona)
 
   const buscado = sinAcentos(busqueda.trim())
-  const encontrados = (pizarron.data ?? []).filter((p) =>
-    sinAcentos(`${p.folio} ${p.clientes ? nombreCliente(p.clientes) : ''}`).includes(buscado),
+  const situacion = SITUACIONES.find((s) => s.valor === filtros.situacion)
+  const visibles = (pizarron.data ?? []).filter(
+    (p) =>
+      (!situacion || situacion.pasa(p)) &&
+      (filtros.servicio === '' || p.partidas_pedido.some((x) => x.servicio === filtros.servicio)) &&
+      sinAcentos(`${p.folio} ${p.clientes ? nombreCliente(p.clientes) : ''}`).includes(buscado),
   )
-  const visibles = encontrados.filter(FILTROS.find((f) => f.clave === filtro)!.pasa)
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
+  // Se toma de la lista (no una copia) para que el panel refleje cada cambio.
+  const abierto = entregados ? undefined : pizarron.data?.find((p) => p.id === abiertoId)
+
+  const tarjetas = (pedidos: PedidoPizarron[]) => (
+    <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {pedidos.map((p) => (
+        <li key={p.id} className="min-w-0">
+          {/* Tienda no gestiona la cola: su toque abre el pedido, donde sí puede actuar. */}
+          <TarjetaPizarron pedido={p} onAbrir={gestiona && !entregados ? () => setAbiertoId(p.id) : undefined} />
+        </li>
+      ))}
+    </ul>
+  )
 
   let tablero
   if (pizarron.data === undefined) {
@@ -36,10 +71,10 @@ export default function PaginaPizarron() {
     ) : (
       <ListaCargando />
     )
-  } else if (pizarron.data.length === 0) {
+  } else if (pizarron.data.length === 0 && !entregados) {
     tablero = (
       <PantallaMensaje icono={Kanban} titulo="No hay pedidos en el taller">
-        Aparecerán aquí en cuanto el cliente apruebe su cotización.
+        Aparecerán aquí al aprobarse su cotización.
       </PantallaMensaje>
     )
   } else if (visibles.length === 0) {
@@ -53,71 +88,85 @@ export default function PaginaPizarron() {
             className="h-12 px-6"
             onClick={() => {
               setBusqueda('')
-              setFiltro('todos')
+              setFiltros(SIN_FILTROS)
             }}
           >
             Quitar filtros
           </Button>
         }
-      >
-        Cambia la búsqueda o el filtro.
-      </PantallaMensaje>
+      />
     )
+  } else if (vista === 'calendario') {
+    tablero = <Calendario pedidos={visibles} tarjetas={tarjetas} />
   } else {
+    // El contador es del total, aunque la lista se dibuje por partes.
+    const secciones = entregados ? [{ clave: 'entregados', titulo: 'Entregados', elementos: visibles }] : porTramos(visibles)
+    const dibujados = new Set(mostrados)
     tablero = (
-      <>
-        <ul className="grid items-start gap-4 xl:grid-cols-2">
-          {mostrados.map((p) => (
-            <li key={p.id} className="min-w-0">
-              <TarjetaPizarron pedido={p} gestiona={gestiona} operarios={operarios.data ?? []} />
-            </li>
-          ))}
-        </ul>
+      <div className="space-y-6">
+        {secciones.map(({ clave, titulo, elementos }) => {
+          const parte = elementos.filter((p) => dibujados.has(p))
+          return (
+            parte.length > 0 && (
+              <section key={clave} aria-label={titulo} className="space-y-3">
+                <h2 className={cn('text-lg font-semibold', clave === 'vencidos' && 'text-red-700')}>
+                  {titulo} <span className="tabular-nums">({elementos.length})</span>
+                </h2>
+                {tarjetas(parte)}
+              </section>
+            )
+          )
+        })}
         {botonMas}
-      </>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <EncabezadoPagina
         titulo="Pizarrón"
-        descripcion={
-          gestiona
-            ? 'Producción por fecha compromiso y prioridad.'
-            : 'Producción por fecha compromiso y prioridad. Puedes asignar diseños antes de que entren a producción.'
+        accion={
+          <div role="group" aria-label="Vista" className="flex rounded-lg border bg-card">
+            {VISTAS.map(({ valor, texto, icono: Icono }) => (
+              <Button
+                key={valor}
+                variant={vista === valor ? 'default' : 'ghost'}
+                aria-pressed={vista === valor}
+                className="h-11 gap-1.5 px-2 has-[>svg]:px-2"
+                onClick={() => setVista(valor)}
+              >
+                <Icono aria-hidden />
+                {texto}
+              </Button>
+            ))}
+          </div>
         }
       />
-
-      <div className="space-y-3">
-        <div className="grid gap-3 md:grid-cols-[1fr_auto]">
-          <Input
-            type="search"
-            aria-label="Buscar por folio o cliente"
-            placeholder="Buscar por folio o cliente"
-            className="h-12"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-          />
-          <Casilla etiqueta="Ver también entregados" marcada={conEntregados} onCambiar={setConEntregados} />
-        </div>
-        <div role="group" aria-label="Filtros rápidos" className="flex flex-wrap gap-2">
-          {FILTROS.map(({ clave, texto, pasa }) => (
-            <Button
-              key={clave}
-              variant={filtro === clave ? 'default' : 'outline'}
-              aria-pressed={filtro === clave}
-              className="h-11"
-              onClick={() => setFiltro(clave)}
-            >
-              {texto}
-              {pizarron.data && <span className="tabular-nums">({encontrados.filter(pasa).length})</span>}
-            </Button>
-          ))}
-        </div>
-      </div>
-
+      <BarraFiltros
+        textoBusqueda="Folio o cliente"
+        busqueda={busqueda}
+        onBusqueda={setBusqueda}
+        filtros={FILTROS}
+        valores={filtros}
+        onCambiar={setFiltros}
+      />
       {tablero}
+
+      {/* Uno u otro, nunca encimados: al cerrar el diseño se vuelve al panel. */}
+      {disenoId ? (
+        <DialogoDiseno id={disenoId} onCerrar={() => setDisenoId(null)} />
+      ) : (
+        abierto && (
+          <PanelPedido
+            key={abierto.id}
+            pedido={abierto}
+            operarios={operarios.data ?? []}
+            onVerDiseno={setDisenoId}
+            onCerrar={() => setAbiertoId(null)}
+          />
+        )
+      )}
     </div>
   )
 }
