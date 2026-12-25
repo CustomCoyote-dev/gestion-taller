@@ -21,7 +21,7 @@ import { mensajeError } from '@/lib/errores'
 import { filaNombre, filasUsadas, leerPegado, problemaNombres, type FilaNombre } from '@/lib/nombres'
 import { admiteSolicitudes, puedeEditarPartida, TALLAS } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
-import { plural, textoONulo } from '@/lib/texto'
+import { enMayusculas, plural } from '@/lib/texto'
 import { SolicitudesPorCapturar } from '@/pages/pedidos/solicitudes-por-capturar'
 
 type Props = { pedido: PedidoDetalle; partida: PartidaDetalle }
@@ -63,8 +63,8 @@ function DialogoNombres({ pedido, partida, onCerrar }: Props & { onCerrar: () =>
         p_antes: antes,
         p_lista: filasUsadas(filas).map((f) => ({
           texto: f.texto.trim(),
-          talla: textoONulo(f.talla),
-          color: textoONulo(f.color),
+          talla: enMayusculas(f.talla) || null,
+          color: enMayusculas(f.color) || null,
         })),
         p_solicitudes: capturadas,
       })
@@ -168,7 +168,7 @@ function DialogoNombres({ pedido, partida, onCerrar }: Props & { onCerrar: () =>
                       placeholder="Talla"
                       list="tallas-nombres"
                       autoComplete="off"
-                      className="h-11"
+                      className="h-11 uppercase placeholder:normal-case"
                       value={f.talla}
                       onChange={(e) => cambiarFila(f.id, { talla: e.target.value })}
                     />
@@ -176,7 +176,7 @@ function DialogoNombres({ pedido, partida, onCerrar }: Props & { onCerrar: () =>
                       aria-label={`Color ${i + 1}`}
                       placeholder="Color"
                       autoComplete="off"
-                      className="h-11"
+                      className="h-11 uppercase placeholder:normal-case"
                       value={f.color}
                       onChange={(e) => cambiarFila(f.id, { color: e.target.value })}
                     />

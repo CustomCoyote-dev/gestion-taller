@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookImage,
   ClipboardList,
   Kanban,
   Palette,
@@ -27,7 +28,8 @@ export const SECCIONES = [
   { ruta: '/pizarron', etiqueta: 'Pizarrón', icono: Kanban, roles: ['admin', 'encargado_taller', 'tienda'] },
   { ruta: '/taller', etiqueta: 'Taller', icono: Scissors, roles: ['admin', 'encargado_taller', 'operario'] },
   { ruta: '/clientes', etiqueta: 'Clientes', icono: Users, roles: ['admin', 'tienda', 'encargado_taller'] },
-  { ruta: '/boveda', etiqueta: 'Bóveda', icono: Palette, roles: ['admin', 'tienda', 'encargado_taller'] },
+  { ruta: '/boveda', etiqueta: 'Bóveda', icono: Palette, roles: ['admin', 'tienda', 'encargado_taller', 'operario'] },
+  { ruta: '/catalogo-fotos', etiqueta: 'Catálogo de fotos', icono: BookImage, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: UserCog, roles: ['admin'] },
   { ruta: '/admin/sucursales', etiqueta: 'Sucursales', icono: Store, roles: ['admin'] },
   { ruta: '/diagnostico', etiqueta: 'Diagnóstico', icono: Activity, roles: ['admin'] },

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoArchivo } from '@/components/campo-archivo'
+import { CamposMedidas } from '@/components/campos-medidas'
 import { Casilla } from '@/components/casilla'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
@@ -11,14 +12,21 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
 import { marcarVersionVigente, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { useProporcionArchivo, useProporcionDiseno } from '@/hooks/use-proporcion'
 import { subirProduccion, subirVistaPrevia } from '@/lib/archivos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_PONCHADOR } from '@/lib/etiquetas'
 import { supabase } from '@/lib/supabase'
-import { textoONulo } from '@/lib/texto'
+import { enMayusculas, textoONulo } from '@/lib/texto'
 import { aSecuencia, EditorHilos, type FilaHilo } from '@/pages/boveda/editor-hilos'
-import { PARAMETROS_LASER, type ClaveParametroLaser } from '@/pages/boveda/parametros-laser'
-import type { EstadoPonchador, UnidadMedida } from '@/types/database'
+import { PARAMETROS } from '@/pages/boveda/parametros'
+import type { EstadoPonchador, Servicio, UnidadMedida } from '@/types/database'
+
+const EXTENSIONES: Record<Servicio, string> = {
+  bordado: '.EMB o .DST',
+  laser: '.SVG, .AI o .DXF',
+  vinil: '.SVG, .AI, .DXF o .PDF',
+}
 
 async function siguienteNumero(disenoId: string): Promise<number> {
   const { data, error } = await supabase
@@ -46,7 +54,8 @@ export function FormularioVersion({
 }) {
   const yo = usePerfil()
   const refrescar = useRefrescarBoveda()
-  const esBordado = diseno.tipo_servicio === 'bordado'
+  const servicio = diseno.tipo_servicio
+  const esBordado = servicio === 'bordado'
   const numeroPrevisto = Math.max(0, ...diseno.versiones_diseno.map((v) => v.numero_version)) + 1
 
   const [produccion, setProduccion] = useState<File | null>(null)
@@ -58,9 +67,12 @@ export function FormularioVersion({
   const [hilos, setHilos] = useState<FilaHilo[]>([])
   const [ponchador, setPonchador] = useState<EstadoPonchador>('no_aplica')
   const [vectorValidado, setVectorValidado] = useState(false)
-  const [parametros, setParametros] = useState<Partial<Record<ClaveParametroLaser, string>>>({})
+  const [parametros, setParametros] = useState<Record<string, string>>({})
   const [notas, setNotas] = useState('')
   const [vigente, setVigente] = useState(true)
+  const proporcionDiseno = useProporcionDiseno(diseno)
+  // La imagen que se está subiendo manda sobre la versión anterior.
+  const proporcion = useProporcionArchivo(vistaPrevia) ?? proporcionDiseno
 
   // Mientras el ponchador trabaja todavía no existe el archivo de producción.
   const esperaPonchador = esBordado && (ponchador === 'por_enviar' || ponchador === 'enviado')
@@ -75,7 +87,10 @@ export function FormularioVersion({
         vistaPrevia && subirVistaPrevia(diseno.cliente_id, diseno.id, numero, vistaPrevia),
       ])
 
-      const llenos = Object.entries(parametros).filter(([, valor]) => valor.trim())
+      const llenos = (servicio === 'bordado' ? [] : PARAMETROS[servicio]).flatMap(({ clave, mayusculas }) => {
+        const valor = parametros[clave] ?? ''
+        return valor.trim() ? [[clave, mayusculas ? enMayusculas(valor) : valor.trim()]] : []
+      })
       const especificos = esBordado
         ? {
             conteo_puntadas: numeroONulo(puntadas),
@@ -88,8 +103,7 @@ export function FormularioVersion({
           }
         : {
             vector_validado: vectorValidado,
-            perfil_material_parametros:
-              llenos.length > 0 ? Object.fromEntries(llenos.map(([clave, valor]) => [clave, valor.trim()])) : null,
+            perfil_material_parametros: llenos.length > 0 ? Object.fromEntries(llenos) : null,
           }
 
       const { data, error } = await supabase
@@ -147,7 +161,7 @@ export function FormularioVersion({
         uso="produccion"
         requerido={!esperaPonchador}
         etiqueta="Archivo de producción"
-        ayuda={`${esBordado ? '.EMB o .DST' : '.SVG, .AI o .DXF'}. Se guarda tal cual, sin modificarlo.`}
+        ayuda={`${EXTENSIONES[servicio]}. Se guarda tal cual, sin modificarlo.`}
         onElegir={setProduccion}
       />
       <CampoArchivo
@@ -157,9 +171,9 @@ export function FormularioVersion({
         onElegir={setVistaPrevia}
       />
 
-      {esBordado ? (
+      {servicio === 'bordado' ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="sm:max-w-48">
             <Campo etiqueta="Puntadas">
               {(a) => (
                 <Input
@@ -175,43 +189,18 @@ export function FormularioVersion({
                 />
               )}
             </Campo>
-            <Campo etiqueta="Ancho">
-              {(a) => (
-                <Input
-                  {...a}
-                  type="number"
-                  inputMode="decimal"
-                  min={0.01}
-                  step="any"
-                  className="h-11"
-                  value={ancho}
-                  onChange={(e) => setAncho(e.target.value)}
-                />
-              )}
-            </Campo>
-            <Campo etiqueta="Alto">
-              {(a) => (
-                <Input
-                  {...a}
-                  type="number"
-                  inputMode="decimal"
-                  min={0.01}
-                  step="any"
-                  className="h-11"
-                  value={alto}
-                  onChange={(e) => setAlto(e.target.value)}
-                />
-              )}
-            </Campo>
-            <Campo etiqueta="Unidad">
-              {(a) => (
-                <NativeSelect {...a} className="h-11" value={unidad} onChange={(e) => setUnidad(e.target.value as UnidadMedida)}>
-                  <NativeSelectOption value="cm">cm</NativeSelectOption>
-                  <NativeSelectOption value="in">in (pulgadas)</NativeSelectOption>
-                </NativeSelect>
-              )}
-            </Campo>
           </div>
+          <CamposMedidas
+            ancho={ancho}
+            alto={alto}
+            unidad={unidad}
+            proporcion={proporcion}
+            onCambiar={(m) => {
+              if (m.ancho !== undefined) setAncho(m.ancho)
+              if (m.alto !== undefined) setAlto(m.alto)
+              if (m.unidad !== undefined) setUnidad(m.unidad)
+            }}
+          />
           <EditorHilos filas={hilos} onCambiar={setHilos} />
           <Campo
             etiqueta="Estado con el ponchador"
@@ -237,22 +226,32 @@ export function FormularioVersion({
         <>
           <Casilla
             etiqueta="Vector validado"
-            ayuda="El archivo se revisó y está listo para grabar."
+            ayuda={`El archivo se revisó y está listo para ${servicio === 'vinil' ? 'cortar' : 'grabar'}.`}
             marcada={vectorValidado}
             onCambiar={setVectorValidado}
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            {PARAMETROS_LASER.map(({ clave, etiqueta, ejemplo }) => (
+            {PARAMETROS[servicio].map(({ clave, etiqueta, ejemplo, sugerencias, mayusculas }) => (
               <Campo key={clave} etiqueta={etiqueta}>
                 {(a) => (
-                  <Input
-                    {...a}
-                    autoComplete="off"
-                    placeholder={ejemplo}
-                    className="h-11"
-                    value={parametros[clave] ?? ''}
-                    onChange={(e) => setParametros({ ...parametros, [clave]: e.target.value })}
-                  />
+                  <>
+                    <Input
+                      {...a}
+                      autoComplete="off"
+                      placeholder={ejemplo}
+                      list={sugerencias && `${a.id}-lista`}
+                      className={mayusculas ? 'h-11 uppercase placeholder:normal-case' : 'h-11'}
+                      value={parametros[clave] ?? ''}
+                      onChange={(e) => setParametros({ ...parametros, [clave]: e.target.value })}
+                    />
+                    {sugerencias && (
+                      <datalist id={`${a.id}-lista`}>
+                        {sugerencias.map((opcion) => (
+                          <option key={opcion} value={opcion} />
+                        ))}
+                      </datalist>
+                    )}
+                  </>
                 )}
               </Campo>
             ))}

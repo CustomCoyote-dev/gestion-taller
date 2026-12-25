@@ -194,6 +194,11 @@ export async function subirFotoPartida(pedidoId: string, partidaId: string, arch
   return subir(`pedidos/${pedidoId}/partidas/${partidaId}`, await comprimirImagen(archivo))
 }
 
+/** Carpeta `catalogo/{uuid}/{uuid}.{ext}`: la única que acepta `puede_subir_archivo()` para el catálogo. */
+export async function subirFotoCatalogo(fotoId: string, archivo: File) {
+  return subir(`catalogo/${fotoId}`, await comprimirImagen(archivo))
+}
+
 // --- URLs firmadas -----------------------------------------------------------
 /** URL privada, de 15 minutos salvo que se pida otra vigencia. Con `nombreDescarga`, el navegador la descarga con ese nombre. */
 export async function crearUrlFirmada(

@@ -21,6 +21,7 @@ import { useRefrescarBoveda } from '@/hooks/use-disenos'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { crearUrlFirmada } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
+import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { DIAS_PONCHADOR, diasConPonchador, type EnvioPonchador } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { fecha, plural } from '@/lib/texto'
@@ -134,7 +135,7 @@ function DialogoFicha({
     partida.descripcion_producto && `Descripción: ${partida.descripcion_producto}`,
     `Tela: ${tela.trim()}`,
     `Ubicación: ${u.ubicacion}`,
-    `Medida exacta: ${u.ancho_solicitado ?? 'proporcional'} × ${u.alto_solicitado ?? 'proporcional'} ${u.unidad_medida ?? 'cm'} (ancho × alto)`,
+    `Medida exacta: ${textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida ?? 'cm') ?? 'sin capturar'}${ordenMedidas(u.ancho_solicitado, u.alto_solicitado)}`,
     u.instrucciones_especificas && `Instrucciones: ${u.instrucciones_especificas}`,
     notas.trim() && `Notas: ${notas.trim()}`,
     enlace.data ? `Logo (el enlace vence el ${enlace.data.vence}): ${enlace.data.url}` : 'Logo: se envía por separado',

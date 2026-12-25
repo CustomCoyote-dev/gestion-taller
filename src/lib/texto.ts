@@ -3,6 +3,11 @@ export function sinAcentos(texto: string) {
   return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 }
 
+/** Para catálogos (color, talla, hilo): "azul marino " → "AZUL MARINO". Nunca para nombres personalizados. */
+export function enMayusculas(texto: string) {
+  return texto.trim().toLocaleUpperCase('es-MX')
+}
+
 /** Texto de formulario listo para guardar: sin espacios sobrantes, vacío como `null`. */
 export function textoONulo(texto: string): string | null {
   return texto.trim() || null

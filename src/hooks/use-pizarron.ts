@@ -146,6 +146,11 @@ export const FILTROS = [
     pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estacion_asignada === 'laser'),
   },
   {
+    clave: 'vinil',
+    texto: 'Corte de vinil',
+    pasa: (p: PedidoPizarron) => p.partidas_pedido.some((x) => x.estacion_asignada === 'vinil'),
+  },
+  {
     clave: 'problemas',
     texto: 'Urgentes / Con alerta',
     pasa: (p: PedidoPizarron) =>

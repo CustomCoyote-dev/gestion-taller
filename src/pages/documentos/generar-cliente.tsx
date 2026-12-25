@@ -1,9 +1,10 @@
 import { pdf } from '@react-pdf/renderer'
 import { ErrorUsuario } from '@/lib/errores'
+import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import type { DocumentoCliente } from '@/pages/documentos/botones'
-import { desglosar, imprimible, textoMedidas, type DatosCliente } from '@/pages/documentos/datos'
+import { desglosar, imprimible, type DatosCliente } from '@/pages/documentos/datos'
 import { HojaCliente } from '@/pages/documentos/hoja-cliente'
 import { crearCargador } from '@/pages/documentos/imagenes'
 import type {
@@ -100,6 +101,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
           p.ubicaciones_partida.map(async (u) => ({
             ubicacion: u.ubicacion,
             medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
+            ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),
             instrucciones: u.instrucciones_especificas,
             diseno: u.disenos_boveda?.nombre_diseno ?? null,
             imagen: await imagen(

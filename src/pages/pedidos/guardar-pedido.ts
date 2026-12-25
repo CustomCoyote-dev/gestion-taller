@@ -58,7 +58,7 @@ export async function prepararPedido(
   const cobra = puedeCobrar(yo.rol)
 
   const fotos = await Promise.all(
-    b.partidas.map((p, i) => (p.foto ? subirFotoPartida(pedidoId, ids[i], p.foto) : null)),
+    b.partidas.map((p, i) => (p.foto ? subirFotoPartida(pedidoId, ids[i], p.foto) : p.fotoCatalogo)),
   )
 
   return {

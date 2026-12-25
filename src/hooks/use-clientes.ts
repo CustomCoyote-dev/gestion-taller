@@ -22,6 +22,19 @@ export function useClientes() {
   })
 }
 
+export type ClienteBoveda = Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa'>
+
+export async function clientesDeBoveda(signal: AbortSignal): Promise<ClienteBoveda[]> {
+  const { data, error } = await supabase.rpc('clientes_de_boveda').abortSignal(signal)
+  if (error) throw error
+  return data
+}
+
+/** Nombres para buscar y filtrar en la bóveda, con cualquier rol y sin leer la tabla `clientes`. */
+export function useClientesDeBoveda() {
+  return useQuery({ queryKey: ['clientes', 'boveda'], queryFn: ({ signal }) => clientesDeBoveda(signal) })
+}
+
 /** "Empresa — Contacto", o solo el contacto si no hay empresa. */
 export function nombreCliente(c: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'>) {
   return c.nombre_empresa ? `${c.nombre_empresa} — ${c.nombre_contacto}` : c.nombre_contacto

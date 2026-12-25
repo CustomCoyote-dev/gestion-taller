@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { usePerfil } from '@/contexts/auth-context'
+import { clientesDeBoveda } from '@/hooks/use-clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
@@ -7,7 +9,14 @@ import type { Cliente, DisenoBoveda, VersionDiseno } from '@/types/database'
 
 type VersionResumen = Pick<
   VersionDiseno,
-  'id' | 'numero_version' | 'es_vigente' | 'archivo_produccion_path' | 'archivo_produccion_nombre' | 'vista_previa_path'
+    | 'id'
+  | 'numero_version'
+  | 'es_vigente'
+  | 'archivo_produccion_path'
+  | 'archivo_produccion_nombre'
+  | 'vista_previa_path'
+  | 'ancho_valor'
+  | 'alto_valor'
 >
 
 export type DisenoConDetalle = DisenoBoveda & {
@@ -17,15 +26,42 @@ export type DisenoConDetalle = DisenoBoveda & {
 
 export type VersionConAutor = VersionDiseno & { perfiles_usuarios: { nombre_completo: string } | null }
 
-const DETALLE =
-  `*,
-   clientes!inner(id, nombre_contacto, nombre_empresa),
-   versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path)` as const
+const VERSIONES =
+  'versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path, ancho_valor, alto_valor)' as const
+const DETALLE = `*, clientes!inner(id, nombre_contacto, nombre_empresa), ${VERSIONES}` as const
+
+/**
+ * PRIVACIDAD: el operario no consulta la tabla `clientes`, ni siquiera anidada.
+ * Los nombres salen de la RPC `clientes_de_boveda`.
+ */
+async function disenosDeOperario(signal: AbortSignal): Promise<DisenoConDetalle[]> {
+  const [clientes, disenos] = await Promise.all([
+    clientesDeBoveda(signal),
+    traerTodo<Omit<DisenoConDetalle, 'clientes'>>((desde, hasta) =>
+      supabase
+        .from('disenos_boveda')
+        .select(`*, ${VERSIONES}`)
+        .is('eliminado_en', null)
+        .order('nombre_diseno')
+        .order('id')
+        .range(desde, hasta)
+        .abortSignal(signal),
+    ),
+  ])
+  const porId = new Map(clientes.map((c) => [c.id, c]))
+  // Sin cliente activo solo puede ser de un trabajo asignado: se abre desde Taller.
+  return disenos.flatMap((d) => {
+    const cliente = porId.get(d.cliente_id)
+    return cliente ? [{ ...d, clientes: cliente }] : []
+  })
+}
 
 export function useDisenos() {
+  const esOperario = usePerfil().rol === 'operario'
   return useQuery({
     queryKey: ['disenos'],
     queryFn: ({ signal }) =>
+      esOperario ? disenosDeOperario(signal) :
       traerTodo<DisenoConDetalle>((desde, hasta) =>
         supabase
           .from('disenos_boveda')

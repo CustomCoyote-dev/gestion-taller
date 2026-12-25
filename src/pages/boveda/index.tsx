@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente, useClientes } from '@/hooks/use-clientes'
+import { nombreCliente, useClientesDeBoveda } from '@/hooks/use-clientes'
 import { useDisenos, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { extensionDe } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
@@ -27,17 +27,14 @@ import { DetalleDiseno } from '@/pages/boveda/detalle-diseno'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import type { Servicio } from '@/types/database'
 
-const FILTROS_SERVICIO: { valor: Servicio | ''; texto: string }[] = [
-  { valor: '', texto: 'Todos' },
-  { valor: 'bordado', texto: ETIQUETA_SERVICIO.bordado },
-  { valor: 'laser', texto: ETIQUETA_SERVICIO.laser },
-]
-
 export default function PaginaBoveda() {
-  const esAdmin = usePerfil().rol === 'admin'
+  const { rol } = usePerfil()
+  const esAdmin = rol === 'admin'
+  // El operario consulta y descarga: nada de crear, editar ni eliminar.
+  const soloConsulta = rol === 'operario'
   const refrescar = useRefrescarBoveda()
   const disenos = useDisenos()
-  const clientes = useClientes()
+  const clientes = useClientesDeBoveda()
   const [parametros, setParametros] = useSearchParams()
   const clienteId = parametros.get('cliente') ?? ''
   const [busqueda, setBusqueda] = useState('')
@@ -79,7 +76,7 @@ export default function PaginaBoveda() {
   // Se toma de la lista (no una copia) para que refleje cada cambio.
   const detalle = disenos.data?.find((d) => d.id === detalleId)
 
-  const botonNuevo = (
+  const botonNuevo = !soloConsulta && (
     <Button className="h-12 px-6" onClick={() => setFormulario('nuevo')}>
       <ImagePlus aria-hidden />
       Nuevo diseño
@@ -104,7 +101,7 @@ export default function PaginaBoveda() {
         titulo={disenos.data.length === 0 ? 'La bóveda está vacía' : 'Este cliente todavía no tiene diseños'}
         acciones={botonNuevo}
       >
-        Guarda un logo para tener sus versiones siempre a la mano.
+        {soloConsulta ? 'Tienda o el encargado suben los logos.' : 'Guarda un logo para tener sus versiones siempre a la mano.'}
       </PantallaMensaje>
     )
   } else if (visibles.length === 0) {
@@ -170,14 +167,24 @@ export default function PaginaBoveda() {
                         Descargar vigente
                       </BotonDescargar>
                     )}
+                    {soloConsulta && vigente?.vista_previa_path && (
+                      <BotonDescargar
+                        ruta={vigente.vista_previa_path}
+                        nombre={`${d.nombre_diseno} v${vigente.numero_version} - vista previa.${extensionDe(vigente.vista_previa_path)}`}
+                      >
+                        Vista previa
+                      </BotonDescargar>
+                    )}
                     <Button variant="outline" className="h-11" onClick={() => setDetalleId(d.id)}>
                       <History aria-hidden />
-                      Versiones / Detalle
+                      {soloConsulta ? 'Ver detalle' : 'Versiones / Detalle'}
                     </Button>
-                    <Button variant="outline" className="h-11" onClick={() => setFormulario(d)}>
-                      <Pencil aria-hidden />
-                      Editar
-                    </Button>
+                    {!soloConsulta && (
+                      <Button variant="outline" className="h-11" onClick={() => setFormulario(d)}>
+                        <Pencil aria-hidden />
+                        Editar
+                      </Button>
+                    )}
                     {esAdmin && (
                       <Button
                         variant="outline"
@@ -231,19 +238,19 @@ export default function PaginaBoveda() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <div role="group" aria-label="Filtrar por servicio" className="flex gap-2">
-          {FILTROS_SERVICIO.map(({ valor, texto }) => (
-            <Button
-              key={valor}
-              variant={servicio === valor ? 'default' : 'outline'}
-              aria-pressed={servicio === valor}
-              className="h-11 flex-1"
-              onClick={() => setServicio(valor)}
-            >
+        <NativeSelect
+          aria-label="Filtrar por servicio"
+          className="h-11"
+          value={servicio}
+          onChange={(e) => setServicio(e.target.value as Servicio | '')}
+        >
+          <NativeSelectOption value="">Todos los servicios</NativeSelectOption>
+          {Object.entries(ETIQUETA_SERVICIO).map(([valor, texto]) => (
+            <NativeSelectOption key={valor} value={valor}>
               {texto}
-            </Button>
+            </NativeSelectOption>
           ))}
-        </div>
+        </NativeSelect>
       </div>
 
       {lista}

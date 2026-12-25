@@ -16,9 +16,10 @@ import { useClientesDeMisPartidas, useTrabajo, type Trabajo, type UbicacionTraba
 import { nombreProduccion } from '@/lib/archivos'
 import { ESTADOS_OPERATIVOS } from '@/lib/cola'
 import { ETIQUETA_ARTE, ETIQUETA_ESTACION, ETIQUETA_ESTADO, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
+import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { TALLAS } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
-import { leerParametros } from '@/pages/boveda/parametros-laser'
+import { leerParametros, TITULO_PARAMETROS } from '@/pages/boveda/parametros'
 import { ControlesAvance } from '@/pages/taller/controles-avance'
 import type { MatrizTallasColores, Servicio } from '@/types/database'
 
@@ -204,20 +205,18 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; se
   const vigente = diseno?.vigentes[0]
   const ruta = vigente?.archivo_produccion_path
   const imagen = vigente?.vista_previa_path ?? diseno?.imagen_referencia_path
-  const conMedidas = u.ancho_solicitado !== null || u.alto_solicitado !== null
+  const medidas = textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida)
   const hilos = [...(vigente?.secuencia_hilos ?? [])].sort((a, b) => a.orden - b.orden)
-  const parametros = leerParametros(vigente?.perfil_material_parametros ?? null)
+  const parametros = leerParametros(servicio, vigente?.perfil_material_parametros ?? null)
 
   return (
     <Card className="gap-4 p-4">
       <div>
         <h3 className="text-2xl font-bold break-words">{u.ubicacion}</h3>
-        {conMedidas ? (
+        {medidas ? (
           <p>
-            <span className="text-3xl font-bold tabular-nums">
-              {u.ancho_solicitado ?? '—'} × {u.alto_solicitado ?? '—'} {u.unidad_medida}
-            </span>{' '}
-            (ancho × alto)
+            <span className="text-3xl font-bold tabular-nums">{medidas}</span>
+            {ordenMedidas(u.ancho_solicitado, u.alto_solicitado)}
           </p>
         ) : (
           <p className="text-lg">Sin medidas capturadas</p>
@@ -295,9 +294,9 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; se
         </div>
       )}
 
-      {servicio === 'laser' && parametros.length > 0 && (
+      {servicio !== 'bordado' && parametros.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-lg font-semibold">Parámetros de la máquina</h4>
+          <h4 className="text-lg font-semibold">{TITULO_PARAMETROS[servicio]}</h4>
           <dl className="grid gap-2 sm:grid-cols-2">
             {parametros.map((p) => (
               <div key={p.etiqueta} className="rounded-md border p-3">

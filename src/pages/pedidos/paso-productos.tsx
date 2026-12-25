@@ -1,8 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
-import { CampoArchivo } from '@/components/campo-archivo'
+import { CampoNumero } from '@/components/campo-numero'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -25,6 +24,7 @@ import {
   type PartidaBorrador,
 } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
+import { FotoProducto } from '@/pages/pedidos/foto-producto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
 
@@ -162,16 +162,7 @@ function EditorPartida({
         {(a) => <Textarea {...a} value={p.descripcion} onChange={(e) => onCambiar({ descripcion: e.target.value })} />}
       </Campo>
 
-      {p.foto ? (
-        <FotoElegida foto={p.foto} onQuitar={() => onCambiar({ foto: null })} />
-      ) : (
-        <CampoArchivo
-          uso="foto"
-          etiqueta="Foto del producto (opcional)"
-          ayuda="Puedes tomarla con el celular. Se reduce automáticamente antes de subir."
-          onElegir={(foto) => onCambiar({ foto })}
-        />
-      )}
+      <FotoProducto valor={p} tipo={p.tipo} onCambiar={onCambiar} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Origen de la mercancía">
@@ -280,27 +271,6 @@ export function EditorCantidades({
   )
 }
 
-export function CampoNumero({
-  entero = false,
-  onValor,
-  className,
-  ...resto
-}: { entero?: boolean; onValor: (valor: string) => void } & React.ComponentProps<typeof Input>) {
-  return (
-    <Input
-      {...resto}
-      type="number"
-      min={0}
-      step={entero ? 1 : 0.01}
-      inputMode={entero ? 'numeric' : 'decimal'}
-      className={`h-11 ${className ?? ''}`}
-      // La rueda del ratón cambiaría la cantidad sin querer al desplazarse.
-      onWheel={(e) => e.currentTarget.blur()}
-      onChange={(e) => onValor(e.target.value)}
-    />
-  )
-}
-
 function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar: (filas: FilaColor[]) => void }) {
   function cambiarFila(id: string, cambios: Partial<FilaColor>) {
     onCambiar(filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)))
@@ -314,7 +284,7 @@ function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar:
               aria-label="Color"
               placeholder="Color (ej. Azul marino)"
               autoComplete="off"
-              className="h-11"
+              className="h-11 uppercase placeholder:normal-case"
               value={f.color}
               onChange={(e) => cambiarFila(f.id, { color: e.target.value })}
             />
@@ -350,27 +320,6 @@ function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar:
         <Plus aria-hidden />
         Agregar color
       </Button>
-    </div>
-  )
-}
-
-function FotoElegida({ foto, onQuitar }: { foto: File; onQuitar: () => void }) {
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    const nueva = URL.createObjectURL(foto)
-    setUrl(nueva)
-    return () => URL.revokeObjectURL(nueva)
-  }, [foto])
-  return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">Foto del producto</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <img src={url} alt="Foto elegida del producto" className="size-28 rounded-md border bg-white object-contain" />
-        <Button variant="outline" className="h-11" onClick={onQuitar}>
-          <Trash2 aria-hidden />
-          Quitar foto
-        </Button>
-      </div>
     </div>
   )
 }

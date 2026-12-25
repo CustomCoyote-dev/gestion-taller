@@ -1,6 +1,6 @@
 import { TALLAS } from '@/lib/pedidos'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
-import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, UnidadMedida } from '@/types/database'
+import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, Servicio } from '@/types/database'
 
 // --- Hoja de Producción ----------------------------------------------------------
 type Sensibles =
@@ -22,6 +22,8 @@ type SinDatosSensibles = { [clave in Sensibles]?: never }
 export type Ubicacion = {
   ubicacion: string
   medidas: string | null
+  /** " (ancho × alto)", o vacío si solo hay un lado. */
+  ordenMedidas: string
   instrucciones: string | null
   diseno: string | null
   imagen: ImagenPdf
@@ -42,7 +44,7 @@ type Producto = {
   id: string
   producto: string
   descripcion: string | null
-  servicio: 'bordado' | 'laser'
+  servicio: Servicio
   foto: ImagenPdf
   piezas: number
   desglose: Desglose | null
@@ -126,11 +128,6 @@ export function desglosar(matriz: MatrizTallasColores | null): Desglose | null {
       return { color: String(fila.color ?? ''), cantidades, total: cantidades.reduce((a, b) => a + b, 0) }
     }),
   }
-}
-
-export function textoMedidas(ancho: number | null, alto: number | null, unidad: UnidadMedida | null): string | null {
-  if (ancho === null && alto === null) return null
-  return `${ancho ?? '—'} × ${alto ?? '—'} ${unidad ?? ''}`.trim()
 }
 
 const EQUIVALENTES: Record<string, string> = {

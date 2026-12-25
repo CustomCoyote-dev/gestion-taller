@@ -1,6 +1,6 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
-import { AVISO_CLIENTE, TALLER } from '@/lib/taller-info'
+import { AVISO_CLIENTE, AVISO_VINIL, TALLER } from '@/lib/taller-info'
 import { pesos, plural } from '@/lib/texto'
 import { COLOR, Dato, e, Imagen, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
 import type { DatosCliente } from '@/pages/documentos/datos'
@@ -63,7 +63,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
                 <Imagen imagen={u.imagen} ancho={96} alto={72} />
                 <View style={[e.crece, { gap: 2 }]}>
                   <Text style={e.negrita}>{u.ubicacion}</Text>
-                  <Dato nombre="Medidas (ancho × alto)">{u.medidas ?? 'Por definir'}</Dato>
+                  <Dato nombre="Medidas">{u.medidas ? u.medidas + u.ordenMedidas : 'Por definir'}</Dato>
                   <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>
                   {u.instrucciones && <Dato nombre="Indicaciones">{u.instrucciones}</Dato>}
                 </View>
@@ -102,7 +102,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
 
         <View style={{ marginTop: 12, padding: 8, backgroundColor: COLOR.suave, gap: 2 }} wrap={false}>
           <Text style={e.negrita}>Aviso importante</Text>
-          {AVISO_CLIENTE.map((aviso) => (
+          {[...AVISO_CLIENTE, ...(d.partidas.some((p) => p.servicio === 'vinil') ? [AVISO_VINIL] : [])].map((aviso) => (
             <Text key={aviso}>{aviso}</Text>
           ))}
         </View>

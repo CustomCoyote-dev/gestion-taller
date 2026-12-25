@@ -20,6 +20,7 @@ const PaginaTaller = lazy(() => import('@/pages/taller'))
 const PaginaTrabajo = lazy(() => import('@/pages/taller/trabajo'))
 const PaginaQrPedido = lazy(() => import('@/pages/qr-pedido'))
 const PaginaBoveda = lazy(() => import('@/pages/boveda'))
+const PaginaCatalogoFotos = lazy(() => import('@/pages/catalogo-fotos'))
 // Solo admin las usa: se descargan al abrirlas.
 const PaginaDiagnostico = lazy(() => import('@/pages/diagnostico'))
 const PaginaUsuarios = lazy(() => import('@/pages/admin/usuarios'))
@@ -33,6 +34,7 @@ const PAGINAS: Record<RutaSeccion, ReactElement> = {
   '/taller': <PaginaTaller />,
   '/clientes': <PaginaClientes />,
   '/boveda': <PaginaBoveda />,
+  '/catalogo-fotos': <PaginaCatalogoFotos />,
   '/admin/usuarios': <PaginaUsuarios />,
   '/admin/sucursales': <PaginaSucursales />,
   '/diagnostico': <PaginaDiagnostico />,

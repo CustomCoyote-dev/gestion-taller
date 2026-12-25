@@ -26,7 +26,9 @@ export const ETIQUETA_ESTACION: Record<EstacionPrincipal, string> = {
   ninguna: 'Ninguna',
   bordado: 'Bordado',
   laser: 'Láser',
+  vinil: 'Corte de vinil',
   ambas: 'Bordado y láser',
+  todas: 'Todas',
 }
 
 export const ETIQUETA_TIPO_SUCURSAL: Record<TipoSucursal, string> = {
@@ -38,6 +40,7 @@ export const ETIQUETA_TIPO_SUCURSAL: Record<TipoSucursal, string> = {
 export const ETIQUETA_SERVICIO: Record<Servicio, string> = {
   bordado: 'Bordado',
   laser: 'Láser',
+  vinil: 'Corte de vinil',
 }
 
 export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {

@@ -14,3 +14,7 @@ export const AVISO_CLIENTE = [
   'Bordado: los colores que se ven en pantalla o impresos pueden variar ligeramente de tono respecto al hilo físico.',
   'Grabado láser: es monocromático. El tono y el contraste final dependen del material del producto; no reproduce colores.',
 ]
+
+/** Se agrega cuando el pedido lleva corte de vinil. */
+export const AVISO_VINIL =
+  'Corte de vinil: el tono puede variar ligeramente según el lote. Los detalles muy finos pueden simplificarse para poder cortarse.'

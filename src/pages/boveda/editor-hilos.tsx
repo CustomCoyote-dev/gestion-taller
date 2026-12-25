@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { enMayusculas } from '@/lib/texto'
 import type { HiloSecuencia } from '@/types/database'
 
 export type FilaHilo = Omit<HiloSecuencia, 'orden'> & { clave: string }
@@ -8,7 +9,11 @@ export type FilaHilo = Omit<HiloSecuencia, 'orden'> & { clave: string }
 /** Quita filas vacías y numera según la posición. `null` si no hay hilos. */
 export function aSecuencia(filas: FilaHilo[]): HiloSecuencia[] | null {
   const secuencia = filas
-    .map((f) => ({ marca: f.marca.trim(), codigo_hilo: f.codigo_hilo.trim(), nombre_color: f.nombre_color.trim() }))
+    .map((f) => ({
+      marca: enMayusculas(f.marca),
+      codigo_hilo: enMayusculas(f.codigo_hilo),
+      nombre_color: enMayusculas(f.nombre_color),
+    }))
     .filter((f) => f.marca || f.codigo_hilo || f.nombre_color)
     .map((f, i) => ({ orden: i + 1, ...f }))
   return secuencia.length > 0 ? secuencia : null
@@ -48,7 +53,7 @@ export function EditorHilos({ filas, onCambiar }: { filas: FilaHilo[]; onCambiar
                   aria-label={`${etiqueta} del hilo ${i + 1}`}
                   placeholder={etiqueta}
                   autoComplete="off"
-                  className="h-11"
+                  className="h-11 uppercase placeholder:normal-case"
                   value={fila[campo]}
                   onChange={(e) =>
                     onCambiar(filas.map((f) => (f.clave === fila.clave ? { ...f, [campo]: e.target.value } : f)))

@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import type { PartidaDetalle, PedidoDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
 import { nombreProduccion } from '@/lib/archivos'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
@@ -141,7 +142,8 @@ function Ubicacion({
         <h4 className="font-medium break-words">{u.ubicacion}</h4>
         {(u.ancho_solicitado !== null || u.alto_solicitado !== null) && (
           <p>
-            {u.ancho_solicitado ?? '—'} × {u.alto_solicitado ?? '—'} {u.unidad_medida} (ancho × alto)
+            {textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida)}
+            {ordenMedidas(u.ancho_solicitado, u.alto_solicitado)}
           </p>
         )}
         {u.diseno_id ? (

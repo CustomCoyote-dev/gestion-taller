@@ -5,11 +5,12 @@ import { nombreProduccion } from '@/lib/archivos'
 import { env } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
+import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
-import { leerParametros } from '@/pages/boveda/parametros-laser'
+import { leerParametros } from '@/pages/boveda/parametros'
 import type { Documento } from '@/pages/documentos/botones'
-import { desglosar, imprimible, textoMedidas, type DatosProduccion } from '@/pages/documentos/datos'
+import { desglosar, imprimible, type DatosProduccion } from '@/pages/documentos/datos'
 import { HojaProduccion } from '@/pages/documentos/hoja-produccion'
 import { crearCargador } from '@/pages/documentos/imagenes'
 import type {
@@ -169,6 +170,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
             return {
               ubicacion: u.ubicacion,
               medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
+              ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),
               instrucciones: u.instrucciones_especificas,
               diseno: diseno?.nombre_diseno ?? null,
               imagen: await imagen(v?.vista_previa_path ?? diseno?.imagen_referencia_path),
@@ -187,7 +189,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
               hilos: [...(v?.secuencia_hilos ?? [])]
                 .sort((a, b) => a.orden - b.orden)
                 .map((h) => ({ orden: h.orden, marca: h.marca, codigo: h.codigo_hilo, color: h.nombre_color })),
-              parametros: leerParametros(v?.perfil_material_parametros ?? null),
+              parametros: leerParametros(p.servicio, v?.perfil_material_parametros ?? null),
               notasTecnicas: v?.notas_tecnicas ?? null,
             }
           }),

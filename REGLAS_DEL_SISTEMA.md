@@ -13,6 +13,7 @@ Eliminar la pérdida de información ("teléfono descompuesto") entre mostrador 
 ### Servicios que cubre el taller
 * **Bordado personalizado:** Gorras, camisas, chamarras y prendas textiles.
 * **Grabado láser:** Termos, llaveros, destapadores y promocionales rígidos.
+* **Corte de vinil:** Vinil textil, vinil adhesivo y rotulación personalizada.
 
 ### Stack tecnológico fijo (Nube administrada, cero mantenimiento de servidor)
 * **Frontend:** **Vite + React + TypeScript + Tailwind CSS + shadcn/ui + React Router + TanStack Query**.
@@ -38,7 +39,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Ver precios, totales, anticipos y abonos | Sí | Sí | Solo lectura (opcional) | **Nunca** |
 | Crear cotizaciones y levantar pedidos nuevos | Sí | Sí | Sí | No |
 | Editar especificaciones cuando el pedido está *En producción* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
-| Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Solo descargar vigente |
+| Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Solo consulta de bóveda y descarga vigente |
 | Gestionar Pizarrón Digital (prioridad y asignación) | Sí | Solo lectura | Sí | No |
 | Ver lista de trabajos asignados y reportar avance | Sí | No | Sí | Solo los propios |
 | Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
@@ -62,7 +63,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `id` (UUID, PK, FK → `auth.users.id` ON DELETE CASCADE)
 * `nombre_completo` (TEXT NOT NULL)
 * `rol` (TEXT NOT NULL CHECK: `admin` | `tienda` | `encargado_taller` | `operario`)
-* `estacion_principal` (TEXT NOT NULL DEFAULT `'ninguna'` CHECK: `bordado` | `laser` | `ambas` | `ninguna`)
+* `estacion_principal` (TEXT NOT NULL DEFAULT `'ninguna'` CHECK: `bordado` | `laser` | `vinil` | `ambas` | `todas` | `ninguna`)
 * `sucursal_id` (UUID, FK → `sucursales.id`)
 * `activo` (BOOLEAN DEFAULT true — permite desactivar personal rotativo sin perder su historial en bitácora)
 * `creado_en`
@@ -197,10 +198,11 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
-* **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`.
+* **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
 
 ### 3.14 Storage Privado (`taller-archivos`)
-* Bucket privado (no público). Toda visualización o descarga usa **URLs firmadas** de corta duración (ej. 15 min).
+* Bucket privado (no público). Toda visualización o descarga interna usa **URLs firmadas** de corta duración (15 min).
+  * **Excepción aprobada (ponchador externo):** el enlace firmado al archivo de referencia incluido en la ficha del ponchador dura **7 días** para darle tiempo razonable de descargarlo sin sesión.
 * Extensiones permitidas: `.emb`, `.dst`, `.svg`, `.ai`, `.dxf`, `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp` (permitiendo `application/octet-stream` para archivos binarios de bordado `.emb`/`.dst`).
 * Estructura de carpetas:
   * `clientes/{cliente_id}/disenos/{diseno_id}/ref/...`
@@ -249,14 +251,21 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 
 ## 6. Diseño de Interfaz (UI/UX) y Pantallas Clave
 
-* **Responsivo y PWA:** Barra lateral colapsable en escritorio; navegación inferior y tarjetas táctiles en móvil/tablet.
+* **Simplicidad extrema (TDAH-friendly / personas no tecnológicas):**
+  * **Pocos toques y cero menús anidados:** máximo 1 nivel de profundidad desde una tarjeta hasta sus acciones; sin modales apilados sobre modales.
+  * **Menos texto, más señalización visual:** eliminar descripciones largas bajo títulos de página; ocultar "En línea" cuando hay conexión y mostrar alerta solo si está **"Sin conexión"**.
+  * **Botones vs. Tarjetas:** botones compactos con ícono visible + 1–2 palabras y fondo/borde definido; tarjetas limpias solo para datos con indicador `›`.
+  * **Buscador + Filtros estilo Mercado Libre:** barra superior compacta con campo de búsqueda + botón `Filtros` (con contador) que abre panel desplegable, más chips removibles.
+  * **Mayúsculas automáticas:** normalizar a MAYÚSCULAS campos de catálogo/repetitivos (`Color`, `Talla`, `Marca/Código/Color de hilo`, `Tipo de vinil`, `RFC`). **Excepción obligatoria:** los **nombres personalizados** (`lista_personalizacion.texto`) se respetan **tal cual los escribe el cliente** (mayúsculas/minúsculas exactas para bordado/grabado).
+  * **Medidas proporcionales:** al capturar ancho/alto de un logo, ofrecer candado proporcional automático (usando relación de aspecto del diseño) y permitir definir solo un lado mostrando el otro como **"Proporcional"**.
+* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 5 botones fijos (sin menú "Más")**, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Modo Taller`, `Diagnóstico`) en `/ajustes`.
 * **Accesibilidad:** Contraste mínimo WCAG AA (4.5:1), botones claros con ícono + verbo de acción.
 * **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (amarillo) y *Error* (mensaje claro en español).
 * **Pantallas principales:**
-  1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos → Servicio/Arte/Ubicaciones (con Bóveda) → Resumen/Presupuesto/Entrega.
-  2. **Pizarrón Digital (Rol Encargado de Taller):** Tablero priorizado por fecha compromiso, filtros de un clic, Semáforo Dual (Arte + Piezas), asignación de operario.
-  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), solo trabajos asignados, foto, medidas, hilos/láser, descarga `.EMB`/vector vigente, casilla *Primera pieza verificada* y botones `Iniciar` | `Pausar/Problema` | `Terminar`. Cero precios.
-  4. **Bóveda de Logos por Cliente:** Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
+  1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
+  2. **Pizarrón Digital (Rol Encargado de Taller):** Vista **Lista agrupada por fecha** (*Vencidos / Hoy / Mañana / Próximos*) + **Vista Calendario** (con aviso fijo de vencidos), tarjetas limpias (folio, cliente, fecha, servicio, 2 semáforos) que abren un solo panel de acciones al tocarlas.
+  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), solo trabajos asignados, foto, medidas, hilos/láser/vinil, descarga de archivo vigente, casilla *Primera pieza verificada* y botones `Iniciar` | `Pausar/Problema` | `Terminar`. Cero precios.
+  4. **Bóveda de Logos por Cliente:** Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
 
 ---
 

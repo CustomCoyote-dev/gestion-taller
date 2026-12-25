@@ -9,8 +9,8 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 // --- Catálogos (CHECK de la base) --------------------------------------------
 export type TipoSucursal = 'tienda' | 'taller' | 'mixta'
 export type Rol = 'admin' | 'tienda' | 'encargado_taller' | 'operario'
-export type EstacionPrincipal = 'bordado' | 'laser' | 'ambas' | 'ninguna'
-export type Servicio = 'bordado' | 'laser'
+export type EstacionPrincipal = 'bordado' | 'laser' | 'vinil' | 'ambas' | 'todas' | 'ninguna'
+export type Servicio = 'bordado' | 'laser' | 'vinil'
 export type UnidadMedida = 'cm' | 'in'
 export type MetodoPagoSat = 'PUE' | 'PPD'
 export type EstadoPonchador = 'no_aplica' | 'por_enviar' | 'enviado' | 'recibido_por_revisar' | 'aprobado'
@@ -278,6 +278,17 @@ export type SolicitudCambio = {
   aplicado_en: string | null
 }
 
+export type FotoCatalogo = {
+  id: string
+  nombre: string
+  tipo_producto: string
+  foto_path: string
+  subido_por: string | null
+  creado_en: string
+  /** Solo admin puede eliminar. */
+  eliminado_en: string | null
+}
+
 /** Lo que cambia el editor de un producto. Mismo formato que `especificacion_partida` en la base. */
 export type Especificacion = {
   matriz: MatrizTallasColores | null
@@ -367,6 +378,11 @@ export type Database = {
           Relacion<'ubicaciones_partida_version_diseno_id_fkey', 'version_diseno_id', 'versiones_diseno'>,
         ]
       >
+      catalogo_fotos: Tabla<
+        FotoCatalogo,
+        'nombre' | 'tipo_producto' | 'foto_path' | 'subido_por',
+        [Relacion<'catalogo_fotos_subido_por_fkey', 'subido_por', 'perfiles_usuarios'>]
+      >
       bitacora_actividad: Tabla<
         BitacoraActividad,
         'tipo_evento',
@@ -418,7 +434,12 @@ export type Database = {
       correos_usuarios: { Args: never; Returns: { id: string; correo: string }[] }
       rol_actual: { Args: never; Returns: Rol | null }
       usuario_activo: { Args: never; Returns: boolean }
-      /** Único acceso del operario a datos de clientes: nombre y empresa. */
+      /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
+      clientes_de_boveda: {
+        Args: never
+        Returns: { id: string; nombre_contacto: string; nombre_empresa: string | null }[]
+      }
+      /** Nombre y empresa de los pedidos asignados al operario. */
       clientes_de_mis_partidas: {
         Args: never
         Returns: {

@@ -22,12 +22,18 @@
 - [x] **Hito 1D:** Asistente de Nuevo Pedido (Wizard 4 pasos) + Registro de pagos/anticipos + Bitácora de actividad — **APROBADO**
 - [x] **Hito 1E:** Pizarrón Digital (Semáforo Dual + filtros + asignación) + Modo Taller Operario (móvil, sin precios) — **APROBADO**
 
-### Fase 2 — Documentos, Candados y Control de Piso
+### Fase 2 — Documentos, Candados y Control de Piso (CÓDIGO COMPLETO)
 - [x] **Hito 2A:** Ajuste asignar diseño a ubicación existente + PDF Hoja de Cliente (Presupuesto) + PDF Hoja de Producción (con QR inteligente `/qr/pedido/:id` y control de vigencia) — **APROBADO**
-- [ ] **Hito 2B:** Release Gate estricto, congelamiento en producción y estados cerrados (`pedido/partida_editable_por_tienda`), Solicitudes de Cambio con alerta "MODIFICADO" + `version_orden`, y trigger en BD para Regla 4.3
-- [ ] **Hito 2C:** Ficha para ponchador externo, alertas de retraso, verificación de primera pieza, listas de nombres + gestión de contraseñas y correos en panel de usuarios
+- [x] **Ajuste 2A.1:** Compartir hoja del cliente por WhatsApp y correo (incluyendo apertura directa en celular) + ubicaciones sugeridas por tipo de producto (`be33410`, `65f2d56`) — **APROBADO**
+- [x] **Hito 2B:** Release Gate estricto, congelamiento en producción y estados cerrados (`pedido/partida_editable_por_tienda`), Solicitudes de Cambio con alerta "MODIFICADO" + `version_orden`, y trigger en BD para Regla 4.3 (`fb5f5e5`, `005`) — **APROBADO**
+- [x] **Ajuste 2B.1 (Editor de productos):** Edición atómica de tallas, cantidades y ubicaciones con recálculo de importes, `aplicado_en` y bitácora sin precios (`1b40fb0`, `006`) — **APROBADO**
+- [x] **Ajuste 2B.2 (Aviso de versión nueva PWA):** Franja "Hay una versión nueva" con botón Actualizar, protección de capturas en curso (`694d932`) — **APROBADO**
+- [x] **Hito 2C:** Ficha para ponchador externo, alertas de retraso, verificación obligatoria de primera pieza, listas de nombres + correos y cambio de acceso en panel de usuarios (`82bddd6`, `007`, Edge Function `cambiar-acceso`) — **APROBADO**
+- [x] **Ajuste 2D (Bloque A — Datos y Operación):** Servicio `vinil` (Corte de vinil, sin espejo), Bóveda en solo lectura + descarga vigente para `operario`, Catálogo de fotos de productos + botón directo de cámara, Medidas proporcionales y Mayúsculas automáticas (excepto nombres personalizados)
+- [ ] **Ajuste 2E (Bloque B — Rediseño UX TDAH-friendly y Navegación):** Buscador + Filtros estilo Mercado Libre, Pizarrón con tarjetas limpias (máx. 1 nivel de profundidad) + Lista por fecha / Vista Calendario, quitar descripciones largas y badge "En línea" constante, botones claros con íconos, y barra inferior sin menú "Más" (agrupando Admin en `/ajustes`)
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
-### Fase 3 — Facturación, Métricas y Multi-Sucursal
+### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
 - [ ] **Hito 3B:** Panel de métricas de Administrador
 - [ ] **Hito 3C:** Activación de selector Multi-Sucursal
@@ -88,3 +94,43 @@
   5. "Por cotizar" / "Presupuesto por definir" si no hay precios: aprobado.
   6. Caracteres fuera de Windows-1252 como `?`: aprobado.
 * **Pendiente manual de Nelson:** capturar dirección y teléfono de `Matriz` en `/admin/sucursales`, imprimir Hoja de Producción y escanear QR en celular real, probar Modo Taller en celular real y subir un PDF de referencia a la bóveda.
+
+### Revisión de Cierre de Fase 2 (Bloques 2A.1, 2B, Editor, Aviso PWA y 2C) — APROBADO
+* **Migración `005_candados_y_solicitudes.sql` (Hito 2B):** Excelente blindaje en BD: Release Gate con `FOR UPDATE` en `pedidos_financiero` (cubre también reactivación de cancelados), bloqueo de avance a calidad/entrega mientras `tiene_cambios_pendientes = true`, Regla 4.3 con conteo de productos, `proteger_control_cambios` (`SECURITY INVOKER`) impidiendo manipular `version_orden` desde la API, y RPCs atómicas `solicitar_cambio` / `resolver_solicitud_cambio`.
+* **Migración `006_editar_partida.sql` (Editor de productos):** Excelente solución al hueco operativo detectado en 2B. Usa `set_config('taller.version_subida', ..., true)` para subir `version_orden` una sola vez por transacción, detección de ediciones cruzadas (`p_antes`), recálculo atómico de importes, `solicitudes_cambio.aplicado_en` y diff sin precios en bitácora.
+* **Aviso de versión nueva (`694d932`, `src/lib/actualizacion.ts`):** Manejo limpio de actualización de Service Worker multi-pestaña (`vite:preloadError`) respetando capturas en curso (`beforeunload`).
+* **Migración `007_control_de_piso.sql` + Edge Function `cambiar-acceso` (Hito 2C):** Trigger de primera pieza obligatoria (Regla 4.7), RPC `enviar_a_ponchador` sin reiniciar fecha en reenvíos + cierre automático al subir archivo (`trg_versiones_cerrar_espera`), RPC `guardar_lista_nombres` con sanitización y concurrencia optimista, RPC `correos_usuarios` solo para `admin`, y Edge Function `cambiar-acceso` con `verify_jwt = true` + validación de `admin` activo.
+* **Las 12 decisiones de `ENTREGA_FASE_2.md` fueron validadas y aprobadas.** Se documentaron en `REGLAS_DEL_SISTEMA.md` la excepción de 7 días para el enlace del ponchador (§3.14) y `solicitudes_cambio.aplicado_en` (§3.13).
+* **Próximo orden recomendado:**
+  1. **Pruebas reales de Nelson** (checklist de la sección 5 de `ENTREGA_FASE_2.md`) y corrección de lo que surja.
+  2. **Separar producción** (`taller-produccion` en Supabase con migraciones `001`–`007` en orden, despliegue de `crear-usuario` y `cambiar-acceso`, primer `admin`, rama `pruebas` en GitHub y alojamiento comercial).
+  3. **Fase 3** (Hitos 3A CFDI 4.0 → 3B Métricas → 3C Multi-Sucursal).
+  * *(Candidato importante a valorar en Fase 3 o tras estabilizar: agregar una suite ligera de pruebas automatizadas permanentes en el repositorio).*
+
+---
+
+## Entrega del Ajuste 2D (Bloque A) — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+- **Migración `008_vinil_catalogo_boveda.sql`** aplicada directo en `taller-pruebas`: servicio y estación `vinil`, estación `todas`, `clientes_de_boveda()`, bóveda de solo lectura para `operario`, tabla `catalogo_fotos` y permisos de Storage.
+- **Vinil** en el asistente, editor, bóveda (tipo, colores, notas y vector; sin campo de espejo), pizarrón, Modo Taller y ambos PDF.
+- **`/boveda` para operario:** consulta y descarga en un clic. En la red solo aparecen `perfiles_usuarios`, `disenos_boveda`, `partidas_pedido`, `clientes_de_boveda()` y `clientes_de_mis_partidas()`.
+- **`/catalogo-fotos`** y tres botones en el Paso 2: `Tomar foto`, `Del catálogo`, `Galería`.
+- **Medidas proporcionales** con candado, o un solo lado (`10 cm de ancho × proporcional`).
+- **Mayúsculas automáticas** en color, talla, hilos y vinil. Los nombres personalizados se guardan exactos.
+- **Pruebas:** ensayo de RLS en transacción revertida (64/64) y recorrido en Chromium con los cuatro roles. Datos temporales eliminados y huella comparada.
+
+### Decisiones por validar (2D)
+
+1. El operario conserva el acceso a los diseños de sus trabajos asignados aunque se elimine el cliente; esos diseños no aparecen en `/boveda`.
+2. La proporción sale de las medidas de la versión vigente y, si no hay, de su imagen. Si la imagen tiene márgenes, influyen en el cálculo.
+3. El candado inicia puesto solo cuando no contradice medidas ya capturadas.
+4. En las versiones de la bóveda, las medidas se capturan solo para bordado.
+5. `/boveda` obtiene los nombres de cliente por `clientes_de_boveda()` en todos los roles.
+6. La Hoja del Cliente menciona el vinil solo si el pedido lo lleva.
+7. Reemplazar o eliminar una foto del catálogo no cambia los pedidos que ya la usan.
+8. Los SVG se descargan a través de la app para conservar su nombre original: Storage lo ignora en ese formato.
+9. El nombre comercial sigue siendo "Bordado y Láser".
+
+### Pendiente de autorización
+
+- La función `crear-usuario` ya acepta las estaciones `vinil` y `todas` en el código, pero **falta desplegarla**. Hasta entonces, crear un usuario nuevo con esas estaciones responde "Elige una estación válida". Editar un usuario existente no pasa por esa función.

@@ -11,13 +11,15 @@ import { nombreCliente } from '@/hooks/use-clientes'
 import { useMarcarVigente, useVersiones, type DisenoConDetalle, type VersionConAutor } from '@/hooks/use-disenos'
 import { extensionDe } from '@/lib/archivos'
 import { ETIQUETA_PONCHADOR, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { textoMedidas } from '@/lib/medidas'
 import { fechaHora } from '@/lib/texto'
 import { FormularioVersion } from '@/pages/boveda/formulario-version'
-import { leerParametros } from '@/pages/boveda/parametros-laser'
+import { leerParametros } from '@/pages/boveda/parametros'
 import type { Servicio } from '@/types/database'
 
 export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; onCerrar: () => void }) {
   const { rol } = usePerfil()
+  const soloVigente = rol === 'operario'
   const puedeVersionar = rol === 'admin' || rol === 'encargado_taller'
   const versiones = useVersiones(diseno.id)
   const marcar = useMarcarVigente()
@@ -35,7 +37,7 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
   } else if (versiones.data.length === 0) {
     historial = (
       <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
-        Este diseño todavía no tiene versiones de producción.
+        {soloVigente ? 'Todavía no hay versión vigente. Avisa al encargado.' : 'Este diseño todavía no tiene versiones de producción.'}
       </p>
     )
   } else {
@@ -81,13 +83,15 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
                     Descargar referencia
                   </BotonDescargar>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Agrégala con “Editar” en la tarjeta del diseño.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {soloVigente ? 'Sin referencia.' : 'Agrégala con “Editar” en la tarjeta del diseño.'}
+                  </p>
                 )}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-semibold">Historial de versiones</h3>
+              <h3 className="font-semibold">{soloVigente ? 'Versión vigente' : 'Historial de versiones'}</h3>
               {puedeVersionar && (
                 <Button className="h-11" onClick={() => setSubiendo(true)}>
                   <Upload aria-hidden />
@@ -95,7 +99,7 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
                 </Button>
               )}
             </div>
-            {!puedeVersionar && (
+            {rol === 'tienda' && (
               <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
                 Aquí puedes consultar y descargar. Las versiones de producción (.EMB y vectores) las sube el Encargado de
                 Taller o un Administrador.
@@ -121,20 +125,20 @@ function FilaVersion({
   onMarcar?: () => void
   marcando: boolean
 }) {
+  const { rol } = usePerfil()
+  const medidas = textoMedidas(v.ancho_valor, v.alto_valor, v.unidad_medida)
   const datos: { etiqueta: string; valor: string }[] =
     servicio === 'bordado'
       ? [
           ...(v.conteo_puntadas ? [{ etiqueta: 'Puntadas', valor: v.conteo_puntadas.toLocaleString('es-MX') }] : []),
-          ...(v.ancho_valor || v.alto_valor
-            ? [{ etiqueta: 'Medidas', valor: `${v.ancho_valor ?? '—'} × ${v.alto_valor ?? '—'} ${v.unidad_medida ?? ''}` }]
-            : []),
+          ...(medidas ? [{ etiqueta: 'Medidas', valor: medidas }] : []),
           ...(v.estado_ponchador !== 'no_aplica'
             ? [{ etiqueta: 'Ponchador', valor: ETIQUETA_PONCHADOR[v.estado_ponchador] }]
             : []),
         ]
       : [
           { etiqueta: 'Vector', valor: v.vector_validado ? 'Validado' : 'Sin validar' },
-          ...leerParametros(v.perfil_material_parametros),
+          ...leerParametros(servicio, v.perfil_material_parametros),
         ]
 
   return (
@@ -149,7 +153,9 @@ function FilaVersion({
           {v.archivo_produccion_nombre ?? <span className="text-muted-foreground">Sin archivo de producción</span>}
         </p>
         <p className="text-sm text-muted-foreground">
-          {v.perfiles_usuarios?.nombre_completo ?? 'Usuario desconocido'} · {fechaHora(v.creado_en)}
+          {/* El operario no puede leer a otros usuarios: solo ve la fecha. */}
+          {rol !== 'operario' && `${v.perfiles_usuarios?.nombre_completo ?? 'Usuario desconocido'} · `}
+          {fechaHora(v.creado_en)}
         </p>
         {datos.length > 0 && (
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -180,10 +186,19 @@ function FilaVersion({
         <div className="flex flex-wrap gap-2">
           {v.archivo_produccion_path && (
             <BotonDescargar
+              variante={v.es_vigente ? 'default' : 'outline'}
               ruta={v.archivo_produccion_path}
               nombre={v.archivo_produccion_nombre ?? `version-${v.numero_version}.${extensionDe(v.archivo_produccion_path)}`}
             >
               Descargar
+            </BotonDescargar>
+          )}
+          {v.vista_previa_path && (
+            <BotonDescargar
+              ruta={v.vista_previa_path}
+              nombre={`vista-previa-v${v.numero_version}.${extensionDe(v.vista_previa_path)}`}
+            >
+              Vista previa
             </BotonDescargar>
           )}
           {onMarcar && (

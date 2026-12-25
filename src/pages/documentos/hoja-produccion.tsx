@@ -2,6 +2,7 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLER } from '@/lib/taller-info'
 import { plural } from '@/lib/texto'
+import { TITULO_PARAMETROS } from '@/pages/boveda/parametros'
 import { COLOR, Dato, e, Imagen, Tabla, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
 import type { DatosProduccion, PartidaProduccion, UbicacionProduccion } from '@/pages/documentos/datos'
 
@@ -156,7 +157,7 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionProduccion;
           <Text style={[e.negrita, { fontSize: 13 }]}>{u.ubicacion}</Text>
           <Text>
             <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
-            {u.medidas && ' (ancho × alto)'}
+            {u.ordenMedidas}
           </Text>
           <Dato nombre="Diseño">{u.diseno ?? 'Sin diseño'}</Dato>
           {u.archivo ? (
@@ -202,9 +203,9 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionProduccion;
         </View>
       )}
       {bordado && u.archivo && u.hilos.length === 0 && <Text style={e.negrita}>Secuencia de hilos sin capturar</Text>}
-      {!bordado && u.parametros.length > 0 && (
+      {servicio !== 'bordado' && u.parametros.length > 0 && (
         <View style={{ gap: 3 }} wrap={false}>
-          <Text style={e.negrita}>Parámetros de la máquina</Text>
+          <Text style={e.negrita}>{TITULO_PARAMETROS[servicio]}</Text>
           <Tabla
             tamano={11}
             columnas={u.parametros.map((p) => p.etiqueta)}
@@ -214,7 +215,9 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionProduccion;
         </View>
       )}
       {!bordado && u.archivo && u.parametros.length === 0 && (
-        <Text style={e.negrita}>Parámetros de la máquina sin capturar</Text>
+        <Text style={e.negrita}>
+          {servicio === 'vinil' ? 'Tipo y color de vinil sin capturar' : 'Parámetros de la máquina sin capturar'}
+        </Text>
       )}
     </View>
   )

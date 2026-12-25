@@ -1,4 +1,5 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
+import { enMayusculas } from '@/lib/texto'
 import type {
   Cliente,
   EstadoArte,
@@ -32,6 +33,7 @@ const UBICACIONES_SUGERIDAS: Record<Exclude<TipoProducto, 'Otro'>, string[]> = {
 const UBICACIONES_GENERALES: Record<Servicio, string[]> = {
   bordado: ['Frente', 'Espalda', 'Pecho izquierdo', 'Pecho derecho', 'Manga izquierda', 'Manga derecha', 'Lateral'],
   laser: ['Frente', 'Reverso', 'Lateral', 'Tapa'],
+  vinil: ['Frente', 'Reverso', 'Espalda', 'Pecho izquierdo', 'Pecho derecho', 'Manga izquierda', 'Manga derecha', 'Lateral'],
 }
 
 /** Solo son sugerencias: siempre se puede escribir otra ubicación. */
@@ -98,6 +100,8 @@ export type PartidaBorrador = CantidadesBorrador & {
   servicio: Servicio
   descripcion: string
   foto: File | null
+  /** Ruta de una foto del catálogo. Excluye a `foto`. */
+  fotoCatalogo: string | null
   origen: OrigenMercancia
   /** `null`: se usa el sugerido. */
   estadoPiezas: EstadoPiezas | null
@@ -138,6 +142,7 @@ export function partidaNueva(): PartidaBorrador {
     servicio: 'bordado',
     descripcion: '',
     foto: null,
+    fotoCatalogo: null,
     origen: 'inventario_propio',
     estadoPiezas: null,
     piezasRecibidas: '',
@@ -189,7 +194,7 @@ export function matrizDe(p: CantidadesBorrador): MatrizTallasColores {
   return p.filas
     .filter((f) => piezasFila(f) > 0)
     .map((f) => ({
-      color: f.color.trim(),
+      color: enMayusculas(f.color),
       ...Object.fromEntries(TALLAS.map((t) => [t, aNumero(f.tallas[t])])),
     }))
 }

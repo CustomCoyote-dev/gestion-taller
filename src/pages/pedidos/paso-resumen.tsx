@@ -1,4 +1,5 @@
 import { Campo } from '@/components/campo'
+import { CampoNumero } from '@/components/campo-numero'
 import { Casilla } from '@/components/casilla'
 import { SemaforoDual } from '@/components/insignias-pedido'
 import { Card } from '@/components/ui/card'
@@ -22,7 +23,6 @@ import {
 } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
-import { CampoNumero } from '@/pages/pedidos/paso-productos'
 import type { MetodoPago, Prioridad } from '@/types/database'
 
 export function PasoResumen({ b, cambiar }: PropsPaso) {
