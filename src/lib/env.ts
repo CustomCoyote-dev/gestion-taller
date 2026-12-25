@@ -55,3 +55,10 @@ function leerAppUrl(): string {
 }
 
 export const env = { url, anonKey, appUrl: leerAppUrl() }
+
+/** A donde apunta el QR impreso. */
+export const origenQr = () => env.appUrl || window.location.origin
+
+/** Solo abre en el mismo equipo: un QR así no sirve en el celular. */
+export const esDireccionLocal = (origen: string) =>
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origen).hostname)

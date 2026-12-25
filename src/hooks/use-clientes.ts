@@ -22,6 +22,35 @@ export function useClientes() {
   })
 }
 
+/** Los clientes con movimiento más reciente primero: su último pedido o, si no tienen, su alta. */
+export function useClientesRecientes(clientes: Cliente[] | undefined) {
+  const pedidos = useQuery({
+    // Dentro de `pedidos`: se actualiza al guardar uno.
+    queryKey: ['pedidos', 'recientes'],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .from('pedidos')
+        .select('cliente_id, creado_en')
+        .is('eliminado_en', null)
+        .order('creado_en', { ascending: false })
+        .limit(100)
+        .abortSignal(signal)
+      if (error) throw error
+      return data
+    },
+  })
+  const ultimo = new Map<string, number>()
+  for (const p of pedidos.data ?? []) {
+    ultimo.set(p.cliente_id, Math.max(ultimo.get(p.cliente_id) ?? 0, Date.parse(p.creado_en)))
+  }
+  const movimiento = (c: Cliente) => Math.max(ultimo.get(c.id) ?? 0, Date.parse(c.creado_en))
+  return {
+    // Sin los pedidos (error o sin internet) basta con la fecha de alta.
+    cargando: pedidos.isLoading,
+    recientes: [...(clientes ?? [])].sort((a, b) => movimiento(b) - movimiento(a)),
+  }
+}
+
 export type ClienteBoveda = Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa'>
 
 export async function clientesDeBoveda(signal: AbortSignal): Promise<ClienteBoveda[]> {

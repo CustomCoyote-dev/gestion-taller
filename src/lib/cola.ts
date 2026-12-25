@@ -27,7 +27,7 @@ const PESO_PRIORIDAD: Record<Prioridad, number> = { urgente: 0, alta: 1, normal:
 
 type EnCola = Pick<Pedido, 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'folio'>
 
-/** Por día compromiso (sin la hora), luego prioridad y orden de cola. */
+/** Por día de entrega (sin la hora), luego prioridad y orden de cola. */
 export function compararCola(a: EnCola, b: EnCola): number {
   return (
     diaLocal(a.fecha_compromiso).localeCompare(diaLocal(b.fecha_compromiso)) ||

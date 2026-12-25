@@ -133,7 +133,7 @@ function InsigniaLuz({ luz, texto }: { luz: Luz; texto: string }) {
   )
 }
 
-/** Fecha compromiso, resaltada si ya venció o vence hoy. */
+/** Fecha de entrega, resaltada si ya venció o vence hoy. */
 export function FechaCompromiso({
   iso,
   cumplido = false,
@@ -166,7 +166,7 @@ export function FechaCompromiso({
       <span>
         {corta
           ? `${vencida ? 'Venció ' : venceHoy ? 'Hoy, ' : ''}${fechaCorta(iso)}`
-          : `${vencida ? `Vencido hace ${plural(diasDesde(iso), 'día')}: ` : venceHoy ? 'Vence hoy: ' : 'Compromiso: '}${fecha(iso)}`}
+          : `${vencida ? `Vencido hace ${plural(diasDesde(iso), 'día')}: ` : venceHoy ? 'Vence hoy: ' : 'Fecha de entrega: '}${fecha(iso)}`}
       </span>
     </span>
   )

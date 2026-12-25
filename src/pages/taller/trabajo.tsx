@@ -1,10 +1,12 @@
-import { ArrowLeft, ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
+import { ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { BotonDescargar } from '@/components/boton-descargar'
+import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { ListaNombres } from '@/components/lista-nombres'
+import { MenuUsuario } from '@/components/menu-usuario'
 import { Miniatura } from '@/components/miniatura'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
@@ -64,42 +66,51 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
   ].filter(Boolean)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <Button asChild variant="outline" className="h-12 text-base">
-        <Link to="/taller">
-          <ArrowLeft aria-hidden />
-          Trabajos
-        </Link>
-      </Button>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <EncabezadoDetalle
+        volverA="/taller"
+        textoVolver="Volver a trabajos"
+        titulo={pedido.folio}
+        insignias={
+          <>
+            <InsigniaProduccion estado={t.estado_produccion} />
+            {pedido.prioridad !== 'normal' && <InsigniaPrioridad prioridad={pedido.prioridad} />}
+            {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+          </>
+        }
+        accion={
+          esOperario ? (
+            <MenuUsuario />
+          ) : (
+            <Button asChild variant="outline" className="h-12 bg-card">
+              <Link to={`/pedidos/${pedido.id}`}>
+                <ExternalLink aria-hidden />
+                Pedido
+              </Link>
+            </Button>
+          )
+        }
+      />
 
-      <header className="space-y-3">
-        <h1 className="text-4xl font-bold">{pedido.folio}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <InsigniaProduccion estado={t.estado_produccion} />
-          <InsigniaPrioridad prioridad={pedido.prioridad} />
-          <Badge variant="secondary">{ETIQUETA_ESTACION[t.estacion_asignada]}</Badge>
-          {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
-        </div>
-        {esOperario ? (
+      <Card className="gap-2 p-4">
+        {esOperario && (
           <p className="text-xl font-medium break-words">
             {cliente ? nombreCliente(cliente) : clientes.isPending ? 'Cargando cliente…' : 'Cliente no disponible'}
           </p>
-        ) : (
-          <Link to={`/pedidos/${pedido.id}`} className="inline-flex min-h-12 items-center gap-2 underline underline-offset-4">
-            <ExternalLink className="size-4" aria-hidden />
-            Ver pedido
-          </Link>
         )}
-        <FechaCompromiso
-          iso={pedido.fecha_compromiso}
-          cumplido={t.estado_produccion === 'terminado'}
-          className="text-lg"
-        />
-        <p className="text-lg">
+        <div className="flex flex-wrap items-center gap-2">
+          <FechaCompromiso
+            iso={pedido.fecha_compromiso}
+            cumplido={t.estado_produccion === 'terminado'}
+            className="text-lg"
+          />
+          <Badge variant="secondary">{ETIQUETA_ESTACION[t.estacion_asignada]}</Badge>
+        </div>
+        <p>
           Versión de la orden: <span className="font-bold">v{pedido.version_orden}</span>. Si tu hoja impresa dice otra, pide
           una nueva.
         </p>
-      </header>
+      </Card>
 
       {pedido.tiene_cambios_pendientes && (
         <p className="flex items-start gap-3 rounded-md bg-destructive p-4 text-lg text-white">

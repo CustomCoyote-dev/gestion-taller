@@ -103,7 +103,7 @@ export default function PaginaPizarron() {
     const secciones = entregados ? [{ clave: 'entregados', titulo: 'Entregados', elementos: visibles }] : porTramos(visibles)
     const dibujados = new Set(mostrados)
     tablero = (
-      <div className="space-y-6">
+      <div className="space-y-4 lg:space-y-6">
         {secciones.map(({ clave, titulo, elementos }) => {
           const parte = elementos.filter((p) => dibujados.has(p))
           return (

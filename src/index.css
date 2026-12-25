@@ -6,6 +6,8 @@
 :root {
   --radius: 0.625rem;
   --background: oklch(0.985 0.002 250);
+  /* Fondo general: gris muy suave para que resalten las tarjetas blancas. */
+  --fondo: oklch(0.972 0.004 255);
   --foreground: oklch(0.2 0.02 255);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.2 0.02 255);
@@ -31,6 +33,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
+  --color-fondo: var(--fondo);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -55,6 +58,6 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-fondo text-foreground;
   }
 }

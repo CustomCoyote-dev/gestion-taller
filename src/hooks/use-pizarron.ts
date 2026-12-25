@@ -107,7 +107,7 @@ const enVerde = (p: PartidaPedido) => p.estado_arte === 'listo' && p.estado_piez
 export const conProblema = (p: PedidoPizarron) =>
   p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema')
 
-/** Pasó su fecha compromiso y sigue pendiente. */
+/** Pasó su fecha de entrega y sigue pendiente. */
 export const vencido = (p: PedidoPizarron) => !sinPrisa(p.estado_general) && diasDesde(p.fecha_compromiso) > 0
 
 /** Qué muestra cada opción del filtro "Situación". Sin elegir ninguna: todo lo que sigue en el taller. */

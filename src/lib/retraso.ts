@@ -11,7 +11,7 @@ export function diasDesde(iso: string): number {
   return Math.round((mediodia(diaLocal()) - mediodia(diaLocal(iso))) / 86_400_000)
 }
 
-/** Antes de aprobarse, o ya cerrado, la fecha compromiso no corre. */
+/** Antes de aprobarse, o ya cerrado, la fecha de entrega no corre. */
 export function sinPrisa(estado: EstadoGeneral) {
   return estado === 'cotizacion' || estado === 'entregado' || estado === 'cancelado'
 }

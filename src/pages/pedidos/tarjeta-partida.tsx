@@ -20,8 +20,8 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
   return (
     <Card className="gap-4 p-4">
       <div className="flex flex-wrap gap-4">
-        <Miniatura ruta={p.foto_producto_path} alt={`Foto de ${p.tipo_producto}`} className="size-28 shrink-0" />
-        <div className="min-w-0 flex-1 basis-56 space-y-2">
+        <Miniatura ruta={p.foto_producto_path} alt={`Foto de ${p.tipo_producto}`} className="size-20 shrink-0 sm:size-28" />
+        <div className="min-w-0 flex-1 basis-40 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{p.tipo_producto}</h3>
             <Badge variant="secondary">{ETIQUETA_SERVICIO[p.servicio]}</Badge>

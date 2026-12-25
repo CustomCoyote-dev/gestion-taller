@@ -47,7 +47,7 @@ export function BarraFiltros<Clave extends string>({
   const aplicados = filtros.filter((f) => valores?.[f.clave])
 
   return (
-    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 space-y-2 bg-background px-4 py-2 lg:top-0 lg:mx-0 lg:px-0">
+    <div className="sticky top-(--alto-avisos) z-20 -mx-4 space-y-2 bg-fondo px-4 py-2 lg:mx-0 lg:px-0">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-3 left-3 size-5 text-muted-foreground" aria-hidden />

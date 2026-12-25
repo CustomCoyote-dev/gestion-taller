@@ -28,7 +28,7 @@ function tramoDe(dia: string): Tramo {
   return dia <= sumarDias(actual, 6 - aFecha(actual).getDay()) ? 'semana' : 'proximos'
 }
 
-/** Reparte por fecha compromiso y omite los tramos vacíos. Conserva el orden recibido. */
+/** Reparte por fecha de entrega y omite los tramos vacíos. Conserva el orden recibido. */
 export function porTramos<T extends { fecha_compromiso: string }>(elementos: T[]) {
   return TRAMOS.map((t) => ({
     ...t,

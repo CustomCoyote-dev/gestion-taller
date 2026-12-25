@@ -29,7 +29,7 @@ export function HojaProduccion({ datos: d }: { datos: DatosProduccion }) {
             <Text style={[e.negrita, { fontSize: 14 }]}>{d.cliente}</Text>
             <View style={[e.fila, { gap: 8, alignItems: 'stretch' }]}>
               <View style={{ backgroundColor: '#000000', color: '#ffffff', paddingVertical: 6, paddingHorizontal: 10 }}>
-                <Text style={{ fontSize: 9 }}>FECHA COMPROMISO</Text>
+                <Text style={{ fontSize: 9 }}>FECHA DE ENTREGA</Text>
                 <Text style={[e.negrita, { fontSize: 18 }]}>{d.fechaCompromiso}</Text>
               </View>
               <View
@@ -48,6 +48,8 @@ export function HojaProduccion({ datos: d }: { datos: DatosProduccion }) {
           <View style={{ width: 132, alignItems: 'center' }}>
             <Image src={d.qr} style={{ width: 132, height: 132 }} />
             <Text style={[e.chico, { textAlign: 'center' }]}>Escanea para abrir la orden viva</Text>
+            {/* Para confirmar en papel que apunta al sitio correcto. */}
+            <Text style={{ fontSize: 6.5, textAlign: 'center' }}>{new URL(d.urlQr).host}</Text>
           </View>
         </View>
 

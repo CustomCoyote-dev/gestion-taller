@@ -25,3 +25,18 @@ export function IndicadorConexion({ compacto = false, completo = false }: { comp
     </span>
   )
 }
+
+/** Franja del celular: solo existe mientras no hay internet. En escritorio avisa la barra lateral. */
+export function FranjaSinConexion() {
+  const enLinea = useEnLinea()
+  return (
+    <div role="status" className="lg:hidden">
+      {!enLinea && (
+        <p className="flex items-center justify-center gap-2 bg-destructive px-4 py-2 text-sm font-medium text-white">
+          <WifiOff className="size-4" aria-hidden />
+          Sin conexión
+        </p>
+      )}
+    </div>
+  )
+}

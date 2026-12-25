@@ -2,7 +2,7 @@ import { pdf } from '@react-pdf/renderer'
 import QRCode from 'qrcode'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { nombreProduccion } from '@/lib/archivos'
-import { env } from '@/lib/env'
+import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
@@ -123,7 +123,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
   const pedido = await leer(pedidoId)
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que producir')
   const { imagen, logo, faltantes } = crearCargador()
-  const urlQr = `${env.appUrl || window.location.origin}/qr/pedido/${pedido.id}`
+  const urlQr = `${origenQr()}/qr/pedido/${pedido.id}`
 
   const datos: DatosProduccion = {
     folio: pedido.folio,

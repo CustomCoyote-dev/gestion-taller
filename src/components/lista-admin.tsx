@@ -1,5 +1,6 @@
 import { CloudOff, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { MenuUsuario } from '@/components/menu-usuario'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -8,9 +9,12 @@ import { mensajeError } from '@/lib/errores'
 /** Título y acción principal en el mismo renglón; solo se separan si de verdad no caben. */
 export function EncabezadoPagina({ titulo, accion }: { titulo: string; accion?: ReactNode }) {
   return (
-    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <h1 className="min-w-0 text-2xl font-semibold break-words">{titulo}</h1>
-      {accion && <div className="shrink-0">{accion}</div>}
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-2">
+      <h1 className="min-w-0 text-xl font-semibold break-words lg:text-2xl">{titulo}</h1>
+      <div className="flex shrink-0 items-center gap-1.5 empty:hidden">
+        {accion}
+        <MenuUsuario />
+      </div>
     </div>
   )
 }

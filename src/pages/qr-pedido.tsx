@@ -44,7 +44,7 @@ function TrabajosDelPedido({ pedidoId, operarioId }: { pedidoId: string; operari
   if (trabajos.data.length === 1) return <Navigate to={`/taller/${trabajos.data[0].id}`} replace />
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <EncabezadoPagina titulo={`Tus trabajos de ${trabajos.data[0].pedidos.folio}`} />
       <ul className="grid gap-4 md:grid-cols-2">
         {trabajos.data.map((t) => (

@@ -37,7 +37,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
             {c.correo && <Dato nombre="Correo">{c.correo}</Dato>}
           </View>
           <View style={e.crece}>
-            <Dato nombre="Fecha compromiso">
+            <Dato nombre="Fecha de entrega">
               <Text style={e.negrita}>{d.fechaCompromiso}</Text>
             </Dato>
             <Dato nombre="Dirección de entrega">{c.direccionEntrega ?? 'Por definir'}</Dato>

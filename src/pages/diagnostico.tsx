@@ -5,7 +5,7 @@ import { IndicadorConexion } from '@/components/indicador-conexion'
 import { EncabezadoPagina } from '@/components/lista-admin'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { diagnosticoEnv, supabaseConfigurado, type DiagnosticoVariable } from '@/lib/env'
+import { diagnosticoEnv, env, esDireccionLocal, origenQr, supabaseConfigurado, type DiagnosticoVariable } from '@/lib/env'
 import { comprobarConexion } from '@/lib/supabase'
 
 type Estado = 'ok' | 'pendiente' | 'error'
@@ -60,6 +60,9 @@ export default function PaginaDiagnostico() {
     }
   }
 
+  const qr = origenQr()
+  const qrLocal = esDireccionLocal(qr)
+
   return (
     <div className="max-w-xl space-y-4">
       <EncabezadoPagina titulo="Diagnóstico" accion={<IndicadorConexion completo />} />
@@ -82,6 +85,16 @@ export default function PaginaDiagnostico() {
             </Renglon>
             <Renglon estado={estadoConexion} titulo="Conexión con Supabase">
               {mensajeConexion}
+            </Renglon>
+            <Renglon estado={qrLocal ? 'error' : env.appUrl ? 'ok' : 'pendiente'} titulo="Dirección para QR">
+              <span className="block font-medium break-all text-foreground">{qr}</span>
+              {qrLocal
+                ? 'Solo abre en este equipo: el QR impreso no servirá en el celular. '
+                : env.appUrl
+                  ? 'Los QR de la Hoja de Producción abren aquí.'
+                  : 'Es la dirección que tienes abierta ahora. '}
+              {!env.appUrl && 'Falta VITE_APP_URL o no es válida: configúrala en Vercel y vuelve a publicar.'}
+              {env.appUrl && qrLocal && 'Corrige VITE_APP_URL en Vercel y vuelve a publicar.'}
             </Renglon>
           </ul>
           {supabaseConfigurado && (

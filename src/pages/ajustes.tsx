@@ -13,7 +13,7 @@ export default function PaginaAjustes() {
   const perfil = usePerfil()
   const { cerrar, cerrando } = useCerrarSesion()
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <EncabezadoPagina titulo="Ajustes" />
       <ul className="grid gap-3 sm:grid-cols-2">
         {seccionesAjustes(perfil.rol).map(({ ruta, etiqueta, icono: Icono }) => (

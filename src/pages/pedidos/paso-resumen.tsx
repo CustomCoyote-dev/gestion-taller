@@ -58,7 +58,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
       <Card className="gap-4 p-4">
         <h2 className="font-semibold">Entrega</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo etiqueta="Fecha compromiso">
+          <Campo etiqueta="Fecha de entrega">
             {(a) => (
               <Input
                 {...a}

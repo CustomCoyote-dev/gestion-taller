@@ -1,18 +1,10 @@
-import { CircleUserRound, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { Suspense, useState } from 'react'
+import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Suspense, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { AvisoVersion } from '@/components/aviso-version'
-import { IndicadorConexion } from '@/components/indicador-conexion'
+import { FranjaSinConexion, IndicadorConexion } from '@/components/indicador-conexion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCerrarSesion } from '@/hooks/use-cerrar-sesion'
@@ -26,16 +18,19 @@ export function AppLayout() {
   const perfil = usePerfil()
   const secciones = seccionesBarra(perfil.rol)
   const activa = seccionActiva(perfil.rol, useLocation().pathname)
+  const { ref: avisos, alto } = useAlto()
 
   return (
-    <div className="flex min-h-dvh">
+    // Las barras fijas de cada pantalla se acomodan debajo de los avisos que haya.
+    <div className="flex min-h-dvh" style={{ '--alto-avisos': `${alto}px` } as CSSProperties}>
       <BarraLateral secciones={secciones} activa={activa} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-30">
-          <EncabezadoMovil />
+        {/* Sin avisos solo cubre la zona del reloj y la cámara del celular. */}
+        <div ref={avisos} className="sticky top-0 z-30 bg-fondo pt-[env(safe-area-inset-top)]">
+          <FranjaSinConexion />
           <AvisoVersion />
         </div>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-28 lg:p-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-24 lg:p-8">
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
             <Outlet />
           </Suspense>
@@ -44,6 +39,22 @@ export function AppLayout() {
       <BarraInferior secciones={secciones} activa={activa} />
     </div>
   )
+}
+
+/** Alto actual de un elemento, en píxeles. */
+function useAlto() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [alto, setAlto] = useState(0)
+  useLayoutEffect(() => {
+    const elemento = ref.current
+    if (!elemento) return
+    const medir = () => setAlto(elemento.offsetHeight)
+    medir()
+    const observador = new ResizeObserver(medir)
+    observador.observe(elemento)
+    return () => observador.disconnect()
+  }, [])
+  return { ref, alto }
 }
 
 type PropsBarra = { secciones: Seccion[]; activa: string | undefined }
@@ -130,40 +141,6 @@ function BarraLateral({ secciones, activa }: PropsBarra) {
         </Button>
       </div>
     </aside>
-  )
-}
-
-function EncabezadoMovil() {
-  const perfil = usePerfil()
-  const { cerrar, cerrando } = useCerrarSesion()
-
-  return (
-    <header className="flex min-h-14 items-center gap-3 border-b bg-card px-4 pt-[env(safe-area-inset-top)] lg:hidden">
-      <img src="/icono.svg" alt="" className="size-8 rounded-md" />
-      <p className="min-w-0 flex-1 truncate font-semibold">Gestión Taller</p>
-      <IndicadorConexion />
-      {/* Los demás roles cierran sesión en Ajustes. */}
-      {perfil.rol === 'operario' && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="-mr-2 my-1 size-12" aria-label="Menú de usuario">
-              <CircleUserRound className="size-6" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuLabel className="space-y-1">
-              <p className="break-words">{perfil.nombre_completo}</p>
-              <Badge variant="secondary">{ETIQUETA_ROL[perfil.rol]}</Badge>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="min-h-12 text-base" disabled={cerrando} onSelect={cerrar}>
-              <LogOut aria-hidden />
-              Cerrar sesión
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </header>
   )
 }
 

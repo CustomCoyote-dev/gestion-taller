@@ -19,7 +19,7 @@ import { useAvance, useReportarProblema, type Trabajo } from '@/hooks/use-taller
 import { mensajeError } from '@/lib/errores'
 import { textoONulo } from '@/lib/texto'
 
-const GRANDE = 'h-16 w-full text-lg [&_svg]:size-6'
+const GRANDE = 'h-16 min-w-0 flex-1 text-lg [&_svg]:size-6'
 
 export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
   const avance = useAvance(t.id)
@@ -53,37 +53,40 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
       {/* La clave descarta lo escrito cuando llega un valor nuevo de la base. */}
       <Merma key={`${t.merma_piezas}|${t.notas_merma}`} trabajo={t} avance={avance} />
 
-      <div className="grid gap-4">
-        {!terminado && estado !== 'en_proceso' && (
-          <Button
-            className={GRANDE}
-            disabled={guardando}
-            onClick={() => avance.mutate({ cambios: { estado_produccion: 'en_proceso' }, aviso: 'Trabajo en proceso' })}
-          >
-            <Play aria-hidden />
-            {estado === 'pausado_con_problema' ? 'Reanudar' : 'Iniciar'}
-          </Button>
-        )}
-        {!terminado && (
-          <Button
-            className={`${GRANDE} bg-emerald-700 hover:bg-emerald-800`}
-            disabled={guardando || estado !== 'en_proceso' || !t.primera_pieza_verificada}
-            onClick={() => setDialogo('terminar')}
-          >
-            <CircleCheckBig aria-hidden />
-            Terminar
-          </Button>
-        )}
-        {estado === 'en_proceso' && !verificada && (
-          <p className="text-center text-lg">Para terminar, marca primero “Primera pieza verificada”.</p>
-        )}
+      {/* Una sola fila: lo que sigue y, al lado, avisar de un problema. */}
+      <div className="flex gap-3">
+        {!terminado &&
+          (estado === 'en_proceso' ? (
+            <Button
+              className={`${GRANDE} bg-emerald-700 hover:bg-emerald-800`}
+              disabled={guardando || !t.primera_pieza_verificada}
+              onClick={() => setDialogo('terminar')}
+            >
+              <CircleCheckBig aria-hidden />
+              Terminar
+            </Button>
+          ) : (
+            <Button
+              className={GRANDE}
+              disabled={guardando}
+              onClick={() => avance.mutate({ cambios: { estado_produccion: 'en_proceso' }, aviso: 'Trabajo en proceso' })}
+            >
+              <Play aria-hidden />
+              {estado === 'pausado_con_problema' ? 'Reanudar' : 'Iniciar'}
+            </Button>
+          ))}
         {estado !== 'pausado_con_problema' && (
           <Button variant="destructive" className={GRANDE} disabled={guardando} onClick={() => setDialogo('problema')}>
             <TriangleAlert aria-hidden />
-            Reportar problema
+            <span>
+              <span className="sr-only">Reportar </span>Problema
+            </span>
           </Button>
         )}
       </div>
+      {estado === 'en_proceso' && !verificada && (
+        <p className="text-center text-lg">Para terminar, marca primero “Primera pieza verificada”.</p>
+      )}
 
       <ConfirmarAccion
         abierto={dialogo === 'terminar'}

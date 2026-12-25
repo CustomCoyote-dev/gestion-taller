@@ -125,7 +125,7 @@ export default function PaginaSucursales() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <EncabezadoPagina titulo="Sucursales" accion={botonNueva} />
       {lista}
       {formulario && (

@@ -137,12 +137,12 @@ export function PanelPedido({
 
         <GestionPedido pedido={pedido} onEntregado={onCerrar} />
 
-        <div className="flex flex-wrap gap-2 border-t pt-4 [&>*]:h-12 [&>*]:flex-1">
+        <div className="flex gap-2 border-t pt-4 [&>*]:h-12 [&>*]:flex-1">
           <BotonHojaProduccion pedidoId={pedido.id} />
           <Button asChild variant="outline">
             <Link to={`/pedidos/${pedido.id}`}>
               <ExternalLink aria-hidden />
-              Ver pedido completo
+              Ver pedido
             </Link>
           </Button>
         </div>

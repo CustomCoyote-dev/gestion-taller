@@ -1,4 +1,4 @@
-import { UserPlus, UserRoundCheck } from 'lucide-react'
+import { Plus, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
-import { coincideCliente, nombreCliente, useClientes } from '@/hooks/use-clientes'
+import { coincideCliente, nombreCliente, useClientes, useClientesRecientes } from '@/hooks/use-clientes'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
@@ -18,6 +18,7 @@ const MAX_RESULTADOS = 8
 export function PasoCliente({ b, cambiar }: PropsPaso) {
   const { rol } = usePerfil()
   const clientes = useClientes()
+  const { recientes, cargando } = useClientesRecientes(clientes.data)
   const sucursales = useSucursales()
   const [busqueda, setBusqueda] = useState('')
   const [creando, setCreando] = useState(false)
@@ -37,7 +38,8 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
     setBusqueda('')
   }
 
-  const resultados = (clientes.data ?? []).filter((c) => coincideCliente(c, busqueda))
+  const buscando = busqueda.trim() !== ''
+  const resultados = buscando ? (clientes.data ?? []).filter((c) => coincideCliente(c, busqueda)) : recientes
 
   return (
     <>
@@ -57,24 +59,24 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
         </Card>
       ) : (
         <>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex gap-2">
             <Input
               type="search"
               aria-label="Buscar cliente por nombre, empresa o teléfono"
-              placeholder="Buscar por nombre, empresa o teléfono"
-              className="h-12 min-w-0 flex-1 basis-64"
+              placeholder="Buscar cliente"
+              className="h-12 min-w-0 flex-1 bg-card"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
             {(rol === 'admin' || rol === 'tienda') && (
-              <Button className="h-12 px-6" onClick={() => setCreando(true)}>
-                <UserPlus aria-hidden />
+              <Button className="h-12" onClick={() => setCreando(true)}>
+                <Plus aria-hidden />
                 Nuevo cliente
               </Button>
             )}
           </div>
 
-          {clientes.data === undefined ? (
+          {clientes.data === undefined || (cargando && !buscando) ? (
             clientes.isError ? (
               <ListaError error={clientes.error} reintentar={() => void clientes.refetch()} />
             ) : (
@@ -86,7 +88,8 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
               {rol === 'encargado_taller' && ' Tienda o un administrador puede registrarlo.'}
             </p>
           ) : (
-            <>
+            <section aria-label={buscando ? 'Clientes encontrados' : 'Clientes recientes'} className="space-y-2">
+              {!buscando && <h2 className="text-sm font-medium text-muted-foreground">Clientes recientes</h2>}
               <ul className="space-y-2">
                 {resultados.slice(0, MAX_RESULTADOS).map((c) => (
                   <li key={c.id}>
@@ -101,12 +104,12 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
                   </li>
                 ))}
               </ul>
-              {resultados.length > MAX_RESULTADOS && (
+              {buscando && resultados.length > MAX_RESULTADOS && (
                 <p className="text-sm text-muted-foreground">
                   Hay {resultados.length - MAX_RESULTADOS} más. Escribe para encontrar al cliente.
                 </p>
               )}
-            </>
+            </section>
           )}
         </>
       )}

@@ -1,17 +1,19 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, Ban, ClipboardCheck, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
+import { Ban, ClipboardCheck, Ellipsis, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
+import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
@@ -30,7 +38,7 @@ import { admiteSolicitudes, anticipoFaltante, congeladoParaTienda, puedeCobrar }
 import { sinPrisa } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos, textoONulo } from '@/lib/texto'
-import { AccionesHojaCliente, BotonHojaProduccion } from '@/pages/documentos/botones'
+import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
@@ -114,72 +122,90 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   })
 
   return (
-    <div className="space-y-6">
-      <Button asChild variant="ghost" className="-ml-3 h-11">
-        <Link to="/pedidos">
-          <ArrowLeft aria-hidden />
-          Pedidos
-        </Link>
-      </Button>
-
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-72 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold">{pedido.folio}</h1>
+    <div className="space-y-4 lg:space-y-6">
+      <EncabezadoDetalle
+        volverA="/pedidos"
+        textoVolver="Volver a pedidos"
+        titulo={pedido.folio}
+        insignias={
+          <>
             <InsigniaEstado estado={estado} />
-            <InsigniaPrioridad prioridad={pedido.prioridad} />
+            {pedido.prioridad !== 'normal' && <InsigniaPrioridad prioridad={pedido.prioridad} />}
             {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
-          </div>
-          <p className="text-lg font-medium break-words">
-            {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
-          </p>
+          </>
+        }
+        accion={
+          (puedeCancelar || esAdmin) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="-mr-3 size-12 shrink-0" aria-label="Más acciones">
+                  <Ellipsis className="size-6" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {puedeCancelar && (
+                  <DropdownMenuItem
+                    className="min-h-12 text-base"
+                    disabled={cancelar.isPending}
+                    onSelect={() => setDialogo('cancelar')}
+                  >
+                    <Ban aria-hidden />
+                    Cancelar
+                  </DropdownMenuItem>
+                )}
+                {esAdmin && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    className="min-h-12 text-base"
+                    disabled={eliminar.isPending}
+                    onSelect={() => setDialogo('eliminar')}
+                  >
+                    <Trash2 aria-hidden />
+                    Eliminar
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        }
+      />
+
+      <Card className="gap-1.5 p-4">
+        <p className="text-lg font-medium break-words">
+          {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <FechaCompromiso iso={pedido.fecha_compromiso} cumplido={sinPrisa(estado)} />
           {pedido.clientes?.telefono && (
-            <a href={`tel:${pedido.clientes.telefono}`} className="inline-flex items-center gap-1.5 text-sm hover:underline">
+            <a
+              href={`tel:${pedido.clientes.telefono}`}
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm hover:underline"
+            >
               <Phone className="size-4 text-muted-foreground" aria-hidden />
               {pedido.clientes.telefono}
             </a>
           )}
-          <FechaCompromiso iso={pedido.fecha_compromiso} cumplido={sinPrisa(estado)} className="text-base" />
-          {/* Para cotejar con la Hoja de Producción impresa. */}
+        </div>
+        {/* Para cotejar con la Hoja de Producción impresa. */}
+        <p className="text-sm text-muted-foreground">
+          Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}
+        </p>
+        {pedido.aprobacion_cliente && (
           <p className="text-sm text-muted-foreground">
-            Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}
+            Aprobado{pedido.aprobado_por_nombre && ` por ${pedido.aprobado_por_nombre}`}
+            {pedido.fecha_aprobacion && ` · ${fechaHora(pedido.fecha_aprobacion)}`}
           </p>
-          {pedido.aprobacion_cliente && (
-            <p className="text-sm text-muted-foreground">
-              Aprobado{pedido.aprobado_por_nombre && ` por ${pedido.aprobado_por_nombre}`}
-              {pedido.fecha_aprobacion && ` · ${fechaHora(pedido.fecha_aprobacion)}`}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {estado === 'cotizacion' && (
-            <Button className="h-11" onClick={() => setDialogo('aprobar')}>
-              <ClipboardCheck aria-hidden />
-              Aprobar
-            </Button>
-          )}
-          {puedeCancelar && (
-            <Button variant="outline" className="h-11" disabled={cancelar.isPending} onClick={() => setDialogo('cancelar')}>
-              <Ban aria-hidden />
-              Cancelar
-            </Button>
-          )}
-          {esAdmin && (
-            <Button
-              variant="outline"
-              className="h-11 text-destructive"
-              disabled={eliminar.isPending}
-              onClick={() => setDialogo('eliminar')}
-            >
-              <Trash2 aria-hidden />
-              Eliminar
-            </Button>
-          )}
-        </div>
-      </header>
+        )}
+      </Card>
 
-      <div className="flex flex-wrap items-end gap-4">
-        {puedeCobrar(yo.rol) && <AccionesHojaCliente pedidoId={pedido.id} />}
+      <div role="group" aria-label="Acciones del pedido" className="flex flex-wrap gap-2">
+        {estado === 'cotizacion' && (
+          <Button className="h-11" onClick={() => setDialogo('aprobar')}>
+            <ClipboardCheck aria-hidden />
+            Aprobar
+          </Button>
+        )}
+        {puedeCobrar(yo.rol) && <MenuEnviarCliente pedidoId={pedido.id} corto={estado === 'cotizacion'} />}
         <BotonHojaProduccion pedidoId={pedido.id} />
       </div>
 

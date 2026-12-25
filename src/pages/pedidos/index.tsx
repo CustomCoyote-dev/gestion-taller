@@ -1,4 +1,4 @@
-import { ChevronRight, ClipboardList, ClipboardPlus, Package, SearchX } from 'lucide-react'
+import { ChevronRight, ClipboardList, Package, Plus, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BarraFiltros, opcionesDe, type Filtro } from '@/components/barra-filtros'
@@ -8,11 +8,13 @@ import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { ETIQUETA_ESTADO, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { sinPrisa } from '@/lib/retraso'
 import { pesos, plural, sinAcentos } from '@/lib/texto'
+import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 
 const FILTROS: Filtro<'estado' | 'prioridad'>[] = [
   { clave: 'estado', etiqueta: 'Estado', opciones: opcionesDe(ETIQUETA_ESTADO) },
@@ -24,6 +26,8 @@ export default function PaginaPedidos() {
   const pedidos = usePedidos()
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [creandoCliente, setCreandoCliente] = useState(false)
+  const { rol } = usePerfil()
 
   const buscado = sinAcentos(busqueda.trim())
   const visibles = (pedidos.data ?? []).filter(
@@ -35,9 +39,9 @@ export default function PaginaPedidos() {
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   const botonNuevo = (
-    <Button asChild className="h-11">
+    <Button asChild className="h-11 gap-1 has-[>svg]:px-2.5 max-sm:has-[>svg]:px-2">
       <Link to="/pedidos/nuevo">
-        <ClipboardPlus aria-hidden />
+        <Plus aria-hidden />
         Nuevo pedido
       </Link>
     </Button>
@@ -94,7 +98,24 @@ export default function PaginaPedidos() {
 
   return (
     <div className="space-y-3">
-      <EncabezadoPagina titulo="Pedidos" accion={botonNuevo} />
+      <EncabezadoPagina
+        titulo="Pedidos"
+        accion={
+          <>
+            {(rol === 'admin' || rol === 'tienda') && (
+              <Button
+                variant="outline"
+                className="h-11 gap-1 bg-card has-[>svg]:px-2.5 max-sm:has-[>svg]:px-2"
+                onClick={() => setCreandoCliente(true)}
+              >
+                <Plus aria-hidden />
+                Cliente
+              </Button>
+            )}
+            {botonNuevo}
+          </>
+        }
+      />
       <BarraFiltros
         textoBusqueda="Folio o cliente"
         busqueda={busqueda}
@@ -104,6 +125,7 @@ export default function PaginaPedidos() {
         onCambiar={setFiltros}
       />
       {lista}
+      {creandoCliente && <FormularioCliente cliente={null} onCerrar={() => setCreandoCliente(false)} />}
     </div>
   )
 }

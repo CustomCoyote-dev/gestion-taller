@@ -316,8 +316,8 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
   }
 
   if (paso === 4) {
-    if (!b.fechaCompromiso) return 'Elige la fecha compromiso'
-    if (b.fechaCompromiso < hoy()) return 'La fecha compromiso ya pasó. Elige hoy o una fecha posterior'
+    if (!b.fechaCompromiso) return 'Elige la fecha de entrega'
+    if (b.fechaCompromiso < hoy()) return 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior'
     const { total } = totalesDe(b)
     if (total >= 1e10) return 'El total es demasiado grande. Revisa precios y cantidades'
     if (!esMonto(b.anticipo) || aNumero(b.anticipo) > total) return 'El anticipo requerido no puede ser mayor que el total'

@@ -155,20 +155,24 @@ export default function PaginaNuevoPedido() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Nuevo pedido</h1>
-          <p ref={titulo} tabIndex={-1} className="text-muted-foreground outline-none" aria-live="polite">
-            Paso {b.paso} de 4: {PASOS[b.paso - 1]}
-          </p>
+    <div className="space-y-4 lg:space-y-6">
+      <div>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+          <h1 className="text-xl font-semibold lg:text-2xl">Nuevo pedido</h1>
+          {capturando && !bloqueado && (
+            <Button
+              variant="outline"
+              className="h-11 gap-1 bg-card has-[>svg]:px-2"
+              onClick={() => setConfirmarDescartar(true)}
+            >
+              <RotateCcw aria-hidden />
+              Empezar de nuevo
+            </Button>
+          )}
         </div>
-        {capturando && !bloqueado && (
-          <Button variant="outline" className="h-11" onClick={() => setConfirmarDescartar(true)}>
-            <RotateCcw aria-hidden />
-            Empezar de nuevo
-          </Button>
-        )}
+        <p ref={titulo} tabIndex={-1} className="text-muted-foreground outline-none" aria-live="polite">
+          Paso {b.paso} de 4: {PASOS[b.paso - 1]}
+        </p>
       </div>
 
       <ol className="grid grid-cols-4 gap-2" aria-label="Pasos">
