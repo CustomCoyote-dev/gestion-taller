@@ -34,7 +34,7 @@ export function mensajeCliente(d: DatosCliente): string {
           `Saldo pendiente: ${pesos(m.saldo)}`,
         ]
       : [],
-    [`Fecha de entrega: ${d.fechaCompromiso}`],
+    [`Fecha de entrega: ${d.fechaCompromiso}`, `${d.entrega.titulo}: ${d.entrega.texto}`],
     ['En el PDF adjunto vienen todos los detalles. Cualquier duda, con gusto te atendemos.', TALLER.nombre],
   ]
   return bloques

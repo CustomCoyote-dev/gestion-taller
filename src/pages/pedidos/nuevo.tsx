@@ -21,7 +21,7 @@ import { PasoCliente } from '@/pages/pedidos/paso-cliente'
 import { PasoProductos } from '@/pages/pedidos/paso-productos'
 import { PasoResumen } from '@/pages/pedidos/paso-resumen'
 
-const PASOS = ['Cliente', 'Productos', 'Arte y ubicaciones', 'Resumen y entrega']
+const PASOS = ['Cliente', 'Productos', 'Diseño y ubicaciones', 'Resumen y entrega']
 const CLAVE = ['borrador-pedido']
 
 export type PropsPaso = { b: Borrador; cambiar: (cambios: Partial<Borrador>) => void }

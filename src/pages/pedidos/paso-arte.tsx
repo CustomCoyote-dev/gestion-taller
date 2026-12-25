@@ -50,7 +50,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
       {b.partidas.map((p, i) => {
         const delCliente = disenos.data.filter((d) => d.cliente_id === b.cliente?.id && d.tipo_servicio === p.servicio)
         return (
-          <Card key={p.id} className="gap-4 p-4" role="group" aria-label={`Arte del producto ${i + 1}`}>
+          <Card key={p.id} className="gap-4 p-4" role="group" aria-label={`Diseño del producto ${i + 1}`}>
             <div>
               <h2 className="font-semibold">
                 Producto {i + 1}: {p.tipo}
@@ -90,7 +90,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
 
             <div className="sm:max-w-md">
               <Campo
-                etiqueta="Estado del arte"
+                etiqueta="Estado del diseño"
                 ayuda={
                   arteSugerido(p, disenos.data) === 'listo'
                     ? 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'

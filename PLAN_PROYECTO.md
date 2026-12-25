@@ -32,6 +32,7 @@
 - [x] **Ajuste 2D (Bloque A — Datos y Operación):** Servicio `vinil` (Corte de vinil, sin espejo), Bóveda en solo lectura + descarga vigente para `operario`, Catálogo de fotos de productos + botón directo de cámara, Medidas proporcionales y Mayúsculas automáticas (excepto nombres personalizados) (`834e004`, `008`, `crear-usuario`) — **APROBADO**
 - [x] **Ajuste 2E (Bloque B — Rediseño UX TDAH-friendly y Navegación):** Buscador + Filtros estilo Mercado Libre, Pizarrón con tarjetas limpias (máx. 1 nivel de profundidad) + Lista por fecha / Vista Calendario, quitar descripciones largas y badge "En línea" constante, botones claros con íconos, y barra inferior sin menú "Más" (agrupando Admin en `/ajustes`) (`094a93b`) — **APROBADO**
 - [x] **Ajuste 2F (Pruebas en celular real):** Encabezado móvil sin barra fija, acciones del pedido agrupadas en una fila + menú `⋯`, `+ Cliente` y "Clientes recientes", medidas sin candado, "Fecha de entrega" en app y PDFs, y dirección del QR visible en `/diagnostico` y en la Hoja de Producción — **PENDIENTE DE REVISIÓN**
+- [x] **Ajuste 2G (Revisión de Nelson en cuaderno):** Entrega en tienda o por envío en cada pedido, ubicación en lista con "Otra", "Diseño" en lugar de "Arte", IVA 16% u 8% y prendas con nombre al levantar el pedido. Migración `009` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -140,3 +141,25 @@
 3. La medida sugerida (`Prop. (~6.7)`) se muestra desde 640 px; en celular no cabe y dice `Prop.`.
 4. En Modo Taller, `Terminar` aparece hasta que el trabajo está en proceso; antes se veía deshabilitado.
 5. La prioridad "Normal" ya no se muestra en el detalle del pedido ni del trabajo, igual que en las tarjetas.
+
+---
+
+## Entrega del Ajuste 2G — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+- **Entrega:** se quitó "Dirección de entrega" del cliente. En el Paso 4 se elige `En tienda` (con su sucursal) o `Envío` (quién recibe, teléfono, dirección e indicaciones; solo la dirección es obligatoria). Se corrige en `/pedidos/:id` hasta que el pedido se entrega o se cancela, y queda en la bitácora. También sale en el PDF y en el mensaje del cliente.
+- **Ubicación:** lista desplegable según el producto, con `Otra…` para escribirla.
+- **"Diseño" en lugar de "Arte"** en toda la app. La columna SQL `estado_arte` no cambió.
+- **IVA:** `Sin IVA`, `16%` u `8%` en el asistente y en `Editar precios`. El PDF muestra la tasa.
+- **Prendas con nombre:** casilla "Algunas prendas llevan nombre" bajo las tallas del Paso 2. Cada nombre elige su talla entre las capturadas, con conteo "2 con nombre · 3 sin nombre". El botón del pedido dice `Prendas con nombre` o `Con nombre: 2 de 5` y abre el mismo editor.
+- **Productos nuevos:** Playera, Playera polo y Chaleco.
+- **Migración `009_entrega_e_iva.sql`:** tabla `pedidos_entrega` (1:1, con RLS), `pedido_abierto()`, `tasa_iva()` y `editar_partida()` con la tasa del pedido. No cambia ni borra datos.
+- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, con los cuatro roles y `anon`. Chromium a 360, 390 y 1280 px con datos simulados: 81 combinaciones de rol, ruta y ancho sin desbordes.
+
+### Decisiones por validar (2G)
+
+1. La entrega va en su propia tabla y no en `pedidos`: el operario puede leer sus pedidos, y así no recibe domicilios ni teléfonos.
+2. `tienda` puede corregir la entrega aunque el pedido esté en producción: no cambia lo que se fabrica ni la versión de la orden.
+3. La tasa de IVA se deduce de los importes guardados. Los pedidos anteriores no necesitan conversión.
+4. Las direcciones ya guardadas en clientes se conservan: se proponen al elegir `Envío`, y el PDF de un pedido anterior la sigue usando.
+5. Si hay más nombres que piezas, o falta una talla, se avisa pero se permite guardar.
+6. Las sucursales de tipo "Taller" no aparecen para recoger, salvo que no haya otra.

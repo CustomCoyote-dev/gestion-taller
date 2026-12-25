@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
 import { coincideCliente, nombreCliente, useClientes, useClientesRecientes } from '@/hooks/use-clientes'
 import { useSucursales } from '@/hooks/use-sucursales'
+import { entregaNueva } from '@/lib/entrega'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import type { Cliente } from '@/types/database'
@@ -26,8 +27,9 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
   function elegir(cliente: Cliente) {
     cambiar({
       cliente,
-      // Los diseños son de cada cliente: los elegidos antes ya no aplican.
+      // Los diseños y los datos de envío son de cada cliente: los de antes ya no aplican.
       ...(cliente.id !== b.cliente?.id && {
+        entrega: entregaNueva(),
         partidas: b.partidas.map((p) => ({
           ...p,
           estadoArte: null,

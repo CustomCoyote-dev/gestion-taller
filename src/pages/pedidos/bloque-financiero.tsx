@@ -4,7 +4,6 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
-import { Casilla } from '@/components/casilla'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
@@ -25,9 +24,10 @@ import { usePerfil } from '@/contexts/auth-context'
 import { usePagos, useRefrescarPedido, type PagoConAutor, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_METODO_PAGO } from '@/lib/etiquetas'
-import { aNumero, calcularTotales, puedeCobrar, redondear, subtotalPartida } from '@/lib/pedidos'
+import { aNumero, calcularTotales, puedeCobrar, redondear, subtotalPartida, tasaIvaDe } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos, plural, textoONulo } from '@/lib/texto'
+import { SelectorIva } from '@/pages/pedidos/selector-iva'
 import type { MetodoPago } from '@/types/database'
 
 export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle; congelado: boolean }) {
@@ -61,7 +61,7 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
         {f ? (
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Dato etiqueta="Subtotal" valor={f.subtotal} />
-            <Dato etiqueta="IVA" valor={f.iva} />
+            <Dato etiqueta={tasaIvaDe(f) ? `IVA (${tasaIvaDe(f)}%)` : 'IVA'} valor={f.iva} />
             <Dato etiqueta="Total" valor={f.total} fuerte />
             <Dato etiqueta="Anticipo requerido" valor={f.anticipo_requerido} />
             <Dato etiqueta="Pagado" valor={f.anticipo_pagado} />
@@ -263,7 +263,7 @@ function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const [precios, setPrecios] = useState<Record<string, string>>(() =>
     Object.fromEntries(pedido.partidas_pedido.map((p) => [p.id, p.partidas_precios ? String(p.partidas_precios.precio_unitario) : ''])),
   )
-  const [conIva, setConIva] = useState((f?.iva ?? 0) > 0)
+  const [tasa, setTasa] = useState(() => tasaIvaDe(f))
   const [anticipo, setAnticipo] = useState(f?.anticipo_requerido ? String(f.anticipo_requerido) : '')
 
   const filas = pedido.partidas_pedido.map((p) => {
@@ -272,7 +272,7 @@ function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   })
   const totales = calcularTotales(
     filas.map((x) => x.subtotal_partida),
-    conIva,
+    tasa,
   )
 
   const guardar = useMutation({
@@ -323,7 +323,7 @@ function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
               )}
             </Campo>
           ))}
-          <Casilla etiqueta="Incluir IVA (16%)" marcada={conIva} onCambiar={setConIva} />
+          <SelectorIva valor={tasa} onCambiar={setTasa} />
           <Campo etiqueta="Anticipo requerido ($)">
             {(a) => <CampoNumero {...a} value={anticipo} onValor={setAnticipo} />}
           </Campo>

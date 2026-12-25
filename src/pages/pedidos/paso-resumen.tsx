@@ -21,8 +21,11 @@ import {
   totalesDe,
   totalPiezas,
 } from '@/lib/pedidos'
+import { filasUsadas } from '@/lib/nombres'
 import { pesos, plural } from '@/lib/texto'
+import { CamposEntrega } from '@/pages/pedidos/campos-entrega'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
+import { SelectorIva } from '@/pages/pedidos/selector-iva'
 import type { MetodoPago, Prioridad } from '@/types/database'
 
 export function PasoResumen({ b, cambiar }: PropsPaso) {
@@ -47,6 +50,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
                 <p className="text-sm break-words text-muted-foreground">
                   {p.ubicaciones.map((u) => u.ubicacion.trim()).join(', ')}
                 </p>
+                {p.conNombres && <p className="text-sm">{plural(filasUsadas(p.nombres).length, 'pieza')} con nombre</p>}
                 <SemaforoDual arte={estadoArteDe(p, disenos)} piezas={estadoPiezasDe(p)} />
               </div>
               {cobra && <p className="font-medium">{pesos(subtotalPartida(aNumero(p.precio), totalPiezas(p)))}</p>}
@@ -88,18 +92,24 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
             )}
           </Campo>
         </div>
+        <CamposEntrega
+          valor={b.entrega}
+          cliente={b.cliente}
+          sucursalSugerida={b.sucursalOrigenId || null}
+          onCambiar={(cambios) => cambiar({ entrega: { ...b.entrega, ...cambios } })}
+        />
       </Card>
 
       {cobra ? (
         <Card className="gap-4 p-4">
           <h2 className="font-semibold">Presupuesto</h2>
-          <Casilla etiqueta="Incluir IVA (16%)" marcada={b.iva} onCambiar={(marcada) => cambiar({ iva: marcada })} />
+          <SelectorIva valor={b.iva} onCambiar={(iva) => cambiar({ iva })} />
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <dt className="text-muted-foreground">Subtotal</dt>
             <dd className="text-right">{pesos(subtotal)}</dd>
-            {b.iva && (
+            {b.iva > 0 && (
               <>
-                <dt className="text-muted-foreground">IVA</dt>
+                <dt className="text-muted-foreground">IVA ({b.iva}%)</dt>
                 <dd className="text-right">{pesos(iva)}</dd>
               </>
             )}

@@ -193,7 +193,7 @@ function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: Pa
     onSuccess: async ({ estado, promovido }) => {
       toast.success(
         promovido
-          ? `Arte y piezas en verde: ${pedido.folio} pasó a “${ETIQUETA_ESTADO[estado]}”`
+          ? `Diseño y piezas en verde: ${pedido.folio} pasó a “${ETIQUETA_ESTADO[estado]}”`
           : `Semáforos actualizados en ${pedido.folio}`,
       )
       // Primero llega lo guardado: así el valor anterior no parpadea.
@@ -214,7 +214,7 @@ function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: Pa
     >
       <fieldset disabled={guardar.isPending} className="min-w-0 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Campo etiqueta="Arte">
+          <Campo etiqueta="Diseño">
             {(a) => (
               <NativeSelect {...a} className="h-11" value={arte} onChange={(e) => cambiar({ arte: e.target.value as EstadoArte })}>
                 {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
@@ -463,7 +463,7 @@ function GestionPedido({ pedido, onEntregado }: { pedido: PedidoPizarron; onEntr
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Pasará solo a “{ETIQUETA_ESTADO.listo_para_producir}” cuando un producto tenga arte y piezas en verde.
+          Pasará solo a “{ETIQUETA_ESTADO.listo_para_producir}” cuando un producto tenga diseño y piezas en verde.
         </p>
       )}
     </div>

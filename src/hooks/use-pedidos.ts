@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
 import type { EnvioPonchador } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
@@ -72,7 +73,12 @@ export type PartidaDetalle = PartidaPedido & {
 }
 
 export type PedidoDetalle = Pedido & {
-  clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'credito_autorizado'> | null
+  clientes: Pick<
+    Cliente,
+    'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'direccion_entrega' | 'credito_autorizado'
+  > | null
+  /** `null`: pedido anterior a la entrega por pedido. */
+  pedidos_entrega: EntregaConSucursal | null
   pedidos_financiero: PedidoFinanciero | null
   partidas_pedido: PartidaDetalle[]
 }
@@ -89,7 +95,8 @@ export function usePedido(id: string) {
         .from('pedidos')
         .select(
           `*,
-           clientes(nombre_contacto, nombre_empresa, telefono, credito_autorizado),
+           clientes(nombre_contacto, nombre_empresa, telefono, direccion_entrega, credito_autorizado),
+           pedidos_entrega(*, sucursales(nombre, direccion)),
            pedidos_financiero(*),
            partidas_pedido(*,
              partidas_precios(*),

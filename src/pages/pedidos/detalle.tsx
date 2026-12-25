@@ -41,6 +41,7 @@ import { fechaHora, pesos, textoONulo } from '@/lib/texto'
 import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
+import { EntregaPedido } from '@/pages/pedidos/editar-entrega'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
 import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
 import { TarjetaPartida } from '@/pages/pedidos/tarjeta-partida'
@@ -186,6 +187,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
             </a>
           )}
         </div>
+        <EntregaPedido pedido={pedido} />
         {/* Para cotejar con la Hoja de Producción impresa. */}
         <p className="text-sm text-muted-foreground">
           Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}

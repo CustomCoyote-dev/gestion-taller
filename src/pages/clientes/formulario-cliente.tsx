@@ -37,7 +37,6 @@ export function FormularioCliente({
   const [empresa, setEmpresa] = useState(cliente?.nombre_empresa ?? '')
   const [telefono, setTelefono] = useState(cliente?.telefono ?? '')
   const [correo, setCorreo] = useState(cliente?.correo ?? '')
-  const [direccion, setDireccion] = useState(cliente?.direccion_entrega ?? '')
   const [notas, setNotas] = useState(cliente?.notas_generales ?? '')
   const [factura, setFactura] = useState(cliente?.requiere_factura ?? false)
   const [credito, setCredito] = useState(cliente?.credito_autorizado ?? false)
@@ -49,7 +48,6 @@ export function FormularioCliente({
         nombre_empresa: textoONulo(empresa),
         telefono: textoONulo(telefono),
         correo: textoONulo(correo),
-        direccion_entrega: textoONulo(direccion),
         notas_generales: textoONulo(notas),
         requiere_factura: factura,
         // Solo admin lo envía: trg_seguridad_clientes rechaza a los demás.
@@ -132,9 +130,6 @@ export function FormularioCliente({
               )}
             </Campo>
           </div>
-          <Campo etiqueta="Dirección de entrega">
-            {(a) => <Textarea {...a} value={direccion} onChange={(e) => setDireccion(e.target.value)} />}
-          </Campo>
           <Campo etiqueta="Notas generales">
             {(a) => <Textarea {...a} value={notas} onChange={(e) => setNotas(e.target.value)} />}
           </Campo>

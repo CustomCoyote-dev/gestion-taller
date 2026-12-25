@@ -1,4 +1,6 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
+import { entregaNueva, problemaEntrega, type EntregaBorrador } from '@/lib/entrega'
+import { filasUsadas, LISTA_SIN_AGREGAR, problemaNombres, type FilaNombre } from '@/lib/nombres'
 import { enMayusculas } from '@/lib/texto'
 import type {
   Cliente,
@@ -14,7 +16,18 @@ import type {
   UnidadMedida,
 } from '@/types/database'
 
-export const TIPOS_PRODUCTO = ['Gorra', 'Camisa', 'Chamarra', 'Termo', 'Llavero', 'Destapador', 'Otro'] as const
+export const TIPOS_PRODUCTO = [
+  'Gorra',
+  'Camisa',
+  'Playera',
+  'Playera polo',
+  'Chamarra',
+  'Chaleco',
+  'Termo',
+  'Llavero',
+  'Destapador',
+  'Otro',
+] as const
 export const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const
 export type Talla = (typeof TALLAS)[number]
 
@@ -23,6 +36,9 @@ export type TipoProducto = (typeof TIPOS_PRODUCTO)[number]
 const UBICACIONES_SUGERIDAS: Record<Exclude<TipoProducto, 'Otro'>, string[]> = {
   Gorra: ['Frente', 'Lateral izquierdo', 'Lateral derecho', 'Trasera', 'Visera'],
   Camisa: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello'],
+  Playera: ['Pecho izquierdo', 'Pecho derecho', 'Pecho centro', 'Espalda', 'Manga izquierda', 'Manga derecha'],
+  'Playera polo': ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello'],
+  Chaleco: ['Pecho izquierdo', 'Pecho derecho', 'Espalda'],
   Chamarra: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha'],
   Termo: ['Frente', 'Reverso', 'Lateral', 'Tapa', '360° (alrededor)'],
   Llavero: ['Frente', 'Reverso'],
@@ -36,14 +52,22 @@ const UBICACIONES_GENERALES: Record<Servicio, string[]> = {
   vinil: ['Frente', 'Reverso', 'Espalda', 'Pecho izquierdo', 'Pecho derecho', 'Manga izquierda', 'Manga derecha', 'Lateral'],
 }
 
-/** Solo son sugerencias: siempre se puede escribir otra ubicación. */
+/** Las comunes de cada producto. Para lo demás, la lista ofrece “Otra”. */
 export function ubicacionesSugeridas(tipo: string, servicio: Servicio): string[] {
   return tipo in UBICACIONES_SUGERIDAS
     ? UBICACIONES_SUGERIDAS[tipo as keyof typeof UBICACIONES_SUGERIDAS]
     : UBICACIONES_GENERALES[servicio]
 }
 
-const TASA_IVA = 0.16
+/** Porcentaje de IVA. 8%: región fronteriza. */
+export const TASAS_IVA = [0, 16, 8] as const
+export type TasaIva = (typeof TASAS_IVA)[number]
+
+/** Se deduce de los importes guardados, igual que `tasa_iva` en la base. */
+export function tasaIvaDe(f: { subtotal: number; iva: number } | null | undefined): TasaIva {
+  if (!f || f.iva <= 0) return 0
+  return f.iva < f.subtotal * 0.12 ? 8 : 16
+}
 
 /** encargado_taller solo lee precios, y no puede leer abonos (RLS). */
 export function puedeCobrar(rol: Rol) {
@@ -106,6 +130,11 @@ export type PartidaBorrador = CantidadesBorrador & {
   /** `null`: se usa el sugerido. */
   estadoPiezas: EstadoPiezas | null
   piezasRecibidas: string
+  /** Solo cuentan si `conNombres`: al desmarcar la casilla no se pierde lo escrito. */
+  conNombres: boolean
+  nombres: FilaNombre[]
+  /** Lista pegada que todavía no se agrega. */
+  nombresPegados: string
   precio: string
   /** `null`: se usa el sugerido. */
   estadoArte: EstadoArte | null
@@ -119,8 +148,9 @@ export type Borrador = {
   sucursalProduccionId: string
   partidas: PartidaBorrador[]
   fechaCompromiso: string
+  entrega: EntregaBorrador
   prioridad: Prioridad
-  iva: boolean
+  iva: TasaIva
   anticipo: string
   abono: { activo: boolean; monto: string; metodo: MetodoPago; referencia: string }
   aprobadoPor: string
@@ -149,6 +179,9 @@ export function partidaNueva(): PartidaBorrador {
     modo: 'tallas',
     filas: [filaNueva()],
     cantidadUnica: '',
+    conNombres: false,
+    nombres: [],
+    nombresPegados: '',
     precio: '',
     estadoArte: null,
     ubicaciones: [ubicacionNueva()],
@@ -163,8 +196,9 @@ export function borradorNuevo(sucursalId: string | null): Borrador {
     sucursalProduccionId: sucursalId ?? '',
     partidas: [partidaNueva()],
     fechaCompromiso: '',
+    entrega: entregaNueva(),
     prioridad: 'normal',
-    iva: false,
+    iva: 0,
     anticipo: '',
     abono: { activo: false, monto: '', metodo: 'efectivo', referencia: '' },
     aprobadoPor: '',
@@ -203,9 +237,9 @@ export function subtotalPartida(precio: number, piezas: number) {
   return redondear(redondear(precio) * piezas)
 }
 
-export function calcularTotales(subtotales: number[], conIva: boolean) {
+export function calcularTotales(subtotales: number[], tasa: TasaIva) {
   const subtotal = redondear(subtotales.reduce((a, b) => a + b, 0))
-  const iva = conIva ? redondear(subtotal * TASA_IVA) : 0
+  const iva = redondear((subtotal * tasa) / 100)
   return { subtotal, iva, total: redondear(subtotal + iva) }
 }
 
@@ -276,7 +310,7 @@ export function problemaCantidades(p: CantidadesBorrador): string | null {
 
 export function problemaUbicaciones(ubicaciones: UbicacionBorrador[]): string | null {
   if (ubicaciones.length === 0) return 'agrega al menos una ubicación'
-  if (ubicaciones.some((u) => !u.ubicacion.trim())) return 'escribe dónde va cada diseño'
+  if (ubicaciones.some((u) => !u.ubicacion.trim())) return 'elige dónde va cada diseño'
   if (ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
     return 'las medidas deben ser mayores que cero'
   }
@@ -303,6 +337,12 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
           return `${cual}: las piezas recibidas deben ser entre 1 y ${total - 1}`
         }
       }
+      if (p.conNombres) {
+        if (p.nombresPegados.trim()) return `${cual}: ${LISTA_SIN_AGREGAR}`
+        if (filasUsadas(p.nombres).length === 0) return `${cual}: escribe al menos un nombre, o desmarca la casilla`
+        const nombres = problemaNombres(p.nombres)
+        if (nombres) return `${cual}: ${nombres}`
+      }
       if (!esMonto(p.precio)) return `${cual}: revisa el precio unitario`
     }
   }
@@ -318,6 +358,8 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
   if (paso === 4) {
     if (!b.fechaCompromiso) return 'Elige la fecha de entrega'
     if (b.fechaCompromiso < hoy()) return 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior'
+    const entrega = problemaEntrega(b.entrega)
+    if (entrega) return entrega
     const { total } = totalesDe(b)
     if (total >= 1e10) return 'El total es demasiado grande. Revisa precios y cantidades'
     if (!esMonto(b.anticipo) || aNumero(b.anticipo) > total) return 'El anticipo requerido no puede ser mayor que el total'

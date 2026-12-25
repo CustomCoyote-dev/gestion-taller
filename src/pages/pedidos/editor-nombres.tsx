@@ -1,0 +1,159 @@
+import { ListPlus, Plus, Trash2 } from 'lucide-react'
+import { Campo } from '@/components/campo'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  avisosNombres,
+  completarColor,
+  esDelGrupo,
+  filaNombre,
+  filasUsadas,
+  leerPegado,
+  textoGrupo,
+  type FilaNombre,
+  type GrupoPiezas,
+} from '@/lib/nombres'
+
+/** Un renglón por prenda con nombre: el nombre y su talla, de entre las que se capturaron. */
+export function EditorNombres({
+  filas,
+  grupos,
+  piezas,
+  pegado,
+  onCambiar,
+}: {
+  filas: FilaNombre[]
+  /** Vacío: cantidad única, no hay talla que elegir. */
+  grupos: GrupoPiezas[]
+  piezas: number
+  /** Lo pegado que todavía no se agrega. */
+  pegado: string
+  /** Un solo aviso por acción: dos seguidos partirían del mismo borrador y se perdería el primero. */
+  onCambiar: (cambios: { filas?: FilaNombre[]; pegado?: string }) => void
+}) {
+  const nombres = filasUsadas(filas).length
+  const cambiarFila = (id: string, cambios: Partial<FilaNombre>) =>
+    onCambiar({ filas: filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)) })
+
+  return (
+    <div className="space-y-3">
+      <ul className="space-y-2">
+        {filas.map((f, i) => (
+          <li key={f.id} className="flex items-center gap-2">
+            <span className="w-5 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{i + 1}</span>
+            <Input
+              aria-label={`Nombre ${i + 1}`}
+              placeholder="Nombre"
+              autoComplete="off"
+              className="h-11 min-w-0 flex-1"
+              value={f.texto}
+              onChange={(e) => cambiarFila(f.id, { texto: e.target.value })}
+            />
+            {(grupos.length > 0 || f.talla || f.color) && (
+              <div className="w-24 shrink-0 sm:w-44">
+                <SelectorGrupo fila={f} numero={i + 1} filas={filas} grupos={grupos} onCambiar={(c) => cambiarFila(f.id, c)} />
+              </div>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              className="size-11 shrink-0 text-destructive"
+              aria-label={`Quitar nombre ${i + 1}`}
+              onClick={() => onCambiar({ filas: filas.filter((x) => x.id !== f.id) })}
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar({ filas: [...filas, filaNombre()] })}>
+        <Plus aria-hidden />
+        Agregar otro nombre
+      </Button>
+
+      <details className="rounded-md border px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Pegar una lista completa</summary>
+        <div className="space-y-3 pb-3">
+          <Campo
+            etiqueta="Una persona por renglón"
+            ayuda="Solo el nombre, o “nombre, talla, color”. También puedes copiar tres columnas de Excel."
+          >
+            {(a) => (
+              <Textarea
+                {...a}
+                className="min-h-28"
+                placeholder={'Ana López, S\nBeto Ruiz, L'}
+                value={pegado}
+                onChange={(e) => onCambiar({ pegado: e.target.value })}
+              />
+            )}
+          </Campo>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            disabled={!pegado.trim()}
+            onClick={() =>
+              onCambiar({ filas: [...filasUsadas(filas), ...completarColor(leerPegado(pegado), grupos)], pegado: '' })
+            }
+          >
+            <ListPlus aria-hidden />
+            Agregar a la lista
+          </Button>
+        </div>
+      </details>
+
+      <p className="font-medium" aria-live="polite">
+        {nombres} con nombre · {Math.max(piezas - nombres, 0)} sin nombre
+      </p>
+      {avisosNombres(filas, grupos, piezas).map((aviso) => (
+        <p key={aviso} className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {aviso}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+function SelectorGrupo({
+  fila: f,
+  numero,
+  filas,
+  grupos,
+  onCambiar,
+}: {
+  fila: FilaNombre
+  numero: number
+  filas: FilaNombre[]
+  grupos: GrupoPiezas[]
+  onCambiar: (cambios: Pick<FilaNombre, 'talla' | 'color'>) => void
+}) {
+  const elegido = grupos.findIndex((g) => esDelGrupo(f, g))
+  // Una talla escrita antes que ya no está en el pedido se conserva hasta que elijan otra.
+  const ajena = elegido < 0 && (f.talla || f.color) ? [f.talla, f.color].filter(Boolean).join(' · ') : null
+  return (
+    <NativeSelect
+      aria-label={`Talla del nombre ${numero}`}
+      className="h-11"
+      value={elegido >= 0 ? String(elegido) : ajena ? 'ajena' : ''}
+      onChange={(e) => {
+        const g = grupos[Number(e.target.value)]
+        onCambiar(e.target.value !== '' && g ? { talla: g.talla, color: g.color } : { talla: '', color: '' })
+      }}
+    >
+      <NativeSelectOption value="">Talla</NativeSelectOption>
+      {ajena && <NativeSelectOption value="ajena">{ajena} (no está en el pedido)</NativeSelectOption>}
+      {grupos.map((g, i) => {
+        const libres = g.piezas - filas.filter((x) => esDelGrupo(x, g)).length
+        return (
+          <NativeSelectOption key={i} value={i} disabled={libres <= 0 && i !== elegido}>
+            {textoGrupo(g, grupos)}
+            {i !== elegido && (libres > 0 ? ` (${libres === 1 ? 'queda 1' : `quedan ${libres}`})` : ' (completa)')}
+          </NativeSelectOption>
+        )
+      })}
+    </NativeSelect>
+  )
+}

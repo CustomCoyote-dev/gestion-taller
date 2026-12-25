@@ -40,7 +40,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
             <Dato nombre="Fecha de entrega">
               <Text style={e.negrita}>{d.fechaCompromiso}</Text>
             </Dato>
-            <Dato nombre="Dirección de entrega">{c.direccionEntrega ?? 'Por definir'}</Dato>
+            <Dato nombre={d.entrega.titulo}>{d.entrega.texto}</Dato>
           </View>
         </View>
 
@@ -89,7 +89,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
           {m ? (
             <>
               <Monto nombre="Subtotal" valor={m.subtotal} />
-              {m.iva > 0 && <Monto nombre="IVA" valor={m.iva} />}
+              {m.iva > 0 && <Monto nombre={`IVA (${m.tasaIva}%)`} valor={m.iva} />}
               <Monto nombre="Total" valor={m.total} fuerte />
               <Monto nombre="Anticipo requerido" valor={m.anticipoRequerido} />
               <Monto nombre="Pagado" valor={m.pagado} />

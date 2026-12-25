@@ -1,4 +1,5 @@
-import type { NombreLista } from '@/types/database'
+import { enMayusculas } from '@/lib/texto'
+import type { MatrizTallasColores, NombreLista } from '@/types/database'
 
 /** Un renglón en pantalla. Vacío es texto vacío, no `null`. */
 export type FilaNombre = { id: string; texto: string; talla: string; color: string }
@@ -16,6 +17,59 @@ export function leerPegado(texto: string): FilaNombre[] {
       const [nombre = '', talla = '', color = ''] = linea.split(linea.includes('\t') ? '\t' : ',').map((x) => x.trim())
       return filaNombre({ texto: nombre, talla, color })
     })
+}
+
+export const LISTA_SIN_AGREGAR = 'Todavía no agregas la lista que pegaste. Presiona “Agregar a la lista” o bórrala'
+
+/** Las piezas de una talla y color que se capturaron. */
+export type GrupoPiezas = { talla: string; color: string; piezas: number }
+
+/** Vacío si el producto se capturó como cantidad única. */
+export function gruposDe(matriz: MatrizTallasColores | null): GrupoPiezas[] {
+  if (!Array.isArray(matriz)) return []
+  return matriz.flatMap(({ color, ...tallas }) =>
+    Object.entries(tallas)
+      .filter(([, n]) => Number(n) > 0)
+      .map(([talla, n]) => ({ talla, color: enMayusculas(String(color ?? '')), piezas: Number(n) })),
+  )
+}
+
+export const esDelGrupo = (f: FilaNombre, g: GrupoPiezas) => enMayusculas(f.talla) === g.talla && enMayusculas(f.color) === g.color
+
+/** Quien pega solo la talla no tiene que repetir el color si solo hay uno en esa talla. */
+export function completarColor(filas: FilaNombre[], grupos: GrupoPiezas[]): FilaNombre[] {
+  return filas.map((f) => {
+    if (!f.talla || f.color) return f
+    const posibles = grupos.filter((g) => g.talla === enMayusculas(f.talla))
+    return posibles.length === 1 ? { ...f, talla: posibles[0].talla, color: posibles[0].color } : f
+  })
+}
+
+/** Lo que conviene revisar antes de guardar. No impide hacerlo. */
+export function avisosNombres(filas: FilaNombre[], grupos: GrupoPiezas[], piezas: number): string[] {
+  const usadas = filasUsadas(filas)
+  const avisos: string[] = []
+  if (usadas.length > piezas) avisos.push('Hay más nombres que piezas. Revisa la lista o la cantidad del producto.')
+  if (grupos.length === 0) return avisos
+  const excedidos = grupos.filter((g) => usadas.filter((f) => esDelGrupo(f, g)).length > g.piezas)
+  if (excedidos.length > 0) avisos.push(`Más nombres que piezas en: ${excedidos.map((g) => textoGrupo(g, grupos)).join(', ')}.`)
+  const sinTalla = usadas.filter((f) => !grupos.some((g) => esDelGrupo(f, g))).length
+  if (sinTalla > 0) avisos.push(`${sinTalla === 1 ? 'Falta elegir la talla de 1 nombre' : `Falta elegir la talla de ${sinTalla} nombres`}.`)
+  return avisos
+}
+
+/** El color solo se menciona si hay más de uno. */
+export function textoGrupo(g: GrupoPiezas, grupos: GrupoPiezas[]) {
+  return grupos.some((x) => x.color !== g.color) ? `${g.talla} · ${g.color}` : g.talla
+}
+
+/** Como se guarda. El nombre va tal cual se escribió. */
+export function listaNombres(filas: FilaNombre[]): NombreLista[] {
+  return filasUsadas(filas).map((f) => ({
+    texto: f.texto.trim(),
+    talla: enMayusculas(f.talla) || null,
+    color: enMayusculas(f.color) || null,
+  }))
 }
 
 /** Los renglones totalmente vacíos no cuentan. */

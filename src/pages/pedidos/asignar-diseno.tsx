@@ -159,7 +159,7 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
 
             {cambio && partida.estado_arte === 'listo' && !vigente?.archivo_produccion_path && (
               <Aviso>
-                El semáforo de arte dice “Listo”, pero este diseño no tiene archivo de producción. Hay que actualizar el
+                El semáforo de diseño dice “Listo”, pero este diseño no tiene archivo de producción. Hay que actualizar el
                 semáforo en el Pizarrón.
               </Aviso>
             )}

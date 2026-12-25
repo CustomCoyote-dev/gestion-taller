@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Mail, MapPin, Palette, Pencil, Phone, SearchX, StickyNote, Trash2, UserPlus, Users } from 'lucide-react'
+import { Mail, Palette, Pencil, Phone, SearchX, StickyNote, Trash2, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -111,12 +111,6 @@ export default function PaginaClientes() {
                       </a>
                     )}
                   </div>
-                  {c.direccion_entrega && (
-                    <p className="flex gap-1.5 text-sm text-muted-foreground">
-                      <MapPin className="mt-0.5 size-4 shrink-0" aria-label="Dirección de entrega" />
-                      <span className="min-w-0 break-words whitespace-pre-line">{c.direccion_entrega}</span>
-                    </p>
-                  )}
                   {c.notas_generales && (
                     <p className="flex gap-1.5 text-sm text-muted-foreground">
                       <StickyNote className="mt-0.5 size-4 shrink-0" aria-label="Notas" />

@@ -61,7 +61,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
   const cliente = clientes.data?.[pedido.id]
   const enOperacion = (ESTADOS_OPERATIVOS as readonly string[]).includes(pedido.estado_general)
   const pendientes = [
-    t.estado_arte !== 'listo' && `arte (${ETIQUETA_ARTE[t.estado_arte].toLowerCase()})`,
+    t.estado_arte !== 'listo' && `diseño (${ETIQUETA_ARTE[t.estado_arte].toLowerCase()})`,
     t.estado_piezas !== 'completo_en_taller' && `piezas (${ETIQUETA_PIEZAS[t.estado_piezas].toLowerCase()})`,
   ].filter(Boolean)
 

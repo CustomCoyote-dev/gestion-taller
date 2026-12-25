@@ -90,18 +90,19 @@ export type DatosCliente = {
   sucursal: { direccion: string | null; telefono: string | null }
   emitidoEn: string
   fechaCompromiso: string
+  entrega: { titulo: string; texto: string }
   cliente: {
     nombre: string
     empresa: string | null
     telefono: string | null
     correo: string | null
-    direccionEntrega: string | null
   }
   partidas: (Producto & { precio: { unitario: number; importe: number } | null; ubicaciones: Ubicacion[] })[]
   /** `null`: el pedido aún no tiene precios capturados. */
   montos: {
     subtotal: number
     iva: number
+    tasaIva: number
     total: number
     anticipoRequerido: number
     pagado: number

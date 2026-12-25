@@ -188,7 +188,7 @@ export async function actualizarSemaforos(
       pedido_id: pedido.id,
       usuario_id: usuarioId,
       tipo_evento: 'cambio_estado',
-      mensaje: `Arte y piezas en verde. El pedido pasó a “${ETIQUETA_ESTADO[estado]}”.`,
+      mensaje: `Diseño y piezas en verde. El pedido pasó a “${ETIQUETA_ESTADO[estado]}”.`,
       datos_anteriores: { estado_general: antes },
       datos_nuevos: { estado_general: estado, partida_id: partidaId },
     })

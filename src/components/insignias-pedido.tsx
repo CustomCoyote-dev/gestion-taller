@@ -89,7 +89,7 @@ export function InsigniaProduccion({ estado }: { estado: EstadoProduccion }) {
 export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: EstadoPiezas }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <InsigniaLuz luz={LUZ_ARTE[arte]} texto={`Arte: ${ETIQUETA_ARTE[arte]}`} />
+      <InsigniaLuz luz={LUZ_ARTE[arte]} texto={`Diseño: ${ETIQUETA_ARTE[arte]}`} />
       <InsigniaLuz luz={LUZ_PIEZAS[piezas]} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
     </div>
   )
@@ -103,7 +103,7 @@ export function SemaforoPedido({ partidas }: { partidas: { estado_arte: EstadoAr
   if (partidas.length === 0) return null
   const peor = (luces: Luz[]) => PEOR.find((l) => luces.includes(l))!
   const luces = [
-    { nombre: 'Arte', luz: peor(partidas.map((p) => LUZ_ARTE[p.estado_arte])) },
+    { nombre: 'Diseño', luz: peor(partidas.map((p) => LUZ_ARTE[p.estado_arte])) },
     { nombre: 'Piezas', luz: peor(partidas.map((p) => LUZ_PIEZAS[p.estado_piezas])) },
   ]
   return (

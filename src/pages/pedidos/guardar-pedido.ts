@@ -1,6 +1,8 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { subirFotoPartida } from '@/lib/archivos'
+import { filaEntrega } from '@/lib/entrega'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { listaNombres } from '@/lib/nombres'
 import {
   aNumero,
   estadoArteDe,
@@ -29,6 +31,7 @@ export type PlanPedido = {
   pedido: Tablas['pedidos']['Insert'] & { id: string }
   partidas: Tablas['partidas_pedido']['Insert'][]
   ubicaciones: Tablas['ubicaciones_partida']['Insert'][]
+  entrega: Tablas['pedidos_entrega']['Insert']
   precios: Tablas['partidas_precios']['Insert'][]
   financiero: Tablas['pedidos_financiero']['Insert'] | null
   pago: Tablas['pagos_pedido']['Insert'] | null
@@ -85,6 +88,7 @@ export async function prepararPedido(
         foto_producto_path: fotos[i],
         matriz_tallas_colores: matrizDe(p),
         cantidad_total_piezas: piezas,
+        lista_personalizacion: p.conNombres ? listaNombres(p.nombres) : null,
         origen_mercancia: p.origen,
         estado_piezas: estadoPiezas,
         cantidad_piezas_recibidas:
@@ -109,6 +113,7 @@ export async function prepararPedido(
         }
       })
     }),
+    entrega: filaEntrega(pedidoId, b.entrega),
     precios: cobra
       ? b.partidas.map((p, i) => {
           const precio = redondear(aNumero(p.precio))
@@ -162,6 +167,7 @@ export async function ejecutarPlan(
   if (creado.error) throw creado.error
   await exigir(supabase.from('partidas_pedido').upsert(plan.partidas, siFalta))
   await exigir(supabase.from('ubicaciones_partida').upsert(plan.ubicaciones, siFalta))
+  await exigir(supabase.from('pedidos_entrega').upsert(plan.entrega, siFalta))
   if (plan.precios.length > 0) await exigir(supabase.from('partidas_precios').upsert(plan.precios, siFalta))
   if (plan.financiero) await exigir(supabase.from('pedidos_financiero').upsert(plan.financiero, siFalta))
   if (plan.pago) await exigir(supabase.from('pagos_pedido').upsert(plan.pago, siFalta))

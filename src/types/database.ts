@@ -24,6 +24,7 @@ export type EstadoGeneral =
   | 'listo_entrega'
   | 'entregado'
   | 'cancelado'
+export type TipoEntrega = 'tienda' | 'envio'
 export type MetodoPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'cheque' | 'otro'
 export type EstadoArte = 'pendiente' | 'en_ponchador' | 'por_revisar' | 'listo'
 export type OrigenMercancia = 'inventario_propio' | 'compra_proveedor' | 'trae_cliente'
@@ -179,6 +180,20 @@ export type Pedido = {
   ultima_modificacion_en: string
   creado_en: string
   eliminado_en: string | null
+}
+
+/** Operario bloqueado: lleva domicilio y teléfono. Sin fila: pedido anterior a la entrega por pedido. */
+export type PedidoEntrega = {
+  pedido_id: string
+  tipo: TipoEntrega
+  /** Obligatoria al entregar en tienda. */
+  sucursal_id: string | null
+  recibe: string | null
+  telefono: string | null
+  /** Obligatoria en un envío. */
+  direccion: string | null
+  indicaciones: string | null
+  actualizado_en: string
 }
 
 /** SENSIBLE: operario bloqueado; encargado_taller solo lectura. */
@@ -342,6 +357,14 @@ export type Database = {
         ],
         'folio'
       >
+      pedidos_entrega: Tabla<
+        PedidoEntrega,
+        'pedido_id' | 'tipo',
+        [
+          Relacion<'pedidos_entrega_pedido_id_fkey', 'pedido_id', 'pedidos', true>,
+          Relacion<'pedidos_entrega_sucursal_id_fkey', 'sucursal_id', 'sucursales'>,
+        ]
+      >
       pedidos_financiero: Tabla<
         PedidoFinanciero,
         'pedido_id',
@@ -424,7 +447,7 @@ export type Database = {
         }
         Returns: { version: number; piezas: number; reabierta: boolean }
       }
-      /** admin y encargado. Marca el arte como enviado; `reenvio` si ya se estaba esperando. */
+      /** admin y encargado. Marca el diseño como enviado; `reenvio` si ya se estaba esperando. */
       enviar_a_ponchador: { Args: { p_ubicacion_id: string; p_tela: string }; Returns: { fecha: string; reenvio: boolean } }
       guardar_lista_nombres: {
         Args: { p_partida_id: string; p_antes: NombreLista[] | null; p_lista: NombreLista[]; p_solicitudes?: string[] }

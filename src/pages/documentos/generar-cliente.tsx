@@ -1,6 +1,8 @@
 import { pdf } from '@react-pdf/renderer'
+import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
+import { tasaIvaDe } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import type { DocumentoCliente } from '@/pages/documentos/botones'
@@ -20,6 +22,7 @@ import type {
 type Fila = Pedido & {
   clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'correo' | 'direccion_entrega'> | null
   sucursal: Pick<Sucursal, 'direccion' | 'telefono'> | null
+  pedidos_entrega: EntregaConSucursal | null
   pedidos_financiero: PedidoFinanciero | null
   partidas_pedido: (PartidaPedido & {
     partidas_precios: PartidaPrecio | null
@@ -41,6 +44,7 @@ async function leer(pedidoId: string): Promise<Fila> {
       `*,
        clientes(nombre_contacto, nombre_empresa, telefono, correo, direccion_entrega),
        sucursal:sucursales!pedidos_sucursal_origen_id_fkey(direccion, telefono),
+       pedidos_entrega(*, sucursales(nombre, direccion)),
        pedidos_financiero(*),
        partidas_pedido(*,
          partidas_precios(*),
@@ -62,6 +66,19 @@ async function leer(pedidoId: string): Promise<Fila> {
   return data
 }
 
+/** Un pedido anterior a la entrega por pedido usa la dirección que tenía su cliente. */
+function entregaImpresa(e: EntregaConSucursal | null, direccionCliente: string | null): DatosCliente['entrega'] {
+  if (!e) return { titulo: 'Dirección de entrega', texto: direccionCliente ?? 'Por definir' }
+  if (e.tipo === 'envio') {
+    const recibe = [e.recibe, e.telefono].filter(Boolean).join(', ')
+    return {
+      titulo: 'Envío a',
+      texto: [e.direccion, recibe && `Recibe: ${recibe}`, e.indicaciones].filter(Boolean).join('\n'),
+    }
+  }
+  return { titulo: 'Entrega en tienda', texto: [e.sucursales?.nombre, e.sucursales?.direccion].filter(Boolean).join(' · ') }
+}
+
 export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCliente> {
   const pedido = await leer(pedidoId)
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que cotizar')
@@ -76,12 +93,12 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
     sucursal: { direccion: pedido.sucursal?.direccion ?? null, telefono: pedido.sucursal?.telefono ?? null },
     emitidoEn: fechaHora(new Date().toISOString()),
     fechaCompromiso: fecha(pedido.fecha_compromiso),
+    entrega: entregaImpresa(pedido.pedidos_entrega, c?.direccion_entrega ?? null),
     cliente: {
       nombre: c?.nombre_contacto ?? 'Cliente no disponible',
       empresa: c?.nombre_empresa ?? null,
       telefono: c?.telefono ?? null,
       correo: c?.correo ?? null,
-      direccionEntrega: c?.direccion_entrega ?? null,
     },
     partidas: await Promise.all(
       pedido.partidas_pedido.map(async (p) => ({
@@ -114,6 +131,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
     montos: f && {
       subtotal: f.subtotal,
       iva: f.iva,
+      tasaIva: tasaIvaDe(f),
       total: f.total,
       anticipoRequerido: f.anticipo_requerido,
       pagado: f.anticipo_pagado,
