@@ -271,6 +271,21 @@ export type SolicitudCambio = {
   revisado_por: string | null
   creado_en: string
   revisado_en: string | null
+  /** Aceptada y ya capturada en el producto. `null`: la Hoja de Producción la imprime como texto. */
+  aplicado_en: string | null
+}
+
+/** Lo que cambia el editor de un producto. Mismo formato que `especificacion_partida` en la base. */
+export type Especificacion = {
+  matriz: MatrizTallasColores | null
+  ubicaciones: {
+    id: string
+    ubicacion: string
+    ancho: number | null
+    alto: number | null
+    unidad: UnidadMedida | null
+    instrucciones: string | null
+  }[]
 }
 
 // --- Esquema para createClient<Database> -------------------------------------
@@ -378,6 +393,17 @@ export type Database = {
       resolver_solicitud_cambio: {
         Args: { p_solicitud_id: string; p_aceptar: boolean; p_motivo?: string }
         Returns: number
+      }
+      /** Guarda cantidades y ubicaciones, recalcula importes y deja el antes y después en la bitácora. */
+      editar_partida: {
+        Args: {
+          p_partida_id: string
+          p_antes: Especificacion
+          p_matriz: MatrizTallasColores
+          p_ubicaciones: Especificacion['ubicaciones']
+          p_solicitudes?: string[]
+        }
+        Returns: { version: number; piezas: number; reabierta: boolean }
       }
       rol_actual: { Args: never; Returns: Rol | null }
       usuario_activo: { Args: never; Returns: boolean }

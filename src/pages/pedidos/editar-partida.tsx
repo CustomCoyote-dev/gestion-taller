@@ -1,0 +1,198 @@
+import { Pencil, Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Casilla } from '@/components/casilla'
+import { MensajeError } from '@/components/mensaje-error'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { usePerfil } from '@/contexts/auth-context'
+import { edicionDe, especificacionDe, useEditarPartida } from '@/hooks/use-editar-partida'
+import type { PartidaDetalle, PedidoDetalle } from '@/hooks/use-pedidos'
+import { useSolicitudes } from '@/hooks/use-solicitudes'
+import { mensajeError } from '@/lib/errores'
+import {
+  admiteSolicitudes,
+  problemaCantidades,
+  problemaUbicaciones,
+  puedeEditarPartida,
+  totalPiezas,
+  ubicacionNueva,
+  type UbicacionBorrador,
+} from '@/lib/pedidos'
+import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
+import { EditorCantidades } from '@/pages/pedidos/paso-productos'
+
+type Props = { pedido: PedidoDetalle; partida: PartidaDetalle }
+
+/** Botón con su diálogo. No aparece si el rol no puede editar en el estado actual. */
+export function EditarPartida(props: Props) {
+  const { rol } = usePerfil()
+  const [abierto, setAbierto] = useState(false)
+  // Si el pedido se congela con el diálogo abierto, se queda para poder explicarlo al guardar.
+  if (!abierto && !puedeEditarPartida(rol, props.pedido.estado_general)) return null
+  return (
+    <>
+      <Button
+        variant="outline"
+        className="h-11"
+        aria-label={`Editar cantidades y ubicaciones: ${props.partida.tipo_producto}`}
+        onClick={() => setAbierto(true)}
+      >
+        <Pencil aria-hidden />
+        Editar
+      </Button>
+      {abierto && <DialogoEditar {...props} onCerrar={() => setAbierto(false)} />}
+    </>
+  )
+}
+
+function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => void }) {
+  const guardar = useEditarPartida(pedido.id, partida.id)
+  const porCapturar = (useSolicitudes(pedido.id).data ?? []).filter(
+    (s) => s.estado === 'aceptado_por_taller' && !s.aplicado_en,
+  )
+  // Se fija al abrir: si otra persona edita mientras tanto, la base lo detecta.
+  const [antes] = useState(() => especificacionDe(partida))
+  const [edicion, setEdicion] = useState(() => edicionDe(partida))
+  const [capturadas, setCapturadas] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  const total = totalPiezas(edicion)
+  const cambiaTotal = total > 0 && total !== partida.cantidad_total_piezas
+  const sinDiseno = edicion.ubicaciones.some((u) => !partida.ubicaciones_partida.some((x) => x.id === u.id))
+  const quitaDiseno = partida.ubicaciones_partida.some(
+    (x) => x.diseno_id && !edicion.ubicaciones.some((u) => u.id === x.id),
+  )
+
+  function cambiar(cambios: Partial<typeof edicion>) {
+    setError(null)
+    setEdicion((actual) => ({ ...actual, ...cambios }))
+  }
+  function cambiarUbicacion(id: string, cambios: Partial<UbicacionBorrador>) {
+    cambiar({ ubicaciones: edicion.ubicaciones.map((u) => (u.id === id ? { ...u, ...cambios } : u)) })
+  }
+
+  function enviar() {
+    const problema = problemaCantidades(edicion) ?? problemaUbicaciones(edicion.ubicaciones)
+    setError(problema && problema[0].toUpperCase() + problema.slice(1))
+    if (!problema) guardar.mutate({ antes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
+  }
+
+  return (
+    <Dialog open onOpenChange={(abierto) => !abierto && !guardar.isPending && onCerrar()}>
+      <DialogContent
+        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl"
+        // Un toque fuera no debe borrar lo capturado.
+        onInteractOutside={(e) => e.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            Editar {partida.tipo_producto} · {pedido.folio}
+          </DialogTitle>
+          <DialogDescription>El cambio queda en la bitácora con lo que decía antes.</DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="space-y-6"
+          onSubmit={(e) => {
+            e.preventDefault()
+            enviar()
+          }}
+        >
+          <fieldset disabled={guardar.isPending} className="min-w-0 space-y-6">
+            <EditorCantidades valor={edicion} onCambiar={cambiar} />
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-medium">Ubicaciones</h3>
+              {edicion.ubicaciones.map((u, i) => (
+                <div key={u.id} role="group" aria-label={`Ubicación ${i + 1}`} className="space-y-4 rounded-md border p-3">
+                  <CampoUbicacion
+                    ubicacion={u}
+                    numero={i + 1}
+                    tipo={partida.tipo_producto}
+                    servicio={partida.servicio}
+                    onCambiar={(cambios) => cambiarUbicacion(u.id, cambios)}
+                    onQuitar={
+                      edicion.ubicaciones.length > 1
+                        ? () => cambiar({ ubicaciones: edicion.ubicaciones.filter((x) => x.id !== u.id) })
+                        : undefined
+                    }
+                  />
+                  <MedidasUbicacion ubicacion={u} onCambiar={(cambios) => cambiarUbicacion(u.id, cambios)} />
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => cambiar({ ubicaciones: [...edicion.ubicaciones, ubicacionNueva()] })}
+              >
+                <Plus aria-hidden />
+                Agregar otra ubicación
+              </Button>
+            </section>
+
+            {porCapturar.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">¿Qué cambios aceptados quedan capturados con esta edición?</h3>
+                {porCapturar.map((s) => (
+                  <Casilla
+                    key={s.id}
+                    etiqueta={s.descripcion_cambio}
+                    marcada={capturadas.includes(s.id)}
+                    onCambiar={(marcada) =>
+                      setCapturadas((antes) => (marcada ? [...antes, s.id] : antes.filter((id) => id !== s.id)))
+                    }
+                  />
+                ))}
+                <p className="text-sm text-muted-foreground">
+                  Los que marques dejan de imprimirse como texto en la Hoja de Producción, para que no se cuenten dos veces.
+                </p>
+              </section>
+            )}
+          </fieldset>
+
+          <div className="space-y-2">
+            {cambiaTotal && (
+              <Aviso>
+                De {partida.cantidad_total_piezas} a {total} piezas.
+                {partida.partidas_precios && ' El importe y el total del pedido se recalculan con el mismo precio unitario.'}
+                {partida.estado_piezas === 'completo_en_taller' &&
+                  total > partida.cantidad_total_piezas &&
+                  ' El semáforo de piezas dice “Completo”: actualízalo en el Pizarrón si faltan por llegar.'}
+              </Aviso>
+            )}
+            {sinDiseno && <Aviso>La ubicación nueva queda sin diseño. Asígnalo después de guardar.</Aviso>}
+            {quitaDiseno && <Aviso>Se quitará una ubicación que ya tenía diseño. El diseño sigue en la bóveda.</Aviso>}
+            {partida.estado_produccion === 'terminado' && (
+              <Aviso>Este producto está terminado. Al guardar regresa a “En proceso” para que el operario lo confirme.</Aviso>
+            )}
+            {admiteSolicitudes(pedido.estado_general) && (
+              <Aviso>El pedido está en producción: la orden subirá de versión. Avisa al operario.</Aviso>
+            )}
+          </div>
+
+          <MensajeError mensaje={error ?? (guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null)} />
+          <DialogFooter>
+            <Button type="button" variant="outline" className="h-12" disabled={guardar.isPending} onClick={onCerrar}>
+              Cancelar
+            </Button>
+            <Button type="submit" className="h-12" disabled={guardar.isPending}>
+              {guardar.isPending ? 'Guardando…' : 'Guardar cambios'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Aviso({ children }: { children: ReactNode }) {
+  return <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{children}</p>
+}

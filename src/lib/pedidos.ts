@@ -64,6 +64,9 @@ export function puedeAsignarDiseno(rol: Rol, estado: EstadoGeneral) {
   return rol !== 'tienda' || !congeladoParaTienda(estado)
 }
 
+/** Tallas, cantidades y ubicaciones: mismos permisos que los diseños. */
+export const puedeEditarPartida = puedeAsignarDiseno
+
 /** Regla 4.1: lo que falta para poder enviar a preparación. */
 export function anticipoFaltante(requerido: number, pagado: number, conCredito: boolean) {
   return conCredito ? 0 : Math.max(redondear(requerido - pagado), 0)
@@ -83,7 +86,13 @@ export type UbicacionBorrador = {
   instrucciones: string
 }
 
-export type PartidaBorrador = {
+export type CantidadesBorrador = {
+  modo: 'tallas' | 'unica'
+  filas: FilaColor[]
+  cantidadUnica: string
+}
+
+export type PartidaBorrador = CantidadesBorrador & {
   id: string
   tipo: string
   servicio: Servicio
@@ -93,9 +102,6 @@ export type PartidaBorrador = {
   /** `null`: se usa el sugerido. */
   estadoPiezas: EstadoPiezas | null
   piezasRecibidas: string
-  modo: 'tallas' | 'unica'
-  filas: FilaColor[]
-  cantidadUnica: string
   precio: string
   /** `null`: se usa el sugerido. */
   estadoArte: EstadoArte | null
@@ -174,11 +180,11 @@ function piezasFila(fila: FilaColor): number {
   return TALLAS.reduce((suma, t) => suma + aNumero(fila.tallas[t]), 0)
 }
 
-export function totalPiezas(p: PartidaBorrador): number {
+export function totalPiezas(p: CantidadesBorrador): number {
   return p.modo === 'unica' ? aNumero(p.cantidadUnica) : p.filas.reduce((suma, f) => suma + piezasFila(f), 0)
 }
 
-export function matrizDe(p: PartidaBorrador): MatrizTallasColores {
+export function matrizDe(p: CantidadesBorrador): MatrizTallasColores {
   if (p.modo === 'unica') return { cantidad_unica: aNumero(p.cantidadUnica) }
   return p.filas
     .filter((f) => piezasFila(f) > 0)
@@ -253,6 +259,25 @@ export function fechaCompromisoIso(dia: string): string {
 const esEntero = (texto: string) => texto === '' || /^\d{1,6}$/.test(texto)
 const esMonto = (texto: string) => texto === '' || (Number(texto) >= 0 && Number(texto) < 1e8)
 
+export function problemaCantidades(p: CantidadesBorrador): string | null {
+  const cantidades = p.modo === 'unica' ? [p.cantidadUnica] : p.filas.flatMap((f) => Object.values(f.tallas))
+  if (!cantidades.every(esEntero)) return 'las cantidades deben ser números enteros'
+  if (totalPiezas(p) === 0) return 'captura al menos una pieza'
+  if (p.modo === 'tallas' && p.filas.some((f) => piezasFila(f) > 0 && !f.color.trim())) {
+    return 'escribe el color de cada renglón'
+  }
+  return null
+}
+
+export function problemaUbicaciones(ubicaciones: UbicacionBorrador[]): string | null {
+  if (ubicaciones.length === 0) return 'agrega al menos una ubicación'
+  if (ubicaciones.some((u) => !u.ubicacion.trim())) return 'escribe dónde va cada diseño'
+  if (ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
+    return 'las medidas deben ser mayores que cero'
+  }
+  return null
+}
+
 export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean): string | null {
   if (paso === 1) {
     if (!b.cliente) return 'Elige un cliente para continuar'
@@ -264,13 +289,9 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
     for (const [i, p] of b.partidas.entries()) {
       const cual = `Producto ${i + 1}`
       if (p.tipo === 'Otro' && !p.descripcion.trim()) return `${cual}: describe qué producto es`
-      const cantidades = p.modo === 'unica' ? [p.cantidadUnica] : p.filas.flatMap((f) => Object.values(f.tallas))
-      if (!cantidades.every(esEntero)) return `${cual}: las cantidades deben ser números enteros`
+      const problema = problemaCantidades(p)
+      if (problema) return `${cual}: ${problema}`
       const total = totalPiezas(p)
-      if (total === 0) return `${cual}: captura al menos una pieza`
-      if (p.modo === 'tallas' && p.filas.some((f) => piezasFila(f) > 0 && !f.color.trim())) {
-        return `${cual}: escribe el color de cada renglón`
-      }
       if (estadoPiezasDe(p) === 'recibido_parcial') {
         const recibidas = aNumero(p.piezasRecibidas)
         if (!esEntero(p.piezasRecibidas) || recibidas < 1 || recibidas >= total) {
@@ -284,11 +305,8 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
   if (paso === 3) {
     for (const [i, p] of b.partidas.entries()) {
       const cual = `Producto ${i + 1} (${p.tipo})`
-      if (p.ubicaciones.length === 0) return `${cual}: agrega al menos una ubicación`
-      if (p.ubicaciones.some((u) => !u.ubicacion.trim())) return `${cual}: escribe dónde va cada diseño`
-      if (p.ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
-        return `${cual}: las medidas deben ser mayores que cero`
-      }
+      const problema = problemaUbicaciones(p.ubicaciones)
+      if (problema) return `${cual}: ${problema}`
     }
   }
 

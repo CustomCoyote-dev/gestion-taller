@@ -114,5 +114,5 @@ export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {
   archivo_subido: 'Archivo subido',
   aprobacion: 'Aprobación',
   alerta_problema: 'Problema',
-  edicion_produccion: 'Edición en producción',
+  edicion_produccion: 'Cambio en el pedido',
 }

@@ -20,6 +20,7 @@ import {
   TALLAS,
   TIPOS_PRODUCTO,
   totalPiezas,
+  type CantidadesBorrador,
   type FilaColor,
   type PartidaBorrador,
 } from '@/lib/pedidos'
@@ -214,40 +215,7 @@ function EditorPartida({
         )}
       </div>
 
-      <fieldset className="min-w-0 space-y-3">
-        <legend className="mb-2 text-sm font-medium">Cantidades</legend>
-        <div className="flex flex-wrap gap-2">
-          {(['tallas', 'unica'] as const).map((modo) => (
-            <Button
-              key={modo}
-              variant={p.modo === modo ? 'default' : 'outline'}
-              aria-pressed={p.modo === modo}
-              className="h-11"
-              onClick={() => onCambiar({ modo })}
-            >
-              {ETIQUETA_MODO[modo]}
-            </Button>
-          ))}
-        </div>
-        {p.modo === 'unica' ? (
-          <Campo etiqueta="Número de piezas">
-            {(a) => (
-              <CampoNumero
-                {...a}
-                entero
-                className="sm:max-w-48"
-                value={p.cantidadUnica}
-                onValor={(cantidadUnica) => onCambiar({ cantidadUnica })}
-              />
-            )}
-          </Campo>
-        ) : (
-          <CuadriculaTallas filas={p.filas} onCambiar={(filas) => onCambiar({ filas })} />
-        )}
-        <p className="font-medium" aria-live="polite">
-          Total: {plural(piezas, 'pieza')}
-        </p>
-      </fieldset>
+      <EditorCantidades valor={p} onCambiar={onCambiar} />
 
       {cobra && (
         <div className="flex flex-wrap items-end gap-4">
@@ -262,6 +230,53 @@ function EditorPartida({
         </div>
       )}
     </Card>
+  )
+}
+
+/** Por tallas y colores, o cantidad única. */
+export function EditorCantidades({
+  valor: p,
+  onCambiar,
+}: {
+  valor: CantidadesBorrador
+  onCambiar: (cambios: Partial<CantidadesBorrador>) => void
+}) {
+  return (
+    <fieldset className="min-w-0 space-y-3">
+      <legend className="mb-2 text-sm font-medium">Cantidades</legend>
+      <div className="flex flex-wrap gap-2">
+        {(['tallas', 'unica'] as const).map((modo) => (
+          <Button
+            type="button"
+            key={modo}
+            variant={p.modo === modo ? 'default' : 'outline'}
+            aria-pressed={p.modo === modo}
+            className="h-11"
+            onClick={() => onCambiar({ modo })}
+          >
+            {ETIQUETA_MODO[modo]}
+          </Button>
+        ))}
+      </div>
+      {p.modo === 'unica' ? (
+        <Campo etiqueta="Número de piezas">
+          {(a) => (
+            <CampoNumero
+              {...a}
+              entero
+              className="sm:max-w-48"
+              value={p.cantidadUnica}
+              onValor={(cantidadUnica) => onCambiar({ cantidadUnica })}
+            />
+          )}
+        </Campo>
+      ) : (
+        <CuadriculaTallas filas={p.filas} onCambiar={(filas) => onCambiar({ filas })} />
+      )}
+      <p className="font-medium" aria-live="polite">
+        Total: {plural(totalPiezas(p), 'pieza')}
+      </p>
+    </fieldset>
   )
 }
 
@@ -305,6 +320,7 @@ function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar:
             />
             {filas.length > 1 && (
               <Button
+                type="button"
                 variant="outline"
                 className="size-11 text-destructive"
                 aria-label={`Quitar color ${f.color || i + 1}`}
@@ -330,7 +346,7 @@ function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar:
           </div>
         </div>
       ))}
-      <Button variant="outline" className="h-11" onClick={() => onCambiar([...filas, filaNueva()])}>
+      <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar([...filas, filaNueva()])}>
         <Plus aria-hidden />
         Agregar color
       </Button>

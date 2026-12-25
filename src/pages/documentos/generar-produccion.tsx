@@ -98,6 +98,8 @@ async function leer(pedidoId: string): Promise<Fila> {
     .is('partidas_pedido.eliminado_en', null)
     .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
     .eq('solicitudes_cambio.estado', 'aceptado_por_taller')
+    // Lo ya capturado está en las cantidades de abajo.
+    .is('solicitudes_cambio.aplicado_en', null)
     .order('revisado_en', { referencedTable: 'solicitudes_cambio' })
     .order('creado_en', { referencedTable: 'partidas_pedido' })
     .order('id', { referencedTable: 'partidas_pedido' })

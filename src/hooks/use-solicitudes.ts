@@ -59,7 +59,7 @@ export function useResolverSolicitud(pedidoId: string) {
     onSuccess: (version, { aceptar }) =>
       toast.success(
         aceptar
-          ? `Cambio aceptado. La orden pasó a v${version}: imprime de nuevo la Hoja de Producción`
+          ? `Cambio aceptado (orden v${version}). Captúralo con “Editar” en el producto e imprime de nuevo la Hoja de Producción`
           : 'Se rechazó el cambio. Tienda verá el motivo en el pedido',
         { duration: 8000 },
       ),

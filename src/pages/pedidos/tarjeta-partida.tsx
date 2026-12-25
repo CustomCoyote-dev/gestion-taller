@@ -9,6 +9,7 @@ import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
+import { EditarPartida } from '@/pages/pedidos/editar-partida'
 import type { MatrizTallasColores } from '@/types/database'
 
 export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; partida: PartidaDetalle }) {
@@ -41,6 +42,9 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
       </div>
 
       <DesgloseTallas matriz={p.matriz_tallas_colores} />
+      <div className="empty:hidden">
+        <EditarPartida pedido={pedido} partida={p} />
+      </div>
 
       {p.ubicaciones_partida.length > 0 && (
         <ul className="grid gap-3 md:grid-cols-2">

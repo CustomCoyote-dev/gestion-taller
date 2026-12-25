@@ -105,6 +105,13 @@ export function TarjetaSolicitud({
           {motivo && `\nRespuesta: ${motivo}`}
         </p>
       )}
+      {s.estado === 'aceptado_por_taller' && (
+        <p className="text-sm text-muted-foreground">
+          {s.aplicado_en
+            ? `Capturado en el producto · ${fechaHora(s.aplicado_en)}`
+            : 'Sin capturar en el producto: sale como texto en la Hoja de Producción.'}
+        </p>
+      )}
       {resuelve && (
         <div className="flex flex-wrap gap-2">
           {!cerrado && (

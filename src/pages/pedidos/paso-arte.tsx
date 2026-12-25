@@ -1,13 +1,11 @@
-import { ImagePlus, Plus, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ImagePlus, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Textarea } from '@/components/ui/textarea'
 import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { ETIQUETA_ARTE, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
@@ -15,15 +13,14 @@ import {
   estadoArteDe,
   totalPiezas,
   ubicacionNueva,
-  ubicacionesSugeridas,
   type PartidaBorrador,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
+import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
-import { CampoNumero } from '@/pages/pedidos/paso-productos'
-import type { EstadoArte, UnidadMedida } from '@/types/database'
+import type { EstadoArte } from '@/types/database'
 
 export function PasoArte({ b, cambiar }: PropsPaso) {
   const disenos = useDisenos()
@@ -150,45 +147,19 @@ function EditorUbicacion({
   onNuevoDiseno: () => void
   onQuitar?: () => void
 }) {
-  const idLista = useId()
-  const sugeridas = ubicacionesSugeridas(partida.tipo, partida.servicio)
   const diseno = disenos.find((d) => d.id === u.disenoId)
   const vigente = diseno?.versiones_diseno.find((v) => v.es_vigente)
 
   return (
     <div role="group" aria-label={`Ubicación ${numero}`} className="space-y-4 rounded-md border p-3">
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <Campo etiqueta={`Ubicación ${numero}`}>
-            {(a) => (
-              <Input
-                {...a}
-                list={idLista}
-                autoComplete="off"
-                placeholder={`Ej. ${sugeridas[0]}`}
-                className="h-11"
-                value={u.ubicacion}
-                onChange={(e) => onCambiar({ ubicacion: e.target.value })}
-              />
-            )}
-          </Campo>
-          <datalist id={idLista}>
-            {sugeridas.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        </div>
-        {onQuitar && (
-          <Button
-            variant="outline"
-            className="size-11 text-destructive"
-            aria-label={`Quitar ubicación ${numero}`}
-            onClick={onQuitar}
-          >
-            <Trash2 aria-hidden />
-          </Button>
-        )}
-      </div>
+      <CampoUbicacion
+        ubicacion={u}
+        numero={numero}
+        tipo={partida.tipo}
+        servicio={partida.servicio}
+        onCambiar={onCambiar}
+        onQuitar={onQuitar}
+      />
 
       <div className="flex flex-wrap items-start gap-3">
         {diseno && (
@@ -230,38 +201,7 @@ function EditorUbicacion({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 sm:max-w-md">
-        <Campo etiqueta="Ancho">
-          {(a) => <CampoNumero {...a} value={u.ancho} onValor={(ancho) => onCambiar({ ancho })} />}
-        </Campo>
-        <Campo etiqueta="Alto">
-          {(a) => <CampoNumero {...a} value={u.alto} onValor={(alto) => onCambiar({ alto })} />}
-        </Campo>
-        <Campo etiqueta="Unidad">
-          {(a) => (
-            <NativeSelect
-              {...a}
-              className="h-11"
-              value={u.unidad}
-              onChange={(e) => onCambiar({ unidad: e.target.value as UnidadMedida })}
-            >
-              <NativeSelectOption value="cm">cm</NativeSelectOption>
-              <NativeSelectOption value="in">in</NativeSelectOption>
-            </NativeSelect>
-          )}
-        </Campo>
-      </div>
-
-      <Campo etiqueta="Instrucciones específicas">
-        {(a) => (
-          <Textarea
-            {...a}
-            placeholder="Estabilizador, rotación, distancia desde el cuello…"
-            value={u.instrucciones}
-            onChange={(e) => onCambiar({ instrucciones: e.target.value })}
-          />
-        )}
-      </Campo>
+      <MedidasUbicacion ubicacion={u} onCambiar={onCambiar} />
     </div>
   )
 }
