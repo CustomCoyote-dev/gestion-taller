@@ -157,6 +157,6 @@
 10. La prioridad "Normal" ya no se muestra en las tarjetas de Pedidos y Taller.
 11. El operario cierra sesión desde el ícono de usuario, porque no tiene Ajustes.
 
-### Pendiente de autorización
+### Función `crear-usuario`
 
-- La función `crear-usuario` ya acepta las estaciones `vinil` y `todas` en el código, pero **falta desplegarla**. Hasta entonces, crear un usuario nuevo con esas estaciones responde "Elige una estación válida". Editar un usuario existente no pasa por esa función.
+- Desplegada en `taller-pruebas` con autorización de Nelson. Ya acepta las estaciones `vinil` y `todas` al crear usuarios.
