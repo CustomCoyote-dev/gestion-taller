@@ -1,5 +1,6 @@
 import { crearUrlFirmada, esImagen, extensionDe } from '@/lib/archivos'
 import { TALLER } from '@/lib/taller-info'
+import { pngDiagrama } from '@/pages/documentos/diagrama'
 
 /** Imagen lista para el PDF, o el texto que ocupa su lugar. */
 export type ImagenPdf = { src: string } | { falta: string }
@@ -59,6 +60,12 @@ export function crearCargador() {
       if (!imagen) pedidas.set(ruta, (imagen = cargar(ruta)))
       return imagen
     },
+    /** Sin él, la hoja sigue diciendo cada ubicación con texto. Se avisa como cualquier imagen que falta. */
+    diagrama: (...datos: Parameters<typeof pngDiagrama>) =>
+      pngDiagrama(...datos).catch(() => {
+        faltantes++
+        return null
+      }),
     /** Sin logo el documento sigue siendo válido: solo lleva el nombre del taller. */
     logo: () => aJpeg(new URL(TALLER.logo, window.location.origin).href).catch(() => null),
     faltantes: () => faltantes,

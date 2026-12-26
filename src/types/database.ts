@@ -52,7 +52,7 @@ export type HiloSecuencia = {
   nombre_color: string
 }
 /** Un nombre o texto individual para personalizar una pieza. */
-export type TipoUbicacion = 'diseno' | 'nombres'
+export type TipoUbicacion = 'diseno' | 'nombres' | 'etiqueta'
 
 export type NombreLista = {
   texto: string
@@ -287,7 +287,10 @@ export type UbicacionPrecio = {
 export type UbicacionPartida = {
   id: string
   partida_id: string
-  /** 'nombres': ahí va la lista de nombres. No lleva diseño, y hay una por producto. */
+  /**
+   * 'nombres': ahí va la lista de nombres. No lleva diseño, y hay una por producto.
+   * 'etiqueta': etiqueta cosida. No necesita diseño ni archivo; si trae uno, es de referencia.
+   */
   tipo: TipoUbicacion
   ubicacion: string
   /** Diseño elegido, aunque aún no tenga versión de producción. */

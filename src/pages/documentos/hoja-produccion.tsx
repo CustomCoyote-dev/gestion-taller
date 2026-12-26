@@ -4,7 +4,7 @@ import { textoFaltantes } from '@/lib/nombres'
 import { TALLER } from '@/lib/taller-info'
 import { plural } from '@/lib/texto'
 import { TITULO_PARAMETROS } from '@/pages/boveda/parametros'
-import { COLOR, Dato, e, Imagen, Tabla, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
+import { COLOR, Dato, Diagrama, DistintivoEtiqueta, e, Imagen, Tabla, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
 import type { DatosProduccion, PartidaProduccion, UbicacionProduccion } from '@/pages/documentos/datos'
 
 const CASILLAS = [
@@ -117,7 +117,7 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
   return (
     <View style={e.partida}>
       <View style={[e.fila, { gap: 10 }]} wrap={false}>
-        <Imagen imagen={p.foto} ancho={120} alto={120} />
+        <Imagen imagen={p.foto} ancho={100} alto={100} />
         <View style={[e.crece, { gap: 4 }]}>
           <Text style={[e.negrita, { fontSize: 15 }]}>
             {numero}. {p.producto} · {ETIQUETA_SERVICIO[p.servicio].toUpperCase()}
@@ -136,9 +136,10 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
             {p.origen} · {p.recepcion}
           </Dato>
         </View>
+        <Diagrama diagrama={p.diagrama} fuera={p.fueraDelDibujo} ancho={214} />
       </View>
       {p.desglose && <TablaTallas desglose={p.desglose} tamano={12} />}
-      {p.nombres.length > 0 && !p.ubicaciones.some((u) => u.esNombres) && (
+      {p.nombres.length > 0 && !p.ubicaciones.some((u) => u.tipo === 'nombres') && (
         <>
           <TablaNombres nombres={p.nombres} tamano={12} />
           <Text style={[e.negrita, { color: COLOR.rojo }]}>Falta decir dónde van los nombres. Pregunta al encargado.</Text>
@@ -153,18 +154,46 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
       {p.ubicaciones.length === 0 && (
         <Text style={[e.negrita, { color: COLOR.rojo }]}>Sin ubicaciones capturadas. Pregunta al encargado.</Text>
       )}
-      {p.ubicaciones.map((u, i) =>
-        u.esNombres ? <UbicacionNombres key={i} ubicacion={u} partida={p} /> : <Ubicacion key={i} ubicacion={u} servicio={p.servicio} />,
-      )}
+      {p.ubicaciones.map((u, i) => {
+        if (u.tipo === 'nombres') return <UbicacionNombres key={i} ubicacion={u} numero={i + 1} partida={p} />
+        if (u.tipo === 'etiqueta') return <UbicacionEtiqueta key={i} ubicacion={u} numero={i + 1} />
+        return <Ubicacion key={i} ubicacion={u} numero={i + 1} servicio={p.servicio} />
+      })}
     </View>
   )
 }
 
-function UbicacionNombres({ ubicacion: u, partida: p }: { ubicacion: UbicacionProduccion; partida: PartidaProduccion }) {
+type PropsUbicacion = { ubicacion: UbicacionProduccion; numero: number }
+
+function UbicacionEtiqueta({ ubicacion: u, numero }: PropsUbicacion) {
+  return (
+    <View style={[e.fila, { borderTopWidth: 1, borderColor: COLOR.linea, paddingTop: 7, gap: 10 }]} wrap={false}>
+      {'src' in u.imagen && <Imagen imagen={u.imagen} ancho={150} alto={110} />}
+      <View style={[e.crece, { gap: 3 }]}>
+        <Text style={[e.negrita, { fontSize: 13 }]}>
+          {numero}. {u.ubicacion}
+        </Text>
+        <DistintivoEtiqueta tamano={13} />
+        <Text>
+          <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
+          {u.ordenMedidas}
+        </Text>
+        <Text>
+          <Text style={e.negrita}>Cómo es y cómo se cose: </Text>
+          {u.instrucciones ?? 'Sin capturar. Pregunta al encargado.'}
+        </Text>
+      </View>
+    </View>
+  )
+}
+
+function UbicacionNombres({ ubicacion: u, numero, partida: p }: PropsUbicacion & { partida: PartidaProduccion }) {
   return (
     <View style={{ borderTopWidth: 1, borderColor: COLOR.linea, paddingTop: 7, gap: 6 }}>
       <View style={{ gap: 3 }} wrap={false}>
-        <Text style={[e.negrita, { fontSize: 13 }]}>{u.ubicacion}: nombres</Text>
+        <Text style={[e.negrita, { fontSize: 13 }]}>
+          {numero}. {u.ubicacion}: nombres
+        </Text>
         <Text>
           <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
           {u.ordenMedidas}
@@ -181,14 +210,16 @@ function UbicacionNombres({ ubicacion: u, partida: p }: { ubicacion: UbicacionPr
   )
 }
 
-function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionProduccion; servicio: PartidaProduccion['servicio'] }) {
+function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servicio: PartidaProduccion['servicio'] }) {
   const bordado = servicio === 'bordado'
   return (
     <View style={{ borderTopWidth: 1, borderColor: COLOR.linea, paddingTop: 7, gap: 6 }}>
       <View style={[e.fila, { gap: 10 }]} wrap={false}>
         <Imagen imagen={u.imagen} ancho={150} alto={110} />
         <View style={[e.crece, { gap: 3 }]}>
-          <Text style={[e.negrita, { fontSize: 13 }]}>{u.ubicacion}</Text>
+          <Text style={[e.negrita, { fontSize: 13 }]}>
+            {numero}. {u.ubicacion}
+          </Text>
           <Text>
             <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
             {u.ordenMedidas}

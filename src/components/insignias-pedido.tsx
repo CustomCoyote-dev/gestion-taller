@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2, Check, Clock, X, type LucideIcon } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, Clock, Tag, X, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   ETIQUETA_ARTE,
@@ -204,5 +204,15 @@ export function FechaCompromiso({
           : `${vencida ? `Vencido hace ${plural(diasDesde(iso), 'día')}: ` : venceHoy ? 'Vence hoy: ' : 'Fecha de entrega: '}${fecha(iso)}`}
       </span>
     </span>
+  )
+}
+
+/** Que no se olvide: no lleva diseño ni archivo que la recuerde. */
+export function InsigniaEtiqueta({ className }: { className?: string }) {
+  return (
+    <Badge variant="outline" className={cn('border-amber-500 bg-amber-100 font-bold text-amber-950', className)}>
+      <Tag aria-hidden />
+      ETIQUETA COSIDA
+    </Badge>
   )
 }

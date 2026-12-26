@@ -1,6 +1,7 @@
 import { ImagePlus } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
+import { DiagramaInteractivo } from '@/components/diagrama-producto'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,10 @@ import type { EstadoArte } from '@/types/database'
 export function PasoArte({ b, cambiar }: PropsPaso) {
   const disenos = useDisenos()
   const [nuevoPara, setNuevoPara] = useState<{ partida: PartidaBorrador; ubicacionId: string } | null>(null)
+
+  // La ubicación que se coloca al tocar el dibujo de cada producto.
+  const [activas, setActivas] = useState<Record<string, string>>({})
+  const activar = (partidaId: string, ubicacionId: string) => setActivas((a) => ({ ...a, [partidaId]: ubicacionId }))
 
   if (!disenos.data) {
     return disenos.isError ? (
@@ -70,6 +75,14 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
               </p>
             </div>
 
+            <DiagramaInteractivo
+              tipo={p.tipo}
+              ubicaciones={p.ubicaciones}
+              activa={activas[p.id] ?? null}
+              onActivar={(id) => activar(p.id, id)}
+              onUbicar={(id, ubicacion) => cambiarUbicacion(p, id, { ubicacion })}
+            />
+
             {p.ubicaciones.map((u, j) => (
               <EditorUbicacion
                 key={u.id}
@@ -79,6 +92,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
                 disenos={delCliente}
                 onCambiar={(cambios) => cambiarUbicacion(p, u.id, cambios)}
                 onPartida={(cambios) => cambiarPartida(p.id, cambios)}
+                onActivar={() => activar(p.id, u.id)}
                 onNuevoDiseno={() => setNuevoPara({ partida: p, ubicacionId: u.id })}
                 onQuitar={
                   p.ubicaciones.length > 1
@@ -90,7 +104,11 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
             ))}
 
             <BotonAgregarUbicacion
-              onAgregar={() => cambiarPartida(p.id, { ubicaciones: [...p.ubicaciones, ubicacionNueva()], estadoArte: null })}
+              onAgregar={() => {
+                const nueva = ubicacionNueva()
+                cambiarPartida(p.id, { ubicaciones: [...p.ubicaciones, nueva], estadoArte: null })
+                activar(p.id, nueva.id)
+              }}
             />
 
             <div className="sm:max-w-md">
@@ -98,8 +116,8 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
                 etiqueta="Estado del diseño"
                 ayuda={
                   arteSugerido(p, disenos.data) === 'listo'
-                    ? p.ubicaciones.every((u) => u.tipo === 'nombres')
-                      ? 'Se sugiere “Listo”: solo lleva nombres, sin ningún diseño que preparar.'
+                    ? p.ubicaciones.every((u) => u.tipo !== 'diseno')
+                      ? 'Se sugiere “Listo”: no lleva ningún diseño que preparar.'
                       : 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'
                     : 'Se sugiere “Pendiente”: falta algún diseño con versión vigente y archivo de producción.'
                 }
@@ -144,6 +162,7 @@ function EditorUbicacion({
   disenos,
   onCambiar,
   onPartida,
+  onActivar,
   onNuevoDiseno,
   onQuitar,
 }: {
@@ -153,6 +172,7 @@ function EditorUbicacion({
   disenos: DisenoConDetalle[]
   onCambiar: (cambios: Partial<UbicacionBorrador>) => void
   onPartida: (cambios: Partial<PartidaBorrador>) => void
+  onActivar: () => void
   onNuevoDiseno: () => void
   onQuitar?: () => void
 }) {
@@ -160,7 +180,12 @@ function EditorUbicacion({
   const vigente = diseno?.versiones_diseno.find((v) => v.es_vigente)
 
   return (
-    <div role="group" aria-label={`Ubicación ${numero}`} className="space-y-4 rounded-md border p-3">
+    <div
+      role="group"
+      aria-label={`Ubicación ${numero}`}
+      className="space-y-4 rounded-md border p-3"
+      onFocusCapture={onActivar}
+    >
       <CampoUbicacion
         ubicacion={u}
         numero={numero}
@@ -171,6 +196,7 @@ function EditorUbicacion({
       />
       <SelectorTipoUbicacion
         valor={u.tipo}
+        producto={partida.tipo}
         hayNombres={!!ubicacionNombres(partida.ubicaciones)}
         onCambiar={(tipo) => onPartida({ ...cambiarTipoUbicacion(partida, u.id, tipo), estadoArte: null })}
       />

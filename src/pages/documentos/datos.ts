@@ -1,6 +1,7 @@
 import { TALLAS, UNITALLA } from '@/lib/tallas'
+import type { DiagramaPdf } from '@/pages/documentos/diagrama'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
-import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, Servicio } from '@/types/database'
+import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, Servicio, TipoUbicacion } from '@/types/database'
 
 // --- Hoja de Producción ----------------------------------------------------------
 type Sensibles =
@@ -21,8 +22,8 @@ type Sensibles =
 type SinDatosSensibles = { [clave in Sensibles]?: never }
 
 export type Ubicacion = {
-  /** Ahí va la lista de nombres: no lleva diseño ni archivo. */
-  esNombres: boolean
+  /** Solo 'diseno' lleva diseño y archivo. */
+  tipo: TipoUbicacion
   ubicacion: string
   medidas: string | null
   /** " (ancho × alto)", o vacío si solo hay un lado. */
@@ -50,6 +51,10 @@ type Producto = {
   descripcion: string | null
   servicio: Servicio
   foto: ImagenPdf
+  /** Con las ubicaciones numeradas como en su lista. `null`: el producto no tiene dibujo. */
+  diagrama: DiagramaPdf | null
+  /** Ubicaciones que no tienen lugar en el dibujo. */
+  fueraDelDibujo: string | null
   piezas: number
   desglose: Desglose | null
   /** Nombres para personalizar; vacía si no lleva. */

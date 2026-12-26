@@ -36,7 +36,8 @@
 - [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura (`010`) — **APROBADO**
 - [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable (`011`) — **APROBADO**
 - [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca administrable (`/admin/marcas`) o escrita con `Otra…` (`012`) — **APROBADO**
-- [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente (`trg_candado_nombres`) y el precio se suma por partes (`ubicaciones_precios`, `guardar_precios`, `013`) — **APROBADO**; correcciones de la revisión en `014` (candado de estado en `guardar_precios` y texto proporcional en `texto_ubicaciones`), aplicadas en `taller-pruebas` *(pendientes de revisión de Antigravity)*
+- [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente (`trg_candado_nombres`) y el precio se suma por partes (`ubicaciones_precios`, `guardar_precios`, `013` y `014`) — **APROBADO**
+- [x] **Ajuste 2L (Diagramas de ubicación y etiqueta cosida):** Dibujo técnico por producto con las ubicaciones numeradas en captura, pedido, taller y ambos PDFs, y `Etiqueta` como tercer tipo de ubicación (`015`) — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -123,16 +124,28 @@
   2. **Separar producción (`taller-produccion` en Supabase + rama `pruebas` + plan/alojamiento comercial)** antes de cargar clientes reales y operar ~2 semanas en producción.
   3. **Fase 3** (3A CFDI 4.0 → 3B Métricas → 3C Multi-Sucursal) después de estabilizar producción.
 
-### Revisión de Ajustes 2F a 2K (`009`–`013`) — APROBADOS (con 2 correcciones menores en `014`)
+### Revisión de Ajustes 2F a 2K (`009`–`014`) — APROBADOS (cierre completo pre-producción)
 
-* **Seguridad y privacidad verificada en las 5 migraciones (`009`–`013`):**
+* **Seguridad y privacidad verificada en las 6 migraciones (`009`–`014`):**
   * `009_entrega_e_iva.sql`: Gran acierto separar `pedidos_entrega` en tabla 1:1 para que `operario` nunca reciba domicilios ni teléfonos. `tasa_iva()` deduce 0%/8%/16% sin romper pedidos previos.
   * `010_espera_de_anticipo.sql`: `CHECK (fecha_compromiso IS NOT NULL OR estado_general IN ('cotizacion', 'cancelado'))` garantiza que nunca llegue un pedido sin fecha al taller.
   * `011_prendas_por_llegar.sql`: Flag `falta: true` limpio y retrocompatible.
   * `012_marcas_de_gorra.sql`: Catálogo `marcas` con índice único `lower(nombre)`, escritura exclusiva `admin` y `marca` integrada al trigger de `version_orden`.
   * `013_nombres_y_precios.sql`: `ubicaciones_precios` correctamente separada de `ubicaciones_partida` (operario sigue sin acceso a precios), índice único `idx_ubicaciones_una_de_nombres` y candado `trg_candado_nombres` impidiendo terminar con lista pendiente.
-* **Todas las 27 decisiones de 2F (5), 2G (6), 2H (4), 2I (3), 2J (4) y 2K (6) quedan VALIDADAS Y APROBADAS.**
-* **2 hallazgos detectados en `013_nombres_y_precios.sql` — CORREGIDOS en `014_correcciones_2k.sql`, aplicada en `taller-pruebas` y verificada en transacción revertida:**
-  1. **Seguridad (recomendado antes de producción):** `guardar_precios()` es `SECURITY DEFINER`, pero hoy no valida `estado_general NOT IN ('entregado', 'cancelado')` ni `pedido_editable_por_tienda(p_pedido_id)` para `tienda`. Una llamada directa a la API permitiría a `tienda` alterar precios de un pedido en producción o cerrado.
-  2. **Regresión menor en bitácora:** `texto_ubicaciones()` en `013` volvió a escribir `10 × — cm` en lugar de conservar el formato proporcional de la `008` (`10 cm de ancho × proporcional`).
-* **Nota para separar producción:** Al crear `taller-produccion`, aplicar en orden las migraciones `001` a `014` + desplegar `crear-usuario` y `cambiar-acceso`.
+  * `014_correcciones_2k.sql` (`d1009bf`): **APROBADA.** `guardar_precios()` lee `estado_general` con `FOR UPDATE`, bloquea `entregado`/`cancelado` para todos los roles (incluido `admin`) y bloquea a `tienda` fuera de `pedido_editable_por_tienda()`; `texto_ubicaciones()` restaura el formato proporcional de `008` conservando ` (nombres)`. Decisión validada: `admin` sí puede ajustar precios en producción (coherente con `editar_partida`), nunca en pedidos cerrados.
+* **Todas las 27 decisiones de 2F–2K y la decisión de `014` quedan VALIDADAS Y APROBADAS.**
+* **Siguiente paso confirmado:** terminar validación en celular real sobre `taller-pruebas` y separar **`taller-produccion`** (migraciones `001` a `014` en orden, despliegue de `crear-usuario` y `cambiar-acceso`, primer `admin`, rama `pruebas` / `main` y alojamiento comercial) antes de arrancar Fase 3.
+
+### Entrega del Ajuste 2L (Claude, 2026-12-26) — PENDIENTE DE REVISIÓN
+
+* **Migración `015_etiquetas.sql`** (aplicada en `taller-pruebas`): acepta `tipo = 'etiqueta'`; solo `nombres` prohíbe diseño. `guardar_precios()` pide también las etiquetas (con precio o `null`), `texto_ubicaciones()` escribe ` (etiqueta)` y `editar_partida()` maneja los tres tipos. Conserva permisos y no cambió datos.
+* **Etiqueta cosida:** opción `Etiqueta` en Gorra, prendas y `Otro`; sin diseño, archivo ni ficha de ponchador, y no detiene el semáforo de Diseño. Precio por pieza opcional. Distintivo `ETIQUETA COSIDA` en pedido, Pizarrón, Modo Taller y ambos PDFs.
+* **Diagrama (`src/components/diagrama-producto.tsx`):** un solo SVG para captura (se toca), lectura y PDF (PNG por `<canvas>`, `src/pages/documentos/diagrama.tsx`). Cada tipo tiene forma y color propios para distinguirse en blanco y negro. Además de la leyenda, cada vista dice `DERECHA` / `IZQUIERDA` y los laterales de la gorra señalan el frente.
+* **Verificado:** `npm run build` sin errores; `015` ensayada en transacción revertida (operario: 0 precios visibles, y `guardar_precios`, `editar_partida` y escritura en `ubicaciones_precios` rechazados con `42501`; precios con etiqueta cobrada y vacía; cambios entre los tres tipos; `version_orden` sube en producción). En Chromium a 360 px y escritorio, con respuestas simuladas de la base: asistente, editor, precios, pedido, taller y ambos PDFs con la Gorra y la Camisa del criterio.
+* **Decisiones por validar:**
+  1. La leyenda de izquierda/derecha no aparece en Termo, Llavero ni Destapador: no tienen lados con ese nombre.
+  2. En esos tres productos no se ofrece `Etiqueta`.
+  3. Al cambiar el tipo de una ubicación ya guardada, se borran su precio y su diseño: es otro trabajo.
+  4. `Otro` no tiene dibujo, y lo escrito con `Otra…` se lista como “Fuera del dibujo” con su número.
+  5. Una ubicación agregada al editar queda siempre al final, para que las demás no cambien de número.
+* **Nota para separar producción:** aplicar las migraciones `001` a `015`.

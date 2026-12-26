@@ -1,4 +1,5 @@
 import { pdf } from '@react-pdf/renderer'
+import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
 import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
 import { nombresFaltantes, totalNombres } from '@/lib/nombres'
@@ -86,7 +87,7 @@ function entregaImpresa(e: EntregaConSucursal | null, direccionCliente: string |
 export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCliente> {
   const pedido = await leer(pedidoId)
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que cotizar')
-  const { imagen, logo, faltantes } = crearCargador()
+  const { imagen, diagrama, logo, faltantes } = crearCargador()
   const c = pedido.clientes
   const f = pedido.pedidos_financiero
 
@@ -116,6 +117,8 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
         descripcion: p.descripcion_producto,
         servicio: p.servicio,
         foto: await imagen(p.foto_producto_path),
+        diagrama: await diagrama(p.tipo_producto, p.ubicaciones_partida),
+        fueraDelDibujo: tieneDiagrama(p.tipo_producto) ? fueraDelDibujo(p.tipo_producto, p.ubicaciones_partida) : null,
         piezas: p.cantidad_total_piezas,
         desglose: desglosar(p.matriz_tallas_colores),
         // Lo que falta por llegar es control interno.
@@ -132,7 +135,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
         },
         ubicaciones: await Promise.all(
           p.ubicaciones_partida.map(async (u) => ({
-            esNombres: u.tipo === 'nombres',
+            tipo: u.tipo,
             ubicacion: u.ubicacion,
             medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
             ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),

@@ -3,7 +3,7 @@ import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { textoFaltantes } from '@/lib/nombres'
 import { AVISO_CLIENTE, AVISO_VINIL, TALLER } from '@/lib/taller-info'
 import { pesos, plural } from '@/lib/texto'
-import { COLOR, Dato, e, Imagen, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
+import { COLOR, Dato, Diagrama, DistintivoEtiqueta, e, Imagen, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
 import type { DatosCliente } from '@/pages/documentos/datos'
 
 /** Documento A: especificaciones y presupuesto para el cliente. */
@@ -60,28 +60,30 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
                 )}
                 {p.descripcion && <Text>{p.descripcion}</Text>}
               </View>
+              <Diagrama diagrama={p.diagrama} fuera={p.fueraDelDibujo} ancho={210} />
             </View>
             {p.desglose && <TablaTallas desglose={p.desglose} />}
-            {!p.ubicaciones.some((u) => u.esNombres) && <TablaNombres nombres={p.nombres} />}
+            {!p.ubicaciones.some((u) => u.tipo === 'nombres') && <TablaNombres nombres={p.nombres} />}
 
             {p.ubicaciones.map((u, j) => (
               <View key={j} style={{ gap: 4 }}>
                 <View style={[e.fila, { gap: 10 }]} wrap={false}>
-                  {!u.esNombres && <Imagen imagen={u.imagen} ancho={96} alto={72} />}
+                  {(u.tipo === 'diseno' || 'src' in u.imagen) && <Imagen imagen={u.imagen} ancho={96} alto={72} />}
                   <View style={[e.crece, { gap: 2 }]}>
                     <Text style={e.negrita}>
-                      {u.ubicacion}
-                      {u.esNombres && ': nombres'}
+                      {j + 1}. {u.ubicacion}
+                      {u.tipo === 'nombres' && ': nombres'}
                     </Text>
+                    {u.tipo === 'etiqueta' && <DistintivoEtiqueta />}
                     <Dato nombre="Medidas">{u.medidas ? u.medidas + u.ordenMedidas : 'Por definir'}</Dato>
-                    {!u.esNombres && <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>}
-                    {u.instrucciones && <Dato nombre={u.esNombres ? 'Letra e hilo' : 'Indicaciones'}>{u.instrucciones}</Dato>}
-                    {u.esNombres && p.nombresFaltantes > 0 && (
+                    {u.tipo === 'diseno' && <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>}
+                    {u.instrucciones && <Dato nombre={u.tipo === 'nombres' ? 'Letra e hilo' : 'Indicaciones'}>{u.instrucciones}</Dato>}
+                    {u.tipo === 'nombres' && p.nombresFaltantes > 0 && (
                       <Text style={e.negrita}>{textoFaltantes(p.nombresFaltantes)} por recibir.</Text>
                     )}
                   </View>
                 </View>
-                {u.esNombres && <TablaNombres nombres={p.nombres} ubicacion={u.ubicacion} />}
+                {u.tipo === 'nombres' && <TablaNombres nombres={p.nombres} ubicacion={u.ubicacion} />}
               </View>
             ))}
 

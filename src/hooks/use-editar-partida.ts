@@ -7,7 +7,7 @@ import {
   filaNueva,
   matrizDe,
   ubicacionNombres,
-  ubicacionNueva,
+  ubicacionSiguiente,
   type CantidadesBorrador,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
@@ -69,7 +69,7 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
         instrucciones: u.instrucciones_especificas ?? '',
       })),
       // Pedidos de antes: tienen nombres, pero no dónde van. Se pide al editar.
-      ...(nombres.length > 0 && !ubicacionNombres(p.ubicaciones_partida) ? [ubicacionNueva('nombres')] : []),
+      ...(nombres.length > 0 && !ubicacionNombres(p.ubicaciones_partida) ? [ubicacionSiguiente(p.ubicaciones_partida, 'nombres')] : []),
     ],
   }
 }

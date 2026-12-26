@@ -35,6 +35,9 @@ export type TipoProducto = (typeof TIPOS_PRODUCTO)[number]
 
 export const llevaMarca = (tipo: string) => tipo === 'Gorra'
 
+/** A lo rígido no se le cose nada. */
+export const admiteEtiqueta = (tipo: string) => !['Termo', 'Llavero', 'Destapador'].includes(tipo)
+
 const UBICACIONES_SUGERIDAS: Record<Exclude<TipoProducto, 'Otro'>, string[]> = {
   Gorra: ['Frente', 'Lateral izquierdo', 'Lateral derecho', 'Trasera', 'Visera'],
   Camisa: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello'],
@@ -197,6 +200,19 @@ export function ubicacionNueva(tipo: TipoUbicacion = 'diseno'): UbicacionBorrado
   return { id: crypto.randomUUID(), tipo, ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'cm', instrucciones: '' }
 }
 
+/**
+ * Para agregar a un producto ya guardado. Las ubicaciones se leen por id: el
+ * nuevo va después de los demás para que cada una conserve su número.
+ */
+export function ubicacionSiguiente(ubicaciones: { id: string }[], tipo?: TipoUbicacion): UbicacionBorrador {
+  const nueva = ubicacionNueva(tipo)
+  const ultimo = ubicaciones.map((u) => u.id).sort().at(-1)
+  if (!ultimo || nueva.id > ultimo) return nueva
+  const salto = BigInt(1 + Math.floor(Math.random() * 2 ** 40))
+  const hex = (BigInt(`0x${ultimo.replaceAll('-', '')}`) + salto).toString(16).padStart(32, '0')
+  return { ...nueva, id: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') }
+}
+
 /** Empieza en Gorra: es el producto principal del taller. */
 export function partidaNueva(): PartidaBorrador {
   return {
@@ -296,14 +312,21 @@ export function totalNombresDe(p: ConNombres): number {
 }
 
 // --- Precios por partes --------------------------------------------------------------
+export type ConceptoUbicacion = {
+  id: string
+  etiqueta: string
+  /** Por qué puede quedar sin precio. Sin esto, hay que escribirlo. */
+  opcional?: string
+}
+
 /** Lo que se cotiza de un producto. */
 export type Cotizable = {
   tipo: string
   servicio: Servicio
   piezas: number
   nombres: number
-  /** Solo las ubicaciones con diseño: los nombres se cobran por nombre. */
-  bordados: { id: string; etiqueta: string; incluido: boolean }[]
+  /** Diseños y etiquetas cosidas: los nombres se cobran por nombre. */
+  bordados: ConceptoUbicacion[]
 }
 
 /**
@@ -320,23 +343,42 @@ export function bordadoIncluido(
 }
 
 export function cotizableDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): Cotizable {
-  const incluido = bordadoIncluido(p.tipo, p.origen, p.ubicaciones)
   return {
     tipo: p.tipo,
     servicio: p.servicio,
     piezas: totalPiezas(p),
     nombres: totalNombresDe(p),
-    bordados: p.ubicaciones
-      .filter((u) => u.tipo === 'diseno')
-      .map((u) => ({
-        id: u.id,
-        etiqueta: etiquetaBordado(u.ubicacion, disenos.find((d) => d.id === u.disenoId)?.nombre_diseno),
-        incluido: u.id === incluido,
-      })),
+    bordados: conceptosDe(
+      p.tipo,
+      p.origen,
+      p.ubicaciones.map((u) => ({ ...u, diseno: disenos.find((d) => d.id === u.disenoId)?.nombre_diseno })),
+    ),
   }
 }
 
-export const etiquetaBordado = (ubicacion: string, diseno?: string) => (diseno ? `${ubicacion.trim()}: ${diseno}` : ubicacion.trim())
+/** Lo que se cobra por pieza además de la prenda. */
+export function conceptosDe(
+  tipo: string,
+  origen: OrigenMercancia,
+  ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string; diseno?: string }[],
+): ConceptoUbicacion[] {
+  const incluido = bordadoIncluido(tipo, origen, ubicaciones)
+  return ubicaciones
+    .filter((u) => u.tipo !== 'nombres')
+    .map((u) => {
+      const detalle = u.tipo === 'etiqueta' ? 'etiqueta cosida' : u.diseno
+      return {
+        id: u.id,
+        etiqueta: detalle ? `${u.ubicacion.trim()}: ${detalle}` : u.ubicacion.trim(),
+        opcional:
+          u.tipo === 'etiqueta'
+            ? 'Vacío si va incluida.'
+            : u.id === incluido
+              ? 'Incluido en la gorra. Escribe solo si cobras algo extra.'
+              : undefined,
+      }
+    })
+}
 
 const montoONulo = (texto: string | undefined) => (texto ? redondear(aNumero(texto)) : null)
 
@@ -390,10 +432,10 @@ export function versionVigente(disenos: DisenoConDetalle[], disenoId: string) {
 }
 
 export function arteSugerido(p: PartidaBorrador, disenos: DisenoConDetalle[]): EstadoArte {
-  // Los nombres no llevan archivo.
+  // Los nombres y las etiquetas no llevan archivo.
   const completo =
     p.ubicaciones.length > 0 &&
-    p.ubicaciones.every((u) => u.tipo === 'nombres' || versionVigente(disenos, u.disenoId)?.archivo_produccion_path)
+    p.ubicaciones.every((u) => u.tipo !== 'diseno' || versionVigente(disenos, u.disenoId)?.archivo_produccion_path)
   return completo ? 'listo' : 'pendiente'
 }
 
@@ -447,7 +489,13 @@ export function problemaCantidades(p: CantidadesBorrador): string | null {
 export function problemaUbicaciones(ubicaciones: UbicacionBorrador[]): string | null {
   if (ubicaciones.length === 0) return 'agrega al menos una ubicación'
   const sinLugar = ubicaciones.find((u) => !u.ubicacion.trim())
-  if (sinLugar) return sinLugar.tipo === 'nombres' ? 'elige dónde van los nombres' : 'elige dónde va cada diseño'
+  if (sinLugar) {
+    return {
+      nombres: 'elige dónde van los nombres',
+      etiqueta: 'elige dónde va la etiqueta',
+      diseno: 'elige dónde va cada diseño',
+    }[sinLugar.tipo]
+  }
   if (ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
     return 'las medidas deben ser mayores que cero'
   }

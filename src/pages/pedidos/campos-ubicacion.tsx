@@ -9,7 +9,8 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { useDisenos } from '@/hooks/use-disenos'
 import { useProporcionDiseno } from '@/hooks/use-proporcion'
-import { ubicacionesSugeridas, type UbicacionBorrador } from '@/lib/pedidos'
+import { ETIQUETA_UBICACION } from '@/lib/etiquetas'
+import { admiteEtiqueta, ubicacionesSugeridas, type UbicacionBorrador } from '@/lib/pedidos'
 import type { Servicio, TipoUbicacion } from '@/types/database'
 
 /** Valor interno de la opción “Otra”; nunca se guarda. */
@@ -76,9 +77,10 @@ export function ListaUbicaciones({
   'aria-label'?: string
   'aria-describedby'?: string
 }) {
-  const [eligioOtra, setEligioOtra] = useState(false)
+  // Lo escrito a mano. Si el valor cambia por fuera (al tocar el dibujo), deja de valer.
+  const [escrita, setEscrita] = useState<string | null>(null)
   // También si el texto viene de antes, o de otro tipo de producto.
-  const otra = eligioOtra || (valor !== '' && !sugeridas.includes(valor))
+  const otra = escrita === valor || (valor !== '' && !sugeridas.includes(valor))
   return (
     <div className="space-y-3">
       <NativeSelect
@@ -87,7 +89,7 @@ export function ListaUbicaciones({
         value={otra ? OTRA : valor}
         onChange={(e) => {
           const elegida = e.target.value
-          setEligioOtra(elegida === OTRA)
+          setEscrita(elegida === OTRA ? '' : null)
           onCambiar(elegida === OTRA ? '' : elegida)
         }}
       >
@@ -108,7 +110,7 @@ export function ListaUbicaciones({
           value={valor}
           onChange={(e) => {
             // Al escribir una de la lista, el campo no debe desaparecer.
-            setEligioOtra(true)
+            setEscrita(e.target.value)
             onCambiar(e.target.value)
           }}
         />
@@ -117,35 +119,34 @@ export function ListaUbicaciones({
   )
 }
 
-const TIPOS: [TipoUbicacion, string][] = [
-  ['diseno', 'Diseño'],
-  ['nombres', 'Nombres'],
-]
+const TIPOS: TipoUbicacion[] = ['diseno', 'nombres', 'etiqueta']
 
 /** Qué va en esa ubicación. */
 export function SelectorTipoUbicacion({
   valor,
+  producto,
   hayNombres,
   onCambiar,
 }: {
   valor: TipoUbicacion
+  producto: string
   /** Solo una ubicación por producto puede llevar los nombres. */
   hayNombres: boolean
   onCambiar: (tipo: TipoUbicacion) => void
 }) {
   return (
     <div role="group" aria-label="Qué va aquí" className="flex gap-2">
-      {TIPOS.map(([tipo, texto]) => (
+      {TIPOS.filter((tipo) => tipo !== 'etiqueta' || valor === tipo || admiteEtiqueta(producto)).map((tipo) => (
         <Button
           type="button"
           key={tipo}
           variant={valor === tipo ? 'default' : 'outline'}
           aria-pressed={valor === tipo}
           disabled={tipo === 'nombres' && hayNombres && valor !== 'nombres'}
-          className="h-11 flex-1 sm:flex-none"
+          className="h-11 min-w-0 flex-1 px-1 sm:flex-none sm:px-4"
           onClick={() => valor !== tipo && onCambiar(tipo)}
         >
-          {texto}
+          {ETIQUETA_UBICACION[tipo]}
         </Button>
       ))}
     </div>
@@ -161,19 +162,23 @@ export function BotonAgregarUbicacion({ onAgregar }: { onAgregar: () => void }) 
   )
 }
 
+const INSTRUCCIONES: Record<TipoUbicacion, { etiqueta: string; ejemplo: string }> = {
+  diseno: { etiqueta: 'Instrucciones específicas', ejemplo: 'Estabilizador, rotación, distancia desde el cuello…' },
+  nombres: { etiqueta: 'Tipo de letra y color de hilo', ejemplo: 'Ej. Letra de molde, hilo blanco' },
+  etiqueta: { etiqueta: 'Cómo es la etiqueta y cómo se cose', ejemplo: 'Ej. Tejida negra, cosida por los cuatro lados con hilo negro' },
+}
+
 export function MedidasUbicacion({ ubicacion: u, onCambiar }: Props) {
   const disenos = useDisenos()
   const proporcion = useProporcionDiseno(disenos.data?.find((d) => d.id === u.disenoId))
   return (
     <>
       <CamposMedidas ancho={u.ancho} alto={u.alto} unidad={u.unidad} proporcion={proporcion} onCambiar={onCambiar} />
-      <Campo etiqueta={u.tipo === 'nombres' ? 'Tipo de letra y color de hilo' : 'Instrucciones específicas'}>
+      <Campo etiqueta={INSTRUCCIONES[u.tipo].etiqueta}>
         {(a) => (
           <Textarea
             {...a}
-            placeholder={
-              u.tipo === 'nombres' ? 'Ej. Letra de molde, hilo blanco' : 'Estabilizador, rotación, distancia desde el cuello…'
-            }
+            placeholder={INSTRUCCIONES[u.tipo].ejemplo}
             value={u.instrucciones}
             onChange={(e) => onCambiar({ instrucciones: e.target.value })}
           />

@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaEstado, InsigniaNombres, InsigniaProduccion } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaEtiqueta, InsigniaNombres, InsigniaProduccion } from '@/components/insignias-pedido'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
@@ -104,7 +104,11 @@ export function PanelPedido({
                 <SelectorOperario pedidoId={pedido.id} partida={p} operarios={operarios} />
                 {p.ubicaciones_partida.map((u) => (
                   <div key={u.id} className="space-y-2">
-                    {u.diseno_id && u.disenos_boveda ? (
+                    {u.tipo === 'etiqueta' ? (
+                      <p className="flex flex-wrap items-center gap-2 text-sm">
+                        <InsigniaEtiqueta /> {u.ubicacion}
+                      </p>
+                    ) : u.diseno_id && u.disenos_boveda ? (
                       <button
                         type="button"
                         className="flex min-h-14 w-full items-center gap-3 rounded-md border bg-background p-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"

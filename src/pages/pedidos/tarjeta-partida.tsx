@@ -1,5 +1,6 @@
 import { BotonDescargar } from '@/components/boton-descargar'
-import { InsigniaNombres, SemaforoDual } from '@/components/insignias-pedido'
+import { DiagramaProducto } from '@/components/diagrama-producto'
+import { InsigniaEtiqueta, InsigniaNombres, SemaforoDual } from '@/components/insignias-pedido'
 import { ListaNombres } from '@/components/lista-nombres'
 import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
@@ -79,11 +80,13 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
         <EditarPartida pedido={pedido} partida={p} />
       </div>
 
+      <DiagramaProducto tipo={p.tipo_producto} ubicaciones={p.ubicaciones_partida} />
+
       {p.ubicaciones_partida.length > 0 && (
         <ul className="grid gap-3 md:grid-cols-2">
-          {p.ubicaciones_partida.map((u) => (
+          {p.ubicaciones_partida.map((u, i) => (
             <li key={u.id} className="min-w-0">
-              <Ubicacion pedido={pedido} partida={p} ubicacion={u} />
+              <Ubicacion pedido={pedido} partida={p} ubicacion={u} numero={i + 1} />
             </li>
           ))}
         </ul>
@@ -141,20 +144,22 @@ function Ubicacion({
   pedido,
   partida,
   ubicacion: u,
+  numero,
 }: {
   pedido: PedidoDetalle
   partida: PartidaDetalle
   ubicacion: UbicacionDetalle
+  numero: number
 }) {
   const ligada = u.versiones_diseno
   const diseno = u.disenos_boveda
   const vigente = diseno?.vigentes[0]
   const nombre = diseno?.nombre_diseno ?? 'diseño'
-  const esNombres = u.tipo === 'nombres'
+  const llevaDiseno = u.tipo === 'diseno'
 
   return (
     <article className="flex h-full flex-wrap gap-3 rounded-md border p-3">
-      {!esNombres && (
+      {(llevaDiseno || diseno) && (
         <Miniatura
           ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
           alt={`Vista de ${nombre}`}
@@ -163,9 +168,10 @@ function Ubicacion({
       )}
       <div className="min-w-0 flex-1 basis-40 space-y-2 text-sm">
         <h4 className="font-medium break-words">
-          {u.ubicacion}
-          {esNombres && ': nombres'}
+          {numero}. {u.ubicacion}
+          {u.tipo === 'nombres' && ': nombres'}
         </h4>
+        {u.tipo === 'etiqueta' && <InsigniaEtiqueta />}
         {(u.ancho_solicitado !== null || u.alto_solicitado !== null) && (
           <p>
             {textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida)}
@@ -182,13 +188,13 @@ function Ubicacion({
             )}
           </p>
         ) : (
-          !esNombres && <p className="text-muted-foreground">Sin diseño todavía</p>
+          llevaDiseno && <p className="text-muted-foreground">Sin diseño todavía</p>
         )}
         {u.instrucciones_especificas && (
           <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>
         )}
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {vigente?.archivo_produccion_path && (
+          {llevaDiseno && vigente?.archivo_produccion_path && (
             <BotonDescargar
               ruta={vigente.archivo_produccion_path}
               nombre={nombreProduccion(nombre, { ...vigente, archivo_produccion_path: vigente.archivo_produccion_path })}
@@ -196,14 +202,14 @@ function Ubicacion({
               Descargar
             </BotonDescargar>
           )}
-          {!esNombres && (
+          {llevaDiseno && (
             <>
               <AsignarDiseno pedido={pedido} partida={partida} ubicacion={u} />
               <FichaPonchador pedido={pedido} partida={partida} ubicacion={u} />
             </>
           )}
         </div>
-        {!esNombres && <EsperaPonchador partida={partida} ubicacion={u} />}
+        {llevaDiseno && <EsperaPonchador partida={partida} ubicacion={u} />}
       </div>
     </article>
   )

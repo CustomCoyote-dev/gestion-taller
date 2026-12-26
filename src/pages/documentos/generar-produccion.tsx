@@ -1,5 +1,6 @@
 import { pdf } from '@react-pdf/renderer'
 import QRCode from 'qrcode'
+import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { nombreProduccion } from '@/lib/archivos'
 import { origenQr } from '@/lib/env'
@@ -124,7 +125,7 @@ const ALTO: Partial<Record<EstadoGeneral, string>> = {
 export async function generarHojaProduccion(pedidoId: string): Promise<Documento> {
   const pedido = await leer(pedidoId)
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que producir')
-  const { imagen, logo, faltantes } = crearCargador()
+  const { imagen, diagrama, logo, faltantes } = crearCargador()
   const urlQr = `${origenQr()}/qr/pedido/${pedido.id}`
 
   const datos: DatosProduccion = {
@@ -155,6 +156,8 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
         descripcion: p.descripcion_producto,
         servicio: p.servicio,
         foto: await imagen(p.foto_producto_path),
+        diagrama: await diagrama(p.tipo_producto, p.ubicaciones_partida),
+        fueraDelDibujo: tieneDiagrama(p.tipo_producto) ? fueraDelDibujo(p.tipo_producto, p.ubicaciones_partida) : null,
         piezas: p.cantidad_total_piezas,
         desglose: desglosar(p.matriz_tallas_colores),
         nombres: nombresAlDia(p),
@@ -168,7 +171,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
             const diseno = u.disenos_boveda
             const v = diseno?.vigentes.at(0)
             return {
-              esNombres: u.tipo === 'nombres',
+              tipo: u.tipo,
               ubicacion: u.ubicacion,
               medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
               ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),

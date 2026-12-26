@@ -56,7 +56,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
                   {llevaMarca(p.tipo) && p.marca && ` ${p.marca.trim()}`} · {ETIQUETA_SERVICIO[p.servicio]} · {plural(totalPiezas(p), 'pieza')}
                 </p>
                 <p className="text-sm break-words text-muted-foreground">
-                  {p.ubicaciones.map((u) => u.ubicacion.trim()).join(', ')}
+                  {p.ubicaciones.map((u) => u.ubicacion.trim() + (u.tipo === 'etiqueta' ? ' (etiqueta cosida)' : '')).join(', ')}
                 </p>
                 {totalNombresDe(p) > 0 && (
                   <p className="text-sm">

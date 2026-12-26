@@ -1,5 +1,6 @@
 import { Pencil } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { DiagramaInteractivo } from '@/components/diagrama-producto'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,7 +28,7 @@ import {
   puedeEditarPartida,
   totalPiezas,
   ubicacionNombres,
-  ubicacionNueva,
+  ubicacionSiguiente,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
@@ -76,6 +77,8 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
   const [capturadas, setCapturadas] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  // La ubicación que se coloca al tocar el dibujo.
+  const [activa, setActiva] = useState<string | null>(null)
 
   const conMarca = llevaMarca(partida.tipo_producto)
   const total = totalPiezas(edicion)
@@ -84,6 +87,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   // Nueva, o que antes era de nombres.
   const sinDiseno = edicion.ubicaciones.filter(
     (u) => u.tipo === 'diseno' && !partida.ubicaciones_partida.some((x) => x.id === u.id && x.tipo === 'diseno'),
+  )
+  const etiquetaNueva = edicion.ubicaciones.some(
+    (u) => u.tipo === 'etiqueta' && !partida.ubicaciones_partida.some((x) => x.id === u.id && x.tipo === 'etiqueta'),
   )
   const incluido = bordadoIncluido(partida.tipo_producto, partida.origen_mercancia, edicion.ubicaciones)
   const quitaDiseno = partida.ubicaciones_partida.some(
@@ -143,8 +149,21 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
 
             <section className="space-y-3">
               <h3 className="text-sm font-medium">Ubicaciones</h3>
+              <DiagramaInteractivo
+                tipo={partida.tipo_producto}
+                ubicaciones={edicion.ubicaciones}
+                activa={activa}
+                onActivar={setActiva}
+                onUbicar={(id, ubicacion) => !guardar.isPending && cambiarUbicacion(id, { ubicacion })}
+              />
               {edicion.ubicaciones.map((u, i) => (
-                <div key={u.id} role="group" aria-label={`Ubicación ${i + 1}`} className="space-y-4 rounded-md border p-3">
+                <div
+                  key={u.id}
+                  role="group"
+                  aria-label={`Ubicación ${i + 1}`}
+                  className="space-y-4 rounded-md border p-3"
+                  onFocusCapture={() => setActiva(u.id)}
+                >
                   <CampoUbicacion
                     ubicacion={u}
                     numero={i + 1}
@@ -159,6 +178,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                   />
                   <SelectorTipoUbicacion
                     valor={u.tipo}
+                    producto={partida.tipo_producto}
                     hayNombres={!!conNombres}
                     onCambiar={(tipo) => cambiar(cambiarTipoUbicacion(edicion, u.id, tipo))}
                   />
@@ -176,7 +196,11 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                 </div>
               ))}
               <BotonAgregarUbicacion
-                onAgregar={() => cambiar({ ubicaciones: [...edicion.ubicaciones, ubicacionNueva()] })}
+                onAgregar={() => {
+                  const nueva = ubicacionSiguiente([...edicion.ubicaciones, ...partida.ubicaciones_partida])
+                  cambiar({ ubicaciones: [...edicion.ubicaciones, nueva] })
+                  setActiva(nueva.id)
+                }}
               />
             </section>
 
@@ -197,6 +221,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
               <Aviso>
                 La ubicación nueva queda sin diseño{partida.partidas_precios && sinDiseno.some((u) => u.id !== incluido) && ' y sin precio'}. Captúralo después de guardar.
               </Aviso>
+            )}
+            {etiquetaNueva && partida.partidas_precios && (
+              <Aviso>La etiqueta queda sin precio. Si la cobras aparte, captúralo en “Editar precios”.</Aviso>
             )}
             {!conNombres && nombresAntes && nombresAntes.length > 0 && (
               <Aviso>Se quitará la lista de {plural(nombresAntes.length, 'nombre')}.</Aviso>

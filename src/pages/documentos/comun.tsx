@@ -2,6 +2,7 @@ import { Font, Image, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { ReactNode } from 'react'
 import { tonoDe } from '@/lib/colores'
 import { NOTA_FALTA, tablaNombres } from '@/lib/nombres'
+import type { DiagramaPdf } from '@/pages/documentos/diagrama'
 import type { Desglose } from '@/pages/documentos/datos'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
 import type { NombreLista } from '@/types/database'
@@ -56,6 +57,34 @@ export function Imagen({ imagen, ancho, alto }: { imagen: ImagenPdf; ancho: numb
         <Text style={[e.chico, e.gris, { textAlign: 'center' }]}>{imagen.falta}</Text>
       )}
     </View>
+  )
+}
+
+/** Dibujo del producto con sus ubicaciones numeradas. */
+export function Diagrama({ diagrama: d, fuera, ancho }: { diagrama: DiagramaPdf | null; fuera: string | null; ancho: number }) {
+  if (!d) return null
+  return (
+    <View style={{ width: ancho, flexShrink: 0, gap: 2 }}>
+      <Image
+        src={d.src}
+        style={{ width: ancho, height: ancho * d.proporcion, borderWidth: 0.5, borderColor: COLOR.linea, objectFit: 'contain' }}
+      />
+      {fuera && <Text style={e.chico}>{fuera}</Text>}
+    </View>
+  )
+}
+
+/** Fondo negro: resalta también en una impresión en blanco y negro. */
+export function DistintivoEtiqueta({ tamano = 10 }: { tamano?: number }) {
+  return (
+    <Text
+      style={[
+        e.negrita,
+        { alignSelf: 'flex-start', fontSize: tamano, backgroundColor: '#000000', color: '#ffffff', paddingVertical: 2, paddingHorizontal: 6 },
+      ]}
+    >
+      ETIQUETA COSIDA
+    </Text>
   )
 }
 

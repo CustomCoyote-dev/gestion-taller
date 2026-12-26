@@ -13,6 +13,7 @@ import type {
   Servicio,
   TipoEvento,
   TipoSucursal,
+  TipoUbicacion,
 } from '@/types/database'
 
 export const ETIQUETA_ROL: Record<Rol, string> = {
@@ -118,4 +119,11 @@ export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {
   aprobacion: 'Aprobación',
   alerta_problema: 'Problema',
   edicion_produccion: 'Cambio en el pedido',
+}
+
+/** Qué lleva una ubicación. */
+export const ETIQUETA_UBICACION: Record<TipoUbicacion, string> = {
+  diseno: 'Diseño',
+  nombres: 'Nombres',
+  etiqueta: 'Etiqueta',
 }

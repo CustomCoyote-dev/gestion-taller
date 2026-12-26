@@ -2,8 +2,9 @@ import { ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { BotonDescargar } from '@/components/boton-descargar'
+import { DiagramaProducto } from '@/components/diagrama-producto'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
-import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEtiqueta, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { ListaNombres } from '@/components/lista-nombres'
 import { MenuUsuario } from '@/components/menu-usuario'
@@ -172,13 +173,14 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
 
       <section className="space-y-4">
         <h2 className="text-2xl font-semibold">Dónde va</h2>
+        <DiagramaProducto tipo={t.tipo_producto} ubicaciones={t.ubicaciones_partida} className="max-w-md text-lg" />
         {t.ubicaciones_partida.length === 0 ? (
           <p className="rounded-md border border-dashed p-6 text-center">
             No hay ubicaciones capturadas. Pregunta al encargado antes de empezar.
           </p>
         ) : (
-          t.ubicaciones_partida.map((u) => (
-            <Ubicacion key={u.id} ubicacion={u} servicio={t.servicio} nombres={nombres} faltan={faltan} />
+          t.ubicaciones_partida.map((u, i) => (
+            <Ubicacion key={u.id} ubicacion={u} numero={i + 1} servicio={t.servicio} nombres={nombres} faltan={faltan} />
           ))
         )}
       </section>
@@ -233,19 +235,22 @@ function Desglose({ matriz, total }: { matriz: MatrizTallasColores | null; total
 
 function Ubicacion({
   ubicacion: u,
+  numero,
   servicio,
   nombres,
   faltan,
 }: {
   ubicacion: UbicacionTrabajo
+  numero: number
   servicio: Servicio
   nombres: NombreLista[]
   faltan: number
 }) {
   const esNombres = u.tipo === 'nombres'
+  const llevaDiseno = u.tipo === 'diseno'
   const diseno = u.disenos_boveda
   const vigente = diseno?.vigentes[0]
-  const ruta = vigente?.archivo_produccion_path
+  const ruta = llevaDiseno ? vigente?.archivo_produccion_path : null
   const imagen = vigente?.vista_previa_path ?? diseno?.imagen_referencia_path
   const medidas = textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida)
   const hilos = [...(vigente?.secuencia_hilos ?? [])].sort((a, b) => a.orden - b.orden)
@@ -255,9 +260,10 @@ function Ubicacion({
     <Card className="gap-4 p-4">
       <div>
         <h3 className="text-2xl font-bold break-words">
-          {u.ubicacion}
+          {numero}. {u.ubicacion}
           {esNombres && ': nombres'}
         </h3>
+        {u.tipo === 'etiqueta' && <InsigniaEtiqueta className="my-2 px-3 py-1.5 text-lg [&>svg]:size-5!" />}
         {medidas ? (
           <p>
             <span className="text-3xl font-bold tabular-nums">{medidas}</span>
@@ -270,9 +276,13 @@ function Ubicacion({
 
       {u.instrucciones_especificas && (
         <div className="rounded-md bg-secondary p-3 text-lg text-secondary-foreground">
-          <p className="font-semibold">{esNombres ? 'Letra e hilo' : 'Instrucciones'}</p>
+          <p className="font-semibold">{esNombres ? 'Letra e hilo' : u.tipo === 'etiqueta' ? 'Cómo es y cómo se cose' : 'Instrucciones'}</p>
           <p className="break-words whitespace-pre-line">{u.instrucciones_especificas}</p>
         </div>
+      )}
+
+      {u.tipo === 'etiqueta' && !u.instrucciones_especificas && (
+        <p className="text-lg font-medium text-amber-900">Sin instrucciones de la etiqueta. Pregunta al encargado cómo va.</p>
       )}
 
       {esNombres && (
@@ -287,7 +297,7 @@ function Ubicacion({
 
       {imagen && <Miniatura ruta={imagen} alt={`Vista de ${diseno?.nombre_diseno}`} className="h-56 w-full" />}
 
-      {!esNombres && (
+      {llevaDiseno && (
         <div className="space-y-1">
           <p className="text-lg font-medium break-words">
             {diseno?.nombre_diseno ?? 'Sin diseño'}
@@ -317,7 +327,7 @@ function Ubicacion({
         </BotonDescargar>
       )}
 
-      {servicio === 'bordado' && hilos.length > 0 && (
+      {llevaDiseno && servicio === 'bordado' && hilos.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-base">
             <caption className="pb-2 text-left text-lg font-semibold">Secuencia de hilos</caption>
@@ -351,7 +361,7 @@ function Ubicacion({
         </div>
       )}
 
-      {servicio !== 'bordado' && parametros.length > 0 && (
+      {llevaDiseno && servicio !== 'bordado' && parametros.length > 0 && (
         <div className="space-y-2">
           <h4 className="text-lg font-semibold">{TITULO_PARAMETROS[servicio]}</h4>
           <dl className="grid gap-2 sm:grid-cols-2">
@@ -365,7 +375,7 @@ function Ubicacion({
         </div>
       )}
 
-      {vigente?.notas_tecnicas && <p className="break-words whitespace-pre-line">Notas técnicas: {vigente.notas_tecnicas}</p>}
+      {llevaDiseno && vigente?.notas_tecnicas && <p className="break-words whitespace-pre-line">Notas técnicas: {vigente.notas_tecnicas}</p>}
     </Card>
   )
 }

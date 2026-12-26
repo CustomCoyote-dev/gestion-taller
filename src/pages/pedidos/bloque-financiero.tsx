@@ -27,8 +27,8 @@ import { totalNombres } from '@/lib/nombres'
 import {
   aNumero,
   bordadoIncluido,
+  conceptosDe,
   calcularTotales,
-  etiquetaBordado,
   importePartida,
   preciosValidos,
   puedeCobrar,
@@ -291,19 +291,16 @@ export function DialogoAbono({
 }
 
 function cotizableGuardado(p: PartidaDetalle): Cotizable {
-  const incluido = bordadoIncluido(p.tipo_producto, p.origen_mercancia, p.ubicaciones_partida)
   return {
     tipo: p.tipo_producto,
     servicio: p.servicio,
     piezas: p.cantidad_total_piezas,
     nombres: totalNombres(p),
-    bordados: p.ubicaciones_partida
-      .filter((u) => u.tipo === 'diseno')
-      .map((u) => ({
-        id: u.id,
-        etiqueta: etiquetaBordado(u.ubicacion, u.disenos_boveda?.nombre_diseno),
-        incluido: u.id === incluido,
-      })),
+    bordados: conceptosDe(
+      p.tipo_producto,
+      p.origen_mercancia,
+      p.ubicaciones_partida.map((u) => ({ ...u, diseno: u.disenos_boveda?.nombre_diseno })),
+    ),
   }
 }
 
