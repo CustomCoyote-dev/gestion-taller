@@ -283,10 +283,6 @@ const conPrimerNombre = (p: ConNombres) => ({
   nombres: p.nombres.length > 0 ? p.nombres : [filaSiguiente(gruposDe(matrizDe(p)), [])],
 })
 
-export function agregarUbicacion(p: ConNombres, tipo: TipoUbicacion): Partial<ConNombres> {
-  return { ubicaciones: [...p.ubicaciones, ubicacionNueva(tipo)], ...(tipo === 'nombres' && conPrimerNombre(p)) }
-}
-
 export function cambiarTipoUbicacion(p: ConNombres, id: string, tipo: TipoUbicacion): Partial<ConNombres> {
   return {
     ubicaciones: p.ubicaciones.map((u) => (u.id === id ? { ...u, tipo, disenoId: '' } : u)),
@@ -307,10 +303,24 @@ export type Cotizable = {
   piezas: number
   nombres: number
   /** Solo las ubicaciones con diseño: los nombres se cobran por nombre. */
-  bordados: { id: string; etiqueta: string }[]
+  bordados: { id: string; etiqueta: string; incluido: boolean }[]
+}
+
+/**
+ * El precio de una gorra del taller ya incluye un bordado al frente. Si la trae
+ * el cliente, ese bordado se cobra. Devuelve el id de la ubicación incluida.
+ */
+export function bordadoIncluido(
+  tipo: string,
+  origen: OrigenMercancia,
+  ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string }[],
+): string | undefined {
+  if (tipo !== 'Gorra' || origen === 'trae_cliente') return undefined
+  return ubicaciones.find((u) => u.tipo === 'diseno' && u.ubicacion.trim().toLowerCase() === 'frente')?.id
 }
 
 export function cotizableDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): Cotizable {
+  const incluido = bordadoIncluido(p.tipo, p.origen, p.ubicaciones)
   return {
     tipo: p.tipo,
     servicio: p.servicio,
@@ -318,7 +328,11 @@ export function cotizableDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): Co
     nombres: totalNombresDe(p),
     bordados: p.ubicaciones
       .filter((u) => u.tipo === 'diseno')
-      .map((u) => ({ id: u.id, etiqueta: etiquetaBordado(u.ubicacion, disenos.find((d) => d.id === u.disenoId)?.nombre_diseno) })),
+      .map((u) => ({
+        id: u.id,
+        etiqueta: etiquetaBordado(u.ubicacion, disenos.find((d) => d.id === u.disenoId)?.nombre_diseno),
+        incluido: u.id === incluido,
+      })),
   }
 }
 

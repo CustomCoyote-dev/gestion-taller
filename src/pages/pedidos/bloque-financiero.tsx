@@ -26,6 +26,7 @@ import { ETIQUETA_METODO_PAGO } from '@/lib/etiquetas'
 import { totalNombres } from '@/lib/nombres'
 import {
   aNumero,
+  bordadoIncluido,
   calcularTotales,
   etiquetaBordado,
   importePartida,
@@ -50,13 +51,13 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
   const sinPrecios = !f || pedido.partidas_pedido.some((p) => !p.partidas_precios)
   const cancelado = pedido.estado_general === 'cancelado'
   // Un bordado que se agregó después de cotizar.
-  const porCotizar = pedido.partidas_pedido.flatMap((p) =>
-    p.partidas_precios?.precio_prenda == null
-      ? []
-      : p.ubicaciones_partida
-          .filter((u) => u.tipo === 'diseno' && !u.ubicaciones_precios)
-          .map((u) => `${p.tipo_producto}, ${u.ubicacion}`),
-  )
+  const porCotizar = pedido.partidas_pedido.flatMap((p) => {
+    if (p.partidas_precios?.precio_prenda == null) return []
+    const incluido = bordadoIncluido(p.tipo_producto, p.origen_mercancia, p.ubicaciones_partida)
+    return p.ubicaciones_partida
+      .filter((u) => u.tipo === 'diseno' && !u.ubicaciones_precios && u.id !== incluido)
+      .map((u) => `${p.tipo_producto}, ${u.ubicacion}`)
+  })
 
   return (
     <section className="space-y-3">
@@ -290,6 +291,7 @@ export function DialogoAbono({
 }
 
 function cotizableGuardado(p: PartidaDetalle): Cotizable {
+  const incluido = bordadoIncluido(p.tipo_producto, p.origen_mercancia, p.ubicaciones_partida)
   return {
     tipo: p.tipo_producto,
     servicio: p.servicio,
@@ -297,7 +299,11 @@ function cotizableGuardado(p: PartidaDetalle): Cotizable {
     nombres: totalNombres(p),
     bordados: p.ubicaciones_partida
       .filter((u) => u.tipo === 'diseno')
-      .map((u) => ({ id: u.id, etiqueta: etiquetaBordado(u.ubicacion, u.disenos_boveda?.nombre_diseno) })),
+      .map((u) => ({
+        id: u.id,
+        etiqueta: etiquetaBordado(u.ubicacion, u.disenos_boveda?.nombre_diseno),
+        incluido: u.id === incluido,
+      })),
   }
 }
 

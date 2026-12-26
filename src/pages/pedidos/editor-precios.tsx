@@ -18,7 +18,7 @@ export function EditorPrecios({
   const { unitario, importe, bordados } = importePartida(c, valor)
   const cambiar = (cambios: Partial<PreciosBorrador>) => onCambiar({ ...valor, ...cambios })
   const empezado = [valor.prenda, valor.nombre, valor.ponchado, ...Object.values(valor.bordados)].some(Boolean)
-  const sinPrecio = c.bordados.filter((_, i) => bordados[i].precio === null).map((b) => b.etiqueta)
+  const sinPrecio = c.bordados.filter((b, i) => !b.incluido && bordados[i].precio === null).map((b) => b.etiqueta)
 
   return (
     <section aria-label={`Precios de ${titulo}`} className="space-y-2 rounded-md border p-3">
@@ -30,6 +30,7 @@ export function EditorPrecios({
         <Renglon
           key={b.id}
           etiqueta={b.etiqueta}
+          ayuda={b.incluido ? 'Incluido en la gorra. Escribe solo si cobras algo extra.' : undefined}
           valor={valor.bordados[b.id] ?? ''}
           onValor={(precio) => cambiar({ bordados: { ...valor.bordados, [b.id]: precio } })}
         />

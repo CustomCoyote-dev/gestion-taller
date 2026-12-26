@@ -240,3 +240,5 @@
 2. Un bordado sin precio avisa, pero no impide guardar.
 3. Los pedidos anteriores conservan su precio único: al abrir `Editar precios` aparece completo en la prenda. Si tienen nombres, se pide su ubicación al editar el producto.
 4. El ponchado solo aparece en productos de bordado y se cobra por producto, no por pedido.
+5. El precio de una gorra del taller incluye un bordado al frente (decisión de Nelson): `Frente` aparece como "Incluido en la gorra", no pide precio y admite un cargo extra. Si la gorra la trae el cliente, se cobra. No requirió migración.
+6. Un solo botón, `Agregar otra ubicación`: ahí se elige `Diseño` o `Nombres` (decisión de Nelson).

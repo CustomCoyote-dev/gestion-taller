@@ -1,4 +1,4 @@
-import { Plus, Trash2, Type } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Campo } from '@/components/campo'
 import { CamposMedidas } from '@/components/campos-medidas'
@@ -152,26 +152,12 @@ export function SelectorTipoUbicacion({
   )
 }
 
-export function BotonesAgregarUbicacion({
-  hayNombres,
-  onAgregar,
-}: {
-  hayNombres: boolean
-  onAgregar: (tipo: TipoUbicacion) => void
-}) {
+export function BotonAgregarUbicacion({ onAgregar }: { onAgregar: () => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" className="h-11" onClick={() => onAgregar('diseno')}>
-        <Plus aria-hidden />
-        Agregar otro diseño
-      </Button>
-      {!hayNombres && (
-        <Button type="button" variant="outline" className="h-11" onClick={() => onAgregar('nombres')}>
-          <Type aria-hidden />
-          Agregar nombres
-        </Button>
-      )}
-    </div>
+    <Button type="button" variant="outline" className="h-11" onClick={onAgregar}>
+      <Plus aria-hidden />
+      Agregar otra ubicación
+    </Button>
   )
 }
 

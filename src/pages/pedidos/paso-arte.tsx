@@ -9,20 +9,20 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { ETIQUETA_ARTE, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
-  agregarUbicacion,
   arteSugerido,
   cambiarTipoUbicacion,
   estadoArteDe,
   estadoPiezasDe,
   totalPiezas,
   ubicacionNombres,
+  ubicacionNueva,
   type PartidaBorrador,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import {
-  BotonesAgregarUbicacion,
+  BotonAgregarUbicacion,
   CampoUbicacion,
   MedidasUbicacion,
   SelectorTipoUbicacion,
@@ -89,9 +89,8 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
               />
             ))}
 
-            <BotonesAgregarUbicacion
-              hayNombres={!!ubicacionNombres(p.ubicaciones)}
-              onAgregar={(tipo) => cambiarPartida(p.id, { ...agregarUbicacion(p, tipo), estadoArte: null })}
+            <BotonAgregarUbicacion
+              onAgregar={() => cambiarPartida(p.id, { ubicaciones: [...p.ubicaciones, ubicacionNueva()], estadoArte: null })}
             />
 
             <div className="sm:max-w-md">

@@ -17,7 +17,7 @@ import { mensajeError } from '@/lib/errores'
 import { gruposDe, problemaNombres, seguirColor } from '@/lib/nombres'
 import {
   admiteSolicitudes,
-  agregarUbicacion,
+  bordadoIncluido,
   cambiarTipoUbicacion,
   llevaMarca,
   matrizDe,
@@ -27,11 +27,12 @@ import {
   puedeEditarPartida,
   totalPiezas,
   ubicacionNombres,
+  ubicacionNueva,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import {
-  BotonesAgregarUbicacion,
+  BotonAgregarUbicacion,
   CampoUbicacion,
   MedidasUbicacion,
   SelectorTipoUbicacion,
@@ -81,9 +82,10 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   const cambiaTotal = total > 0 && total !== partida.cantidad_total_piezas
   const conNombres = ubicacionNombres(edicion.ubicaciones)
   // Nueva, o que antes era de nombres.
-  const sinDiseno = edicion.ubicaciones.some(
+  const sinDiseno = edicion.ubicaciones.filter(
     (u) => u.tipo === 'diseno' && !partida.ubicaciones_partida.some((x) => x.id === u.id && x.tipo === 'diseno'),
   )
+  const incluido = bordadoIncluido(partida.tipo_producto, partida.origen_mercancia, edicion.ubicaciones)
   const quitaDiseno = partida.ubicaciones_partida.some(
     (x) => x.diseno_id && !edicion.ubicaciones.some((u) => u.id === x.id && u.tipo === 'diseno'),
   )
@@ -173,9 +175,8 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                   )}
                 </div>
               ))}
-              <BotonesAgregarUbicacion
-                hayNombres={!!conNombres}
-                onAgregar={(tipo) => cambiar(agregarUbicacion(edicion, tipo))}
+              <BotonAgregarUbicacion
+                onAgregar={() => cambiar({ ubicaciones: [...edicion.ubicaciones, ubicacionNueva()] })}
               />
             </section>
 
@@ -192,9 +193,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                   ' El semáforo de piezas dice “Completo”: actualízalo en el Pizarrón si faltan por llegar.'}
               </Aviso>
             )}
-            {sinDiseno && (
+            {sinDiseno.length > 0 && (
               <Aviso>
-                La ubicación nueva queda sin diseño{partida.partidas_precios && ' y sin precio'}. Captúralo después de guardar.
+                La ubicación nueva queda sin diseño{partida.partidas_precios && sinDiseno.some((u) => u.id !== incluido) && ' y sin precio'}. Captúralo después de guardar.
               </Aviso>
             )}
             {!conNombres && nombresAntes && nombresAntes.length > 0 && (
