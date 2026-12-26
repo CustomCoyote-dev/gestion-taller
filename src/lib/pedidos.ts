@@ -1,6 +1,7 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { entregaNueva, problemaEntrega, type EntregaBorrador } from '@/lib/entrega'
 import { gruposDe, problemaNombres, type NombresBorrador } from '@/lib/nombres'
+import { TALLAS, UNITALLA, type Talla } from '@/lib/tallas'
 import { enMayusculas } from '@/lib/texto'
 import type {
   Cliente,
@@ -28,10 +29,10 @@ export const TIPOS_PRODUCTO = [
   'Destapador',
   'Otro',
 ] as const
-export const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const
-export type Talla = (typeof TALLAS)[number]
 
 export type TipoProducto = (typeof TIPOS_PRODUCTO)[number]
+
+export const llevaMarca = (tipo: string) => tipo === 'Gorra'
 
 const UBICACIONES_SUGERIDAS: Record<Exclude<TipoProducto, 'Otro'>, string[]> = {
   Gorra: ['Frente', 'Lateral izquierdo', 'Lateral derecho', 'Trasera', 'Visera'],
@@ -116,7 +117,13 @@ export function anticipoFaltanteDe(b: Borrador) {
 
 // --- Borrador del asistente ----------------------------------------------------
 // Los números se guardan como texto, tal como están en el campo.
-export type FilaColor = { id: string; color: string; tallas: Record<Talla, string> }
+export type FilaColor = {
+  id: string
+  color: string
+  tallas: Record<Talla, string>
+  /** Cantidad del color cuando se captura sin tallas. */
+  piezas: string
+}
 
 export type UbicacionBorrador = {
   id: string
@@ -129,7 +136,7 @@ export type UbicacionBorrador = {
 }
 
 export type CantidadesBorrador = {
-  modo: 'tallas' | 'unica'
+  modo: 'tallas' | 'colores' | 'unica'
   filas: FilaColor[]
   cantidadUnica: string
 }
@@ -139,6 +146,8 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   tipo: string
   servicio: Servicio
   descripcion: string
+  /** Solo gorras. `null`: falta elegirla; vacía: sin marca. */
+  marca: string | null
   foto: File | null
   /** Ruta de una foto del catálogo. Excluye a `foto`. */
   fotoCatalogo: string | null
@@ -170,7 +179,7 @@ export type Borrador = {
 }
 
 export function filaNueva(): FilaColor {
-  return { id: crypto.randomUUID(), color: '', tallas: { XS: '', S: '', M: '', L: '', XL: '', XXL: '' } }
+  return { id: crypto.randomUUID(), color: '', tallas: { XS: '', S: '', M: '', L: '', XL: '', XXL: '' }, piezas: '' }
 }
 
 export function ubicacionNueva(): UbicacionBorrador {
@@ -183,6 +192,7 @@ export function partidaNueva(): PartidaBorrador {
     tipo: 'Camisa',
     servicio: 'bordado',
     descripcion: '',
+    marca: null,
     foto: null,
     fotoCatalogo: null,
     origen: 'inventario_propio',
@@ -227,21 +237,24 @@ export function redondear(cantidad: number): number {
   return Math.round((cantidad + Number.EPSILON) * 100) / 100
 }
 
-function piezasFila(fila: FilaColor): number {
+function piezasFila(fila: FilaColor, modo: CantidadesBorrador['modo']): number {
+  if (modo === 'colores') return aNumero(fila.piezas)
   return TALLAS.reduce((suma, t) => suma + aNumero(fila.tallas[t]), 0)
 }
 
 export function totalPiezas(p: CantidadesBorrador): number {
-  return p.modo === 'unica' ? aNumero(p.cantidadUnica) : p.filas.reduce((suma, f) => suma + piezasFila(f), 0)
+  return p.modo === 'unica' ? aNumero(p.cantidadUnica) : p.filas.reduce((suma, f) => suma + piezasFila(f, p.modo), 0)
 }
 
 export function matrizDe(p: CantidadesBorrador): MatrizTallasColores {
   if (p.modo === 'unica') return { cantidad_unica: aNumero(p.cantidadUnica) }
   return p.filas
-    .filter((f) => piezasFila(f) > 0)
+    .filter((f) => piezasFila(f, p.modo) > 0)
     .map((f) => ({
       color: enMayusculas(f.color),
-      ...Object.fromEntries(TALLAS.map((t) => [t, aNumero(f.tallas[t])])),
+      ...(p.modo === 'colores'
+        ? { [UNITALLA]: aNumero(f.piezas) }
+        : Object.fromEntries(TALLAS.map((t) => [t, aNumero(f.tallas[t])]))),
     }))
 }
 
@@ -315,11 +328,16 @@ export function fechaCompromisoIso(dia: string): string {
 const esEntero = (texto: string) => texto === '' || /^\d{1,6}$/.test(texto)
 const esMonto = (texto: string) => texto === '' || (Number(texto) >= 0 && Number(texto) < 1e8)
 
+export function problemaMarca(tipo: string, marca: string | null): string | null {
+  return llevaMarca(tipo) && marca === null ? 'elige la marca de la gorra o escríbela. Si no tiene, elige “Sin marca”' : null
+}
+
 export function problemaCantidades(p: CantidadesBorrador): string | null {
-  const cantidades = p.modo === 'unica' ? [p.cantidadUnica] : p.filas.flatMap((f) => Object.values(f.tallas))
+  const cantidades =
+    p.modo === 'unica' ? [p.cantidadUnica] : p.filas.flatMap((f) => (p.modo === 'colores' ? [f.piezas] : Object.values(f.tallas)))
   if (!cantidades.every(esEntero)) return 'las cantidades deben ser números enteros'
   if (totalPiezas(p) === 0) return 'captura al menos una pieza'
-  if (p.modo === 'tallas' && p.filas.some((f) => piezasFila(f) > 0 && !f.color.trim())) {
+  if (p.modo !== 'unica' && p.filas.some((f) => piezasFila(f, p.modo) > 0 && !f.color.trim())) {
     return 'elige el color de cada renglón'
   }
   return null
@@ -345,7 +363,7 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
     for (const [i, p] of b.partidas.entries()) {
       const cual = `Producto ${i + 1}`
       if (p.tipo === 'Otro' && !p.descripcion.trim()) return `${cual}: describe qué producto es`
-      const problema = problemaCantidades(p)
+      const problema = problemaMarca(p.tipo, p.marca) ?? problemaCantidades(p)
       if (problema) return `${cual}: ${problema}`
       const nombres = problemaNombres(p, gruposDe(matrizDe(p)), totalPiezas(p))
       if (nombres) return `${cual}: ${nombres}`

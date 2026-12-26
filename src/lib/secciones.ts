@@ -7,6 +7,7 @@ import {
   Scissors,
   Settings,
   Store,
+  Tag,
   UserCog,
   Users,
   type LucideIcon,
@@ -33,6 +34,7 @@ export const SECCIONES = [
   { ruta: '/catalogo-fotos', etiqueta: 'Catálogo de fotos', icono: BookImage, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: UserCog, roles: ['admin'] },
   { ruta: '/admin/sucursales', etiqueta: 'Sucursales', icono: Store, roles: ['admin'] },
+  { ruta: '/admin/marcas', etiqueta: 'Marcas de gorra', icono: Tag, roles: ['admin'] },
   { ruta: '/ajustes', etiqueta: 'Ajustes', icono: Settings, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/diagnostico', etiqueta: 'Diagnóstico', icono: Activity, roles: ['admin'] },
 ] as const satisfies readonly Seccion[]
@@ -49,7 +51,7 @@ const BARRA: Record<Rol, readonly RutaSeccion[]> = {
 
 /** Tarjetas de `/ajustes`: lo que no cabe en la barra. */
 const EN_AJUSTES: Record<Rol, readonly RutaSeccion[]> = {
-  admin: ['/admin/usuarios', '/admin/sucursales', '/catalogo-fotos', '/taller', '/diagnostico'],
+  admin: ['/admin/usuarios', '/admin/sucursales', '/admin/marcas', '/catalogo-fotos', '/taller', '/diagnostico'],
   tienda: ['/catalogo-fotos'],
   encargado_taller: ['/clientes', '/catalogo-fotos'],
   operario: [],

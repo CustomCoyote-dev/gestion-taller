@@ -10,7 +10,7 @@ import { nombreProduccion } from '@/lib/archivos'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { nombresAlDia } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
-import { TALLAS } from '@/lib/pedidos'
+import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
@@ -28,6 +28,11 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
             <Badge variant="secondary">{ETIQUETA_SERVICIO[p.servicio]}</Badge>
             <span className="text-sm">{plural(p.cantidad_total_piezas, 'pieza')}</span>
           </div>
+          {p.marca && (
+            <p className="text-sm break-words">
+              Marca: <span className="font-semibold">{p.marca}</span>
+            </p>
+          )}
           {p.descripcion_producto && (
             <p className="text-sm break-words whitespace-pre-line">{p.descripcion_producto}</p>
           )}
@@ -82,7 +87,7 @@ function DesgloseTallas({ matriz }: { matriz: MatrizTallasColores | null }) {
   return (
     <div className="overflow-x-auto">
       <table className="text-sm">
-        <caption className="sr-only">Piezas por color y talla</caption>
+        <caption className="sr-only">Piezas por color{tallas.length > 0 && ' y talla'}</caption>
         <thead>
           <tr className="border-b">
             <th scope="col" className="py-2 pr-4 text-left font-medium">
@@ -110,7 +115,7 @@ function DesgloseTallas({ matriz }: { matriz: MatrizTallasColores | null }) {
                 </td>
               ))}
               <td className="px-3 py-2 text-right font-medium tabular-nums">
-                {tallas.reduce((suma, t) => suma + (Number(fila[t]) || 0), 0)}
+                {[...tallas, UNITALLA].reduce((suma, t) => suma + (Number(fila[t]) || 0), 0)}
               </td>
             </tr>
           ))}

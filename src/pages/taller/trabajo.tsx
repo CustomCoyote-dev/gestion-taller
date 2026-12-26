@@ -21,7 +21,7 @@ import { nombreProduccion } from '@/lib/archivos'
 import { ESTADOS_OPERATIVOS } from '@/lib/cola'
 import { ETIQUETA_ARTE, ETIQUETA_ESTACION, ETIQUETA_ESTADO, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
-import { TALLAS } from '@/lib/pedidos'
+import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { leerParametros, TITULO_PARAMETROS } from '@/pages/boveda/parametros'
 import { ControlesAvance } from '@/pages/taller/controles-avance'
@@ -135,6 +135,11 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         <h2 className="text-2xl font-semibold break-words">
           {t.tipo_producto} · {plural(t.cantidad_total_piezas, 'pieza')}
         </h2>
+        {t.marca && (
+          <p className="text-lg break-words">
+            Marca: <span className="font-semibold">{t.marca}</span>
+          </p>
+        )}
         {t.descripcion_producto && <p className="text-lg break-words whitespace-pre-line">{t.descripcion_producto}</p>}
         {t.foto_producto_path && (
           <Miniatura ruta={t.foto_producto_path} alt={`Foto de ${t.tipo_producto}`} className="h-64 w-full" />
@@ -196,9 +201,9 @@ function Desglose({ matriz, total }: { matriz: MatrizTallasColores | null; total
           <li key={i} className="space-y-2 rounded-md border p-3">
             <p className="flex flex-wrap justify-between gap-2 text-lg font-semibold">
               <NombreColor color={String(fila.color ?? '')} className="size-7" />
-              <span>{plural(tallas.reduce((suma, t) => suma + Number(fila[t]), 0), 'pieza')}</span>
+              <span>{plural([...tallas, UNITALLA].reduce((suma, t) => suma + (Number(fila[t]) || 0), 0), 'pieza')}</span>
             </p>
-            <ul className="flex flex-wrap gap-2">
+            <ul className="flex flex-wrap gap-2 empty:hidden">
               {tallas.map((t) => (
                 <li key={t} className="flex items-baseline gap-2 rounded-md bg-secondary px-3 py-2">
                   <span>{t}</span>

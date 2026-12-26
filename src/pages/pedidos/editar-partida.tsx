@@ -17,8 +17,10 @@ import { mensajeError } from '@/lib/errores'
 import { gruposDe, problemaNombres, seguirColor } from '@/lib/nombres'
 import {
   admiteSolicitudes,
+  llevaMarca,
   matrizDe,
   problemaCantidades,
+  problemaMarca,
   problemaUbicaciones,
   puedeEditarPartida,
   totalPiezas,
@@ -28,6 +30,7 @@ import {
 import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
 import { EditorCantidades } from '@/pages/pedidos/paso-productos'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
+import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import { SolicitudesPorCapturar } from '@/pages/pedidos/solicitudes-por-capturar'
 
 type Props = { pedido: PedidoDetalle; partida: PartidaDetalle }
@@ -43,7 +46,7 @@ export function EditarPartida(props: Props) {
       <Button
         variant="outline"
         className="h-11"
-        aria-label={`Editar cantidades, nombres y ubicaciones: ${props.partida.tipo_producto}`}
+        aria-label={`Editar ${llevaMarca(props.partida.tipo_producto) ? 'marca, ' : ''}cantidades, nombres y ubicaciones: ${props.partida.tipo_producto}`}
         onClick={() => setAbierto(true)}
       >
         <Pencil aria-hidden />
@@ -59,10 +62,12 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   // Se fija al abrir: si otra persona edita mientras tanto, la base lo detecta.
   const [antes] = useState(() => especificacionDe(partida))
   const [nombresAntes] = useState(partida.lista_personalizacion)
+  const [marcaAntes] = useState(partida.marca)
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
   const [capturadas, setCapturadas] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
 
+  const conMarca = llevaMarca(partida.tipo_producto)
   const total = totalPiezas(edicion)
   const cambiaTotal = total > 0 && total !== partida.cantidad_total_piezas
   const sinDiseno = edicion.ubicaciones.some((u) => !partida.ubicaciones_partida.some((x) => x.id === u.id))
@@ -79,9 +84,13 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   }
 
   function enviar() {
-    const problema = problemaCantidades(edicion) ?? problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) ?? problemaUbicaciones(edicion.ubicaciones)
+    const problema =
+      problemaMarca(partida.tipo_producto, edicion.marca) ??
+      problemaCantidades(edicion) ??
+      problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) ??
+      problemaUbicaciones(edicion.ubicaciones)
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
-    if (!problema) guardar.mutate({ antes, nombresAntes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
+    if (!problema) guardar.mutate({ antes, nombresAntes, marcaAntes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
   }
 
   return (
@@ -106,7 +115,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
           }}
         >
           <fieldset disabled={guardar.isPending} className="min-w-0 space-y-6">
+            {conMarca && <SelectorMarca valor={edicion.marca} onCambiar={(marca) => cambiar({ marca })} />}
             <EditorCantidades
+              tipo={partida.tipo_producto}
               valor={edicion}
               onCambiar={(c) => cambiar({ ...c, nombres: seguirColor(edicion.nombres, edicion.filas, c.filas) })}
             />

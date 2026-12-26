@@ -108,6 +108,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
       pedido.partidas_pedido.map(async (p) => ({
         id: p.id,
         producto: p.tipo_producto,
+        marca: p.marca,
         descripcion: p.descripcion_producto,
         servicio: p.servicio,
         foto: await imagen(p.foto_producto_path),

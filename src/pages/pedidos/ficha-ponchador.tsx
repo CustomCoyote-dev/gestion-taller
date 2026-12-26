@@ -34,7 +34,7 @@ type Props = {
   pedido: Pick<Pedido, 'id' | 'folio' | 'estado_general'>
   partida: Pick<
     PartidaPedido,
-    'tipo_producto' | 'servicio' | 'descripcion_producto' | 'cantidad_total_piezas' | 'estado_arte'
+    'tipo_producto' | 'servicio' | 'marca' | 'descripcion_producto' | 'cantidad_total_piezas' | 'estado_arte'
   >
   ubicacion: Pick<
     UbicacionPartida,
@@ -132,6 +132,7 @@ function DialogoFicha({
     'FICHA PARA PONCHADOR',
     `Folio: ${pedido.folio}`,
     `Prenda: ${partida.tipo_producto} (${plural(partida.cantidad_total_piezas, 'pieza')})`,
+    partida.marca && `Marca: ${partida.marca}`,
     partida.descripcion_producto && `Descripción: ${partida.descripcion_producto}`,
     `Tela: ${tela.trim()}`,
     `Ubicación: ${u.ubicacion}`,

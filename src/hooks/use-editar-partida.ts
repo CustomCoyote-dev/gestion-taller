@@ -2,12 +2,13 @@ import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useRefrescarPedido, type PartidaDetalle } from '@/hooks/use-pedidos'
 import { filaNombre, listaNombres, type NombresBorrador } from '@/lib/nombres'
-import { aNumero, filaNueva, matrizDe, TALLAS, type CantidadesBorrador, type UbicacionBorrador } from '@/lib/pedidos'
+import { aNumero, filaNueva, matrizDe, type CantidadesBorrador, type UbicacionBorrador } from '@/lib/pedidos'
+import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { supabase } from '@/lib/supabase'
 import { textoONulo } from '@/lib/texto'
 import type { Especificacion, NombreLista } from '@/types/database'
 
-export type EdicionPartida = CantidadesBorrador & NombresBorrador & { ubicaciones: UbicacionBorrador[] }
+export type EdicionPartida = CantidadesBorrador & NombresBorrador & { marca: string | null; ubicaciones: UbicacionBorrador[] }
 
 /** Lo que hay en pantalla, igual que `especificacion_partida` en la base: así detecta ediciones cruzadas. */
 export function especificacionDe(p: PartidaDetalle): Especificacion {
@@ -29,18 +30,21 @@ export function especificacionDe(p: PartidaDetalle): Especificacion {
 export function edicionDe(p: PartidaDetalle): EdicionPartida {
   const matriz = p.matriz_tallas_colores
   const porTallas = Array.isArray(matriz) && matriz.length > 0
+  // Sin una sola talla: gorras contadas por color.
+  const soloColor = porTallas && matriz.every((fila) => TALLAS.every((t) => !Number(fila[t])))
   const nombres = (p.lista_personalizacion ?? []).map(filaNombre)
   return {
+    marca: p.marca ?? '',
     conNombres: nombres.length > 0,
     nombres,
     nombresPegados: '',
-    modo: porTallas ? 'tallas' : 'unica',
+    modo: soloColor ? 'colores' : porTallas ? 'tallas' : 'unica',
     cantidadUnica: porTallas ? '' : String(p.cantidad_total_piezas || ''),
     filas: porTallas
       ? matriz.map((fila) => {
           const nueva = filaNueva()
           for (const t of TALLAS) if (Number(fila[t]) > 0) nueva.tallas[t] = String(fila[t])
-          return { ...nueva, color: String(fila.color ?? '') }
+          return { ...nueva, color: String(fila.color ?? ''), piezas: soloColor ? String(fila[UNITALLA] ?? '') : '' }
         })
       : [filaNueva()],
     ubicaciones: p.ubicaciones_partida.map((u) => ({
@@ -61,11 +65,13 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
     mutationFn: async ({
       antes,
       nombresAntes,
+      marcaAntes,
       edicion,
       solicitudes,
     }: {
       antes: Especificacion
       nombresAntes: NombreLista[] | null
+      marcaAntes: string | null
       edicion: EdicionPartida
       solicitudes: string[]
     }) => {
@@ -84,6 +90,8 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
         p_nombres_antes: nombresAntes,
         p_nombres: edicion.conNombres ? listaNombres(edicion.nombres) : [],
         p_solicitudes: solicitudes,
+        p_marca_antes: marcaAntes,
+        p_marca: edicion.marca,
       })
       if (error) throw error
       return data

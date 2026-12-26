@@ -16,6 +16,7 @@ import {
   estadoArteDe,
   estadoPiezasDe,
   hoy,
+  llevaMarca,
   puedeCobrar,
   redondear,
   subtotalPartida,
@@ -49,7 +50,8 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
             <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
               <div className="min-w-0 flex-1 basis-56 space-y-2">
                 <p className="font-medium">
-                  {p.tipo} · {ETIQUETA_SERVICIO[p.servicio]} · {plural(totalPiezas(p), 'pieza')}
+                  {p.tipo}
+                  {llevaMarca(p.tipo) && p.marca && ` ${p.marca.trim()}`} · {ETIQUETA_SERVICIO[p.servicio]} · {plural(totalPiezas(p), 'pieza')}
                 </p>
                 <p className="text-sm break-words text-muted-foreground">
                   {p.ubicaciones.map((u) => u.ubicacion.trim()).join(', ')}

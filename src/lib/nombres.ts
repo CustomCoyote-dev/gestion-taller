@@ -1,3 +1,4 @@
+import { UNITALLA } from '@/lib/tallas'
 import { enMayusculas } from '@/lib/texto'
 import type { EstadoPiezas, MatrizTallasColores, NombreLista } from '@/types/database'
 
@@ -60,10 +61,21 @@ export function gruposDe(matriz: MatrizTallasColores | null): GrupoPiezas[] {
   return grupos
 }
 
+/** Gorras: las piezas se distinguen por color, no por talla. */
+export const soloColores = (grupos: GrupoPiezas[]) => grupos.length > 0 && grupos.every((g) => g.talla === UNITALLA)
+
 export const esDelGrupo = (f: FilaNombre, g: GrupoPiezas) => enMayusculas(f.talla) === g.talla && enMayusculas(f.color) === g.color
 
 /** Quien pega solo la talla no tiene que repetir el color si solo hay uno en esa talla. */
 export function completarColor(filas: FilaNombre[], grupos: GrupoPiezas[]): FilaNombre[] {
+  if (soloColores(grupos)) {
+    return filas.map((f) => {
+      // “Ana, Negro”: sin tallas, lo segundo es el color.
+      const color = enMayusculas(f.color || f.talla)
+      const g = grupos.length === 1 && !color ? grupos[0] : grupos.find((x) => x.color === color)
+      return { ...f, talla: g ? g.talla : '', color: g ? g.color : color }
+    })
+  }
   return filas.map((f) => {
     if (!f.talla || f.color) return f
     const posibles = grupos.filter((g) => g.talla === enMayusculas(f.talla))
@@ -88,12 +100,16 @@ export function problemasPiezas(filas: FilaNombre[], grupos: GrupoPiezas[], piez
   const excedidos = grupos.filter((g) => libresDe(g, usadas) < 0)
   if (excedidos.length > 0) problemas.push(`hay más nombres que piezas en ${excedidos.map((g) => textoGrupo(g, grupos)).join(', ')}`)
   const sinTalla = usadas.filter((f) => !grupos.some((g) => esDelGrupo(f, g))).length
-  if (sinTalla > 0) problemas.push(sinTalla === 1 ? 'falta elegir la talla de 1 nombre' : `falta elegir la talla de ${sinTalla} nombres`)
+  if (sinTalla > 0) {
+    const dato = soloColores(grupos) ? 'el color' : 'la talla'
+    problemas.push(`falta elegir ${dato} de ${sinTalla === 1 ? '1 nombre' : `${sinTalla} nombres`}`)
+  }
   return problemas
 }
 
 /** El color solo se menciona si hay más de uno. */
 export function textoGrupo(g: GrupoPiezas, grupos: GrupoPiezas[]) {
+  if (g.talla === UNITALLA) return g.color
   return grupos.some((x) => x.color !== g.color) ? `${g.talla} · ${g.color}` : g.talla
 }
 
@@ -134,7 +150,8 @@ export function nombresAlDia(p: { lista_personalizacion: NombreLista[] | null; e
 }
 
 /** Encabezados y renglones, sin las columnas que nadie llenó. */
-export function tablaNombres(lista: NombreLista[]) {
+export function tablaNombres(nombres: NombreLista[]) {
+  const lista = nombres.map((n) => (n.talla === UNITALLA ? { ...n, talla: null } : n))
   const conTalla = lista.some((n) => n.talla)
   const conColor = lista.some((n) => n.color)
   return {

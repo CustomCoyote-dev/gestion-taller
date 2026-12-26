@@ -12,10 +12,13 @@ import {
   filasUsadas,
   leerPegado,
   problemasPiezas,
+  soloColores,
   textoGrupo,
   type FilaNombre,
   type GrupoPiezas,
 } from '@/lib/nombres'
+import { UNITALLA } from '@/lib/tallas'
+import { cn } from '@/lib/utils'
 
 /** Un renglón por prenda con nombre: el nombre y su talla, de entre las que se capturaron. */
 export function EditorNombres({
@@ -37,6 +40,8 @@ export function EditorNombres({
   onCambiar: (cambios: { filas?: FilaNombre[]; pegado?: string }) => void
 }) {
   const nombres = filasUsadas(filas).length
+  const porColor = soloColores(grupos)
+  const conColor = porColor || grupos.some((g) => g.color !== grupos[0].color)
   const cambiarFila = (id: string, cambios: Partial<FilaNombre>) =>
     onCambiar({ filas: filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)) })
 
@@ -55,7 +60,13 @@ export function EditorNombres({
               onChange={(e) => cambiarFila(f.id, { texto: e.target.value })}
             />
             {grupos.length > 0 && (
-              <div className="w-24 shrink-0 sm:w-44">
+              <div
+                className={cn(
+                  'shrink-0 sm:order-none sm:mt-0 sm:ml-0 sm:w-44',
+                  // En celular, el nombre de un color no cabe junto al de la persona.
+                  conColor ? 'order-last mt-2 ml-7 w-[calc(100%-1.75rem)]' : 'w-24',
+                )}
+              >
                 <SelectorGrupo fila={f} numero={i + 1} filas={filas} grupos={grupos} onCambiar={(c) => cambiarFila(f.id, c)} />
               </div>
             )}
@@ -69,7 +80,7 @@ export function EditorNombres({
               <Trash2 aria-hidden />
             </Button>
             {parcial && (
-              <label className="ml-7 flex min-h-11 basis-full cursor-pointer items-center gap-2 text-sm">
+              <label className="order-last ml-7 flex min-h-11 basis-full cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   aria-label={`La prenda del nombre ${i + 1} todavía no llega`}
@@ -99,13 +110,17 @@ export function EditorNombres({
         <div className="space-y-3 pb-3">
           <Campo
             etiqueta="Una persona por renglón"
-            ayuda="Solo el nombre, o “nombre, talla, color”. También puedes copiar tres columnas de Excel."
+            ayuda={
+              porColor
+                ? 'Solo el nombre, o “nombre, color”. También puedes copiar dos columnas de Excel.'
+                : 'Solo el nombre, o “nombre, talla, color”. También puedes copiar tres columnas de Excel.'
+            }
           >
             {(a) => (
               <Textarea
                 {...a}
                 className="min-h-28"
-                placeholder={'Ana López, S\nBeto Ruiz, L'}
+                placeholder={porColor ? 'Ana López, Negro\nBeto Ruiz, Rojo' : 'Ana López, S\nBeto Ruiz, L'}
                 value={pegado}
                 onChange={(e) => onCambiar({ pegado: e.target.value })}
               />
@@ -153,10 +168,12 @@ function SelectorGrupo({
 }) {
   const elegido = grupos.findIndex((g) => esDelGrupo(f, g))
   // Una talla escrita antes que ya no está en el pedido se conserva hasta que elijan otra.
-  const ajena = elegido < 0 && (f.talla || f.color) ? [f.talla, f.color].filter(Boolean).join(' · ') : null
+  const ajena =
+    elegido < 0 && (f.talla || f.color) ? [f.talla === UNITALLA ? '' : f.talla, f.color].filter(Boolean).join(' · ') : null
+  const dato = soloColores(grupos) ? 'Color' : 'Talla'
   return (
     <NativeSelect
-      aria-label={`Talla del nombre ${numero}`}
+      aria-label={`${dato} del nombre ${numero}`}
       aria-invalid={(f.texto.trim() !== '' && elegido < 0) || undefined}
       className="h-11"
       value={elegido >= 0 ? String(elegido) : ajena ? 'ajena' : ''}
@@ -165,7 +182,7 @@ function SelectorGrupo({
         if (g) onCambiar({ talla: g.talla, color: g.color })
       }}
     >
-      {elegido < 0 && !ajena && <OpcionTitulo>Talla</OpcionTitulo>}
+      {elegido < 0 && !ajena && <OpcionTitulo>{dato}</OpcionTitulo>}
       {ajena && (
         <NativeSelectOption value="ajena" disabled>
           {ajena} (no está en el pedido)

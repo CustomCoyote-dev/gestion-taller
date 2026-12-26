@@ -12,10 +12,10 @@ import {
   aNumero,
   estadoPiezasDe,
   filaNueva,
+  llevaMarca,
   partidaNueva,
   puedeCobrar,
   subtotalPartida,
-  TALLAS,
   TIPOS_PRODUCTO,
   totalPiezas,
   type CantidadesBorrador,
@@ -23,15 +23,18 @@ import {
   type PartidaBorrador,
 } from '@/lib/pedidos'
 import { seguirColor } from '@/lib/nombres'
+import { TALLAS } from '@/lib/tallas'
 import { pesos, plural } from '@/lib/texto'
 import { FotoProducto } from '@/pages/pedidos/foto-producto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import { SelectorColor } from '@/pages/pedidos/selector-color'
+import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
 
 const ETIQUETA_MODO: Record<PartidaBorrador['modo'], string> = {
   tallas: 'Por tallas y colores',
+  colores: 'Por color',
   unica: 'Cantidad única',
 }
 
@@ -40,9 +43,15 @@ const PRENDAS = ['Camisa', 'Playera', 'Playera polo', 'Chamarra', 'Chaleco']
 /** Lo más común de cada producto; todo se puede cambiar después. */
 function valoresPorTipo(tipo: string): Partial<Pick<PartidaBorrador, 'servicio' | 'modo'>> {
   if (PRENDAS.includes(tipo)) return { servicio: 'bordado', modo: 'tallas' }
-  if (tipo === 'Gorra') return { servicio: 'bordado', modo: 'unica' }
+  if (tipo === 'Gorra') return { servicio: 'bordado', modo: 'colores' }
   if (tipo === 'Otro') return {}
   return { servicio: 'laser', modo: 'unica' }
+}
+
+/** Las gorras solo llevan color. Lo capturado de otra forma se sigue pudiendo ver y cambiar. */
+function modosDe(tipo: string, actual: CantidadesBorrador['modo']): CantidadesBorrador['modo'][] {
+  const modos: CantidadesBorrador['modo'][] = tipo === 'Gorra' ? ['colores'] : ['tallas', 'unica']
+  return modos.includes(actual) ? modos : [...modos, actual]
 }
 
 export function PasoProductos({ b, cambiar }: PropsPaso) {
@@ -163,7 +172,9 @@ function EditorPartida({
         </Campo>
       </div>
 
-      <Campo etiqueta="Descripción" ayuda="Marca, modelo, tela o cualquier detalle que ayude a identificarlo.">
+      {llevaMarca(p.tipo) && <SelectorMarca valor={p.marca} onCambiar={(marca) => onCambiar({ marca })} />}
+
+      <Campo etiqueta="Descripción" ayuda={`${llevaMarca(p.tipo) ? 'Modelo' : 'Marca, modelo'}, tela o cualquier detalle que ayude a identificarlo.`}>
         {(a) => <Textarea {...a} value={p.descripcion} onChange={(e) => onCambiar({ descripcion: e.target.value })} />}
       </Campo>
 
@@ -219,7 +230,7 @@ function EditorPartida({
         )}
       </div>
 
-      <EditorCantidades valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
+      <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
 
       <SeccionNombres valor={p} parcial={parcial} onCambiar={onCambiar} />
 
@@ -239,31 +250,36 @@ function EditorPartida({
   )
 }
 
-/** Por tallas y colores, o cantidad única. */
+/** Por tallas y colores, solo por color, o cantidad única. */
 export function EditorCantidades({
+  tipo,
   valor: p,
   onCambiar,
 }: {
+  tipo: string
   valor: CantidadesBorrador
   onCambiar: (cambios: Partial<CantidadesBorrador>) => void
 }) {
+  const modos = modosDe(tipo, p.modo)
   return (
     <fieldset className="min-w-0 space-y-3">
       <legend className="mb-2 text-sm font-medium">Cantidades</legend>
-      <div className="flex flex-wrap gap-2">
-        {(['tallas', 'unica'] as const).map((modo) => (
-          <Button
-            type="button"
-            key={modo}
-            variant={p.modo === modo ? 'default' : 'outline'}
-            aria-pressed={p.modo === modo}
-            className="h-11"
-            onClick={() => onCambiar({ modo })}
-          >
-            {ETIQUETA_MODO[modo]}
-          </Button>
-        ))}
-      </div>
+      {modos.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {modos.map((modo) => (
+            <Button
+              type="button"
+              key={modo}
+              variant={p.modo === modo ? 'default' : 'outline'}
+              aria-pressed={p.modo === modo}
+              className="h-11"
+              onClick={() => onCambiar({ modo })}
+            >
+              {ETIQUETA_MODO[modo]}
+            </Button>
+          ))}
+        </div>
+      )}
       {p.modo === 'unica' ? (
         <Campo etiqueta="Número de piezas">
           {(a) => (
@@ -277,7 +293,7 @@ export function EditorCantidades({
           )}
         </Campo>
       ) : (
-        <CuadriculaTallas filas={p.filas} onCambiar={(filas) => onCambiar({ filas })} />
+        <RenglonesColor filas={p.filas} conTallas={p.modo === 'tallas'} onCambiar={(filas) => onCambiar({ filas })} />
       )}
       <p className="font-medium" aria-live="polite">
         Total: {plural(totalPiezas(p), 'pieza')}
@@ -286,7 +302,15 @@ export function EditorCantidades({
   )
 }
 
-function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar: (filas: FilaColor[]) => void }) {
+function RenglonesColor({
+  filas,
+  conTallas,
+  onCambiar,
+}: {
+  filas: FilaColor[]
+  conTallas: boolean
+  onCambiar: (filas: FilaColor[]) => void
+}) {
   function cambiarFila(id: string, cambios: Partial<FilaColor>) {
     onCambiar(filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)))
   }
@@ -308,20 +332,33 @@ function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar:
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {TALLAS.map((t) => (
-              <label key={t} className="space-y-1 text-center text-sm font-medium">
-                {t}
-                <CampoNumero
-                  entero
-                  placeholder="0"
-                  className="text-center"
-                  value={f.tallas[t]}
-                  onValor={(valor) => cambiarFila(f.id, { tallas: { ...f.tallas, [t]: valor } })}
-                />
-              </label>
-            ))}
-          </div>
+          {conTallas ? (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {TALLAS.map((t) => (
+                <label key={t} className="space-y-1 text-center text-sm font-medium">
+                  {t}
+                  <CampoNumero
+                    entero
+                    placeholder="0"
+                    className="text-center"
+                    value={f.tallas[t]}
+                    onValor={(valor) => cambiarFila(f.id, { tallas: { ...f.tallas, [t]: valor } })}
+                  />
+                </label>
+              ))}
+            </div>
+          ) : (
+            <label className="flex items-center gap-3 text-sm font-medium">
+              Piezas
+              <CampoNumero
+                entero
+                placeholder="0"
+                className="w-32"
+                value={f.piezas}
+                onValor={(piezas) => cambiarFila(f.id, { piezas })}
+              />
+            </label>
+          )}
         </div>
       ))}
       <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar([...filas, filaNueva()])}>

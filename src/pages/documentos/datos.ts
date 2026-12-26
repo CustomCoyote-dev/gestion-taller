@@ -1,4 +1,4 @@
-import { TALLAS } from '@/lib/pedidos'
+import { TALLAS, UNITALLA } from '@/lib/tallas'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
 import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, Servicio } from '@/types/database'
 
@@ -43,6 +43,7 @@ export type UbicacionProduccion = SinDatosSensibles &
 type Producto = {
   id: string
   producto: string
+  marca: string | null
   descripcion: string | null
   servicio: Servicio
   foto: ImagenPdf
@@ -119,14 +120,15 @@ export function desglosar(matriz: MatrizTallasColores | null): Desglose | null {
   if (!Array.isArray(matriz) || matriz.length === 0) return null
   const conocidas: readonly string[] = TALLAS
   const otras = [...new Set(matriz.flatMap((fila) => Object.keys(fila)))].filter(
-    (clave) => clave !== 'color' && !conocidas.includes(clave),
+    (clave) => clave !== 'color' && clave !== UNITALLA && !conocidas.includes(clave),
   )
   const tallas = [...conocidas, ...otras].filter((t) => matriz.some((fila) => Number(fila[t]) > 0))
   return {
     tallas,
     filas: matriz.map((fila) => {
       const cantidades = tallas.map((t) => Number(fila[t]) || 0)
-      return { color: String(fila.color ?? ''), cantidades, total: cantidades.reduce((a, b) => a + b, 0) }
+      const total = cantidades.reduce((a, b) => a + b, Number(fila[UNITALLA]) || 0)
+      return { color: String(fila.color ?? ''), cantidades, total }
     }),
   }
 }

@@ -121,6 +121,11 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
           <Text style={[e.negrita, { fontSize: 15 }]}>
             {numero}. {p.producto} · {ETIQUETA_SERVICIO[p.servicio].toUpperCase()}
           </Text>
+          {p.marca && (
+            <Text>
+              Marca: <Text style={e.negrita}>{p.marca}</Text>
+            </Text>
+          )}
           {p.descripcion && <Text>{p.descripcion}</Text>}
           <Text style={[e.negrita, { fontSize: 14 }]}>Total a contar: {plural(p.piezas, 'pieza')}</Text>
           <Dato nombre="Operario">

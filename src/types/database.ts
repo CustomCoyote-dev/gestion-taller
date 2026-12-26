@@ -236,6 +236,8 @@ export type PartidaPedido = {
   servicio: Servicio
   estacion_asignada: Servicio
   descripcion_producto: string | null
+  /** Nombre de la marca, de la lista o escrito a mano. `null`: sin marca. */
+  marca: string | null
   foto_producto_path: string | null
   matriz_tallas_colores: MatrizTallasColores | null
   cantidad_total_piezas: number
@@ -301,6 +303,9 @@ export type SolicitudCambio = {
   aplicado_en: string | null
 }
 
+/** Marcas de gorra que se ofrecen al capturar. Solo admin las cambia. */
+export type Marca = { id: string; nombre: string; activa: boolean; creado_en: string }
+
 export type FotoCatalogo = {
   id: string
   nombre: string
@@ -330,6 +335,7 @@ export type Database = {
   public: {
     Tables: {
       sucursales: Tabla<Sucursal, 'nombre' | 'tipo'>
+      marcas: Tabla<Marca, 'nombre'>
       perfiles_usuarios: Tabla<
         PerfilUsuario,
         'id' | 'nombre_completo' | 'rol',
@@ -445,7 +451,7 @@ export type Database = {
         Returns: number
       }
       /**
-       * Guarda cantidades, ubicaciones y nombres juntos, recalcula importes y deja
+       * Guarda cantidades, ubicaciones, nombres y marca juntos, recalcula importes y deja
        * el antes y después en la bitácora.
        */
       editar_producto: {
@@ -457,6 +463,9 @@ export type Database = {
           p_nombres_antes: NombreLista[] | null
           p_nombres: NombreLista[]
           p_solicitudes?: string[]
+          p_marca_antes?: string | null
+          /** `null`: no se toca. Vacía: se quita. */
+          p_marca?: string | null
         }
         Returns: { version: number }
       }

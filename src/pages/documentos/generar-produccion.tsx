@@ -43,6 +43,7 @@ type Fila = Pick<
     | 'tipo_producto'
     | 'servicio'
     | 'descripcion_producto'
+    | 'marca'
     | 'foto_producto_path'
     | 'matriz_tallas_colores'
     | 'cantidad_total_piezas'
@@ -86,7 +87,7 @@ async function leer(pedidoId: string): Promise<Fila> {
       `id, folio, estado_general, fecha_compromiso, prioridad, version_orden, tiene_cambios_pendientes, ultima_modificacion_en,
        clientes(nombre_contacto, nombre_empresa),
        solicitudes_cambio(id, descripcion_cambio, revisado_en),
-       partidas_pedido(id, tipo_producto, servicio, descripcion_producto, foto_producto_path, matriz_tallas_colores,
+       partidas_pedido(id, tipo_producto, servicio, descripcion_producto, marca, foto_producto_path, matriz_tallas_colores,
          cantidad_total_piezas, lista_personalizacion, origen_mercancia, estado_piezas, notas_recepcion,
          operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
          ubicaciones_partida(*,
@@ -149,6 +150,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
       pedido.partidas_pedido.map(async (p) => ({
         id: p.id,
         producto: p.tipo_producto,
+        marca: p.marca,
         descripcion: p.descripcion_producto,
         servicio: p.servicio,
         foto: await imagen(p.foto_producto_path),

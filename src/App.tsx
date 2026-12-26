@@ -25,6 +25,7 @@ const PaginaAjustes = lazy(() => import('@/pages/ajustes'))
 // Solo admin las usa: se descargan al abrirlas.
 const PaginaDiagnostico = lazy(() => import('@/pages/diagnostico'))
 const PaginaUsuarios = lazy(() => import('@/pages/admin/usuarios'))
+const PaginaMarcas = lazy(() => import('@/pages/admin/marcas'))
 const PaginaSucursales = lazy(() => import('@/pages/admin/sucursales'))
 
 const queryClient = new QueryClient()
@@ -37,6 +38,7 @@ const PAGINAS: Record<RutaSeccion, ReactElement> = {
   '/boveda': <PaginaBoveda />,
   '/catalogo-fotos': <PaginaCatalogoFotos />,
   '/admin/usuarios': <PaginaUsuarios />,
+  '/admin/marcas': <PaginaMarcas />,
   '/admin/sucursales': <PaginaSucursales />,
   '/ajustes': <PaginaAjustes />,
   '/diagnostico': <PaginaDiagnostico />,

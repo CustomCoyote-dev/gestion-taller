@@ -35,6 +35,7 @@
 - [x] **Ajuste 2G (Revisión de Nelson en cuaderno):** Entrega en tienda o por envío en cada pedido, ubicación en lista con "Otra", "Diseño" en lugar de "Arte", IVA 16% u 8% y prendas con nombre al levantar el pedido. Migración `009` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura. Migración `010` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable. Migración `011` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
+- [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca, elegida de una lista que administra el admin o escrita con `Otra…`. Migración `012` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -202,3 +203,20 @@
 1. `cantidad_piezas_recibidas` se conserva en la base, pero en "Recibido parcial" ahora vale 0; solo se llena al recibir todo.
 2. Al pasar las piezas a "Completo en taller", los asteriscos dejan de mostrarse sin tener que quitarlos uno por uno.
 3. Un pedido anterior con nombres sin talla pedirá completarlos la próxima vez que se edite ese producto.
+
+---
+
+## Entrega del Ajuste 2J — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+- **Color en gorras:** al elegir `Gorra`, las cantidades se capturan por color, con el mismo selector de las prendas y sin tallas. En la matriz se guarda como `{"color": "NEGRO", "UNITALLA": 10}`. Los nombres se asignan por color.
+- **Marca:** lista desplegable con las marcas activas, `Otra…` (abre un campo para escribirla) y `Sin marca`. Es obligatorio elegir una opción. Se ve en el pedido, el resumen, Modo Taller, la ficha para ponchador y ambos PDF.
+- **`/admin/marcas`:** el administrador agrega, renombra, activa y desactiva marcas. Está en Ajustes.
+- **Editar:** la marca se corrige junto con cantidades, nombres y ubicaciones; queda en la bitácora y sube la versión de la orden si ya está en producción.
+- **Migración `012_marcas_de_gorra.sql`:** tabla `marcas` (lectura para usuarios activos, escritura solo admin) con Kamel y Yupoong; columna `partidas_pedido.marca`; RPC `guardar_marca`; `editar_producto` acepta la marca y sigue sirviendo a equipos con la versión anterior.
+- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, como admin, tienda, encargado y operario. Chromium a 360, 390 y 1280 px con datos simulados: 84 combinaciones de rol, ruta y ancho sin desbordes.
+
+### Decisiones por validar (2J)
+
+1. Una marca por producto (decisión de Nelson): dos marcas en un pedido son dos productos, cada uno con su precio.
+2. La marca se guarda como texto: renombrarla en la lista no cambia pedidos anteriores, y lo escrito en `Otra…` no se agrega a la lista.
+3. Las gorras ya no ofrecen tallas ni cantidad única. Las capturadas antes conservan su forma y se pueden pasar a "Por color" desde `Editar`.

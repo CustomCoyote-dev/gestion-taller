@@ -52,6 +52,11 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
                 <Text style={[e.negrita, { fontSize: 12 }]}>
                   {i + 1}. {p.producto} · {ETIQUETA_SERVICIO[p.servicio]} · {plural(p.piezas, 'pieza')}
                 </Text>
+                {p.marca && (
+                  <Text>
+                    Marca: <Text style={e.negrita}>{p.marca}</Text>
+                  </Text>
+                )}
                 {p.descripcion && <Text>{p.descripcion}</Text>}
               </View>
             </View>
