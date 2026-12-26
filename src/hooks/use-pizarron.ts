@@ -22,6 +22,7 @@ import type {
 export type UbicacionPizarron = Pick<
   UbicacionPartida,
   | 'id'
+  | 'tipo'
   | 'ubicacion'
   | 'diseno_id'
   | 'ancho_solicitado'
@@ -70,7 +71,7 @@ export function usePizarron(entregados: boolean) {
              solicitudes_cambio(${SOLICITUD}),
              partidas_pedido(*,
                operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
-               ubicaciones_partida(id, ubicacion, diseno_id, ancho_solicitado, alto_solicitado, unidad_medida, instrucciones_especificas,
+               ubicaciones_partida(id, tipo, ubicacion, diseno_id, ancho_solicitado, alto_solicitado, unidad_medida, instrucciones_especificas,
                  disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
                    vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path),
                    envios:versiones_diseno!versiones_diseno_diseno_id_fkey(fecha_envio_ponchador))))`,

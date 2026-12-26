@@ -1,4 +1,5 @@
-import { ListPlus, Plus, Trash2 } from 'lucide-react'
+import { ListPlus, MapPin, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import {
 } from '@/lib/nombres'
 import { UNITALLA } from '@/lib/tallas'
 import { cn } from '@/lib/utils'
+import { ListaUbicaciones } from '@/pages/pedidos/campos-ubicacion'
 
 /** Un renglón por prenda con nombre: el nombre y su talla, de entre las que se capturaron. */
 export function EditorNombres({
@@ -27,6 +29,8 @@ export function EditorNombres({
   piezas,
   parcial,
   pegado,
+  ubicacion,
+  sugeridas,
   onCambiar,
 }: {
   filas: FilaNombre[]
@@ -36,10 +40,15 @@ export function EditorNombres({
   parcial: boolean
   /** Lo pegado que todavía no se agrega. */
   pegado: string
+  /** Dónde van todos los nombres. */
+  ubicacion: string
+  sugeridas: string[]
   /** Un solo aviso por acción: dos seguidos partirían del mismo borrador y se perdería el primero. */
   onCambiar: (cambios: { filas?: FilaNombre[]; pegado?: string }) => void
 }) {
   const nombres = filasUsadas(filas).length
+  // Las que se abrieron para cambiarla y todavía no la eligen.
+  const [abiertas, setAbiertas] = useState<string[]>([])
   const porColor = soloColores(grupos)
   const conColor = porColor || grupos.some((g) => g.color !== grupos[0].color)
   const cambiarFila = (id: string, cambios: Partial<FilaNombre>) =>
@@ -79,6 +88,29 @@ export function EditorNombres({
             >
               <Trash2 aria-hidden />
             </Button>
+            {f.ubicacion || abiertas.includes(f.id) ? (
+              <div className="order-last mt-2 ml-7 w-[calc(100%-1.75rem)]">
+                <ListaUbicaciones
+                  aria-label={`Ubicación del nombre ${i + 1}`}
+                  valor={f.ubicacion}
+                  sugeridas={sugeridas.filter((s) => s !== ubicacion)}
+                  etiquetaOtra={`¿Cuál ubicación? (nombre ${i + 1})`}
+                  vacia={<NativeSelectOption value="">Donde los demás{ubicacion && ` (${ubicacion})`}</NativeSelectOption>}
+                  onCambiar={(valor) => cambiarFila(f.id, { ubicacion: valor })}
+                />
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                className="order-last ml-7 h-11 px-2 text-muted-foreground sm:ml-5"
+                aria-label={`Cambiar ubicación del nombre ${i + 1}`}
+                onClick={() => setAbiertas([...abiertas, f.id])}
+              >
+                <MapPin aria-hidden />
+                Cambiar ubicación
+              </Button>
+            )}
             {parcial && (
               <label className="order-last ml-7 flex min-h-11 basis-full cursor-pointer items-center gap-2 text-sm">
                 <input

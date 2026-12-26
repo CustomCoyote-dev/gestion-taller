@@ -3,10 +3,25 @@ import { enMayusculas } from '@/lib/texto'
 import type { EstadoPiezas, MatrizTallasColores, NombreLista } from '@/types/database'
 
 /** Un renglón en pantalla. Vacío es texto vacío, no `null`. */
-export type FilaNombre = { id: string; texto: string; talla: string; color: string; falta: boolean }
+export type FilaNombre = {
+  id: string
+  texto: string
+  talla: string
+  color: string
+  falta: boolean
+  /** Vacía: va donde los demás. */
+  ubicacion: string
+}
 
 export function filaNombre(n?: Partial<NombreLista>): FilaNombre {
-  return { id: crypto.randomUUID(), texto: n?.texto ?? '', talla: n?.talla ?? '', color: n?.color ?? '', falta: n?.falta ?? false }
+  return {
+    id: crypto.randomUUID(),
+    texto: n?.texto ?? '',
+    talla: n?.talla ?? '',
+    color: n?.color ?? '',
+    falta: n?.falta ?? false,
+    ubicacion: n?.ubicacion ?? '',
+  }
 }
 
 /** Una persona por renglón: "Nombre, talla, color", o tres columnas copiadas de Excel. */
@@ -20,10 +35,13 @@ export function leerPegado(texto: string): FilaNombre[] {
     })
 }
 
+/** Solo cuenta si el producto tiene una ubicación de nombres: al quitarla no se pierde lo escrito. */
 export type NombresBorrador = {
-  /** Los nombres solo cuentan si está marcada: al desmarcarla no se pierde lo escrito. */
-  conNombres: boolean
   nombres: FilaNombre[]
+  /** El cliente manda la lista después. */
+  listaPendiente: boolean
+  /** Cuántas piezas llevarán nombre, si la lista está pendiente. */
+  nombresEsperados: string
   /** Lista pegada que todavía no se agrega. */
   nombresPegados: string
 }
@@ -114,12 +132,13 @@ export function textoGrupo(g: GrupoPiezas, grupos: GrupoPiezas[]) {
 }
 
 /** Como se guarda. El nombre va tal cual se escribió. */
-export function listaNombres(filas: FilaNombre[]): NombreLista[] {
+export function listaNombres(filas: FilaNombre[], ubicacionGeneral = ''): NombreLista[] {
   return filasUsadas(filas).map((f) => ({
     texto: f.texto.trim(),
     talla: enMayusculas(f.talla) || null,
     color: enMayusculas(f.color) || null,
     ...(f.falta && { falta: true as const }),
+    ...(f.ubicacion.trim() && f.ubicacion.trim() !== ubicacionGeneral.trim() && { ubicacion: f.ubicacion.trim() }),
   }))
 }
 
@@ -130,37 +149,63 @@ export function filasUsadas(filas: FilaNombre[]) {
 }
 
 export function problemaNombres(b: NombresBorrador, grupos: GrupoPiezas[], piezas: number): string | null {
-  if (!b.conNombres) return null
   if (b.nombresPegados.trim()) return 'todavía no agregas la lista que pegaste. Presiona “Agregar a la lista” o bórrala'
   const usadas = filasUsadas(b.nombres)
-  if (usadas.length === 0) return 'escribe al menos un nombre, o desmarca la casilla'
-  if (usadas.some((f) => f.texto.length > 80 || f.talla.length > 20 || f.color.length > 40)) {
-    return 'hay un renglón demasiado largo (nombre: 80 letras, talla: 20, color: 40)'
+  if (b.listaPendiente) {
+    const esperados = Number(b.nombresEsperados)
+    if (!(Number.isInteger(esperados) && esperados > 0)) return 'escribe cuántas piezas llevarán nombre'
+    if (esperados > piezas) return `esperas ${esperados} nombres y solo hay ${piezas} piezas`
+  } else if (usadas.length === 0) {
+    return 'escribe al menos un nombre, o marca “El cliente manda la lista después”'
+  }
+  if (usadas.some((f) => f.texto.length > 80 || f.talla.length > 20 || f.color.length > 40 || f.ubicacion.length > 60)) {
+    return 'hay un renglón demasiado largo (nombre: 80 letras, talla: 20, color: 40, ubicación: 60)'
   }
   if (usadas.length > 2000) return 'la lista admite hasta 2000 nombres'
   return problemasPiezas(b.nombres, grupos, piezas)[0] ?? null
 }
+
+/** Lo que se guarda: `null` si la lista ya está completa. */
+export function esperadosDe(b: NombresBorrador): number | null {
+  const esperados = b.listaPendiente ? Number(b.nombresEsperados) || 0 : 0
+  return esperados > filasUsadas(b.nombres).length ? esperados : null
+}
+
+type ConLista = { lista_personalizacion: NombreLista[] | null; nombres_esperados: number | null }
+
+/** Los que lleva el producto, contando los que faltan. Es lo que se cobra. Igual que `recalcular_importes` en la base. */
+export function totalNombres(p: ConLista): number {
+  return Math.max(p.lista_personalizacion?.length ?? 0, p.nombres_esperados ?? 0)
+}
+
+export function nombresFaltantes(p: ConLista): number {
+  return totalNombres(p) - (p.lista_personalizacion?.length ?? 0)
+}
+
+export const textoFaltantes = (n: number) => (n === 1 ? 'Falta 1 nombre' : `Faltan ${n} nombres`)
 
 export const NOTA_FALTA = '* Esta prenda todavía no llega.'
 
 /** La marca deja de verse sola en cuanto las piezas pasan a "Completo en taller". */
 export function nombresAlDia(p: { lista_personalizacion: NombreLista[] | null; estado_piezas: EstadoPiezas }): NombreLista[] {
   const lista = p.lista_personalizacion ?? []
-  return p.estado_piezas === 'recibido_parcial' ? lista : lista.map((n) => ({ texto: n.texto, talla: n.talla, color: n.color }))
+  return p.estado_piezas === 'recibido_parcial' ? lista : lista.map((n) => ({ ...n, falta: undefined }))
 }
 
 /** Encabezados y renglones, sin las columnas que nadie llenó. */
-export function tablaNombres(nombres: NombreLista[]) {
+export function tablaNombres(nombres: NombreLista[], ubicacionGeneral?: string) {
   const lista = nombres.map((n) => (n.talla === UNITALLA ? { ...n, talla: null } : n))
   const conTalla = lista.some((n) => n.talla)
   const conColor = lista.some((n) => n.color)
+  const conUbicacion = lista.some((n) => n.ubicacion)
   return {
-    columnas: ['#', 'Nombre o texto', ...(conTalla ? ['Talla'] : []), ...(conColor ? ['Color'] : [])],
+    columnas: ['#', 'Nombre o texto', ...(conTalla ? ['Talla'] : []), ...(conColor ? ['Color'] : []), ...(conUbicacion ? ['Dónde'] : [])],
     filas: lista.map((n, i) => [
       String(i + 1),
       n.falta ? `${n.texto} *` : n.texto,
       ...(conTalla ? [n.talla ?? '—'] : []),
       ...(conColor ? [n.color ?? '—'] : []),
+      ...(conUbicacion ? [n.ubicacion ?? ubicacionGeneral ?? '—'] : []),
     ]),
   }
 }

@@ -6,16 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { usePerfil } from '@/contexts/auth-context'
 import { ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
-  aNumero,
   estadoPiezasDe,
   filaNueva,
   llevaMarca,
   partidaNueva,
-  puedeCobrar,
-  subtotalPartida,
   TIPOS_PRODUCTO,
   totalPiezas,
   type CantidadesBorrador,
@@ -24,10 +20,9 @@ import {
 } from '@/lib/pedidos'
 import { seguirColor } from '@/lib/nombres'
 import { TALLAS } from '@/lib/tallas'
-import { pesos, plural } from '@/lib/texto'
+import { plural } from '@/lib/texto'
 import { FotoProducto } from '@/pages/pedidos/foto-producto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
-import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import { SelectorColor } from '@/pages/pedidos/selector-color'
 import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
@@ -55,8 +50,6 @@ function modosDe(tipo: string, actual: CantidadesBorrador['modo']): CantidadesBo
 }
 
 export function PasoProductos({ b, cambiar }: PropsPaso) {
-  const cobra = puedeCobrar(usePerfil().rol)
-
   function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>) {
     cambiar({
       partidas: b.partidas.map((p) => {
@@ -72,17 +65,11 @@ export function PasoProductos({ b, cambiar }: PropsPaso) {
 
   return (
     <>
-      {!cobra && (
-        <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
-          Los precios y abonos de este pedido los captura Tienda o un Administrador.
-        </p>
-      )}
       {b.partidas.map((p, i) => (
         <EditorPartida
           key={p.id}
           partida={p}
           numero={i + 1}
-          cobra={cobra}
           onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
           onQuitar={b.partidas.length > 1 ? () => cambiar({ partidas: b.partidas.filter((x) => x.id !== p.id) }) : undefined}
         />
@@ -98,13 +85,11 @@ export function PasoProductos({ b, cambiar }: PropsPaso) {
 function EditorPartida({
   partida: p,
   numero,
-  cobra,
   onCambiar,
   onQuitar,
 }: {
   partida: PartidaBorrador
   numero: number
-  cobra: boolean
   onCambiar: (cambios: Partial<PartidaBorrador>) => void
   onQuitar?: () => void
 }) {
@@ -216,7 +201,7 @@ function EditorPartida({
         {parcial && (
           <Campo
             etiqueta="¿Qué falta por llegar? (opcional)"
-            ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala abajo en la lista de nombres."
+            ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala en la lista de nombres del siguiente paso."
           >
             {(a) => (
               <Textarea
@@ -231,21 +216,6 @@ function EditorPartida({
       </div>
 
       <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
-
-      <SeccionNombres valor={p} parcial={parcial} onCambiar={onCambiar} />
-
-      {cobra && (
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="w-full sm:w-48">
-            <Campo etiqueta="Precio unitario ($)">
-              {(a) => <CampoNumero {...a} value={p.precio} onValor={(precio) => onCambiar({ precio })} />}
-            </Campo>
-          </div>
-          <p className="pb-2.5 text-sm">
-            Importe: <span className="font-medium">{pesos(subtotalPartida(aNumero(p.precio), piezas))}</span>
-          </p>
-        </div>
-      )}
     </Card>
   )
 }

@@ -10,6 +10,7 @@ import {
 import { diaLocal, hoy } from '@/lib/pedidos'
 import { diasDesde } from '@/lib/retraso'
 import { fecha, fechaCorta, plural } from '@/lib/texto'
+import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { cn } from '@/lib/utils'
 import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad } from '@/types/database'
 
@@ -96,6 +97,17 @@ export function InsigniaProduccion({ estado }: { estado: EstadoProduccion }) {
   return (
     <Badge variant="outline" className={COLOR_PRODUCCION[estado]}>
       {ETIQUETA_PRODUCCION[estado]}
+    </Badge>
+  )
+}
+
+/** Solo aparece si el cliente todavía no manda todos los nombres. */
+export function InsigniaNombres({ partida }: { partida: Parameters<typeof nombresFaltantes>[0] }) {
+  const faltan = nombresFaltantes(partida)
+  if (faltan <= 0) return null
+  return (
+    <Badge variant="outline" className={ESTILO_LUZ.amarillo.caja}>
+      {textoFaltantes(faltan)}
     </Badge>
   )
 }

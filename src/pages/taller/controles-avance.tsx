@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useAvance, useReportarProblema, type Trabajo } from '@/hooks/use-taller'
 import { mensajeError } from '@/lib/errores'
+import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { textoONulo } from '@/lib/texto'
 
 const GRANDE = 'h-16 min-w-0 flex-1 text-lg [&_svg]:size-6'
@@ -28,6 +29,7 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
   const estado = t.estado_produccion
   const terminado = estado === 'terminado'
   const guardando = avance.isPending
+  const faltan = nombresFaltantes(t)
   const verificada = (guardando ? avance.variables.cambios.primera_pieza_verificada : undefined) ?? t.primera_pieza_verificada
 
   return (
@@ -59,7 +61,7 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
           (estado === 'en_proceso' ? (
             <Button
               className={`${GRANDE} bg-emerald-700 hover:bg-emerald-800`}
-              disabled={guardando || !t.primera_pieza_verificada}
+              disabled={guardando || !t.primera_pieza_verificada || faltan > 0}
               onClick={() => setDialogo('terminar')}
             >
               <CircleCheckBig aria-hidden />
@@ -84,6 +86,9 @@ export function ControlesAvance({ trabajo: t }: { trabajo: Trabajo }) {
           </Button>
         )}
       </div>
+      {estado === 'en_proceso' && faltan > 0 && (
+        <p className="text-center text-lg">{textoFaltantes(faltan)}. No puedes terminar hasta tener la lista completa.</p>
+      )}
       {estado === 'en_proceso' && !verificada && (
         <p className="text-center text-lg">Para terminar, marca primero “Primera pieza verificada”.</p>
       )}

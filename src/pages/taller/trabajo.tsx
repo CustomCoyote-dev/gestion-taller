@@ -7,7 +7,8 @@ import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/compon
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { ListaNombres } from '@/components/lista-nombres'
 import { MenuUsuario } from '@/components/menu-usuario'
-import { nombresAlDia } from '@/lib/nombres'
+import { nombresAlDia, nombresFaltantes, textoFaltantes } from '@/lib/nombres'
+import { ubicacionNombres } from '@/lib/pedidos'
 import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -25,7 +26,7 @@ import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { leerParametros, TITULO_PARAMETROS } from '@/pages/boveda/parametros'
 import { ControlesAvance } from '@/pages/taller/controles-avance'
-import type { MatrizTallasColores, Servicio } from '@/types/database'
+import type { MatrizTallasColores, NombreLista, Servicio } from '@/types/database'
 
 export default function PaginaTrabajo() {
   const { id = '' } = useParams()
@@ -62,6 +63,8 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
   const pedido = t.pedidos
   const cliente = clientes.data?.[pedido.id]
   const enOperacion = (ESTADOS_OPERATIVOS as readonly string[]).includes(pedido.estado_general)
+  const nombres = nombresAlDia(t)
+  const faltan = nombresFaltantes(t)
   const pendientes = [
     t.estado_arte !== 'listo' && `diseño (${ETIQUETA_ARTE[t.estado_arte].toLowerCase()})`,
     t.estado_piezas !== 'completo_en_taller' && `piezas (${ETIQUETA_PIEZAS[t.estado_piezas].toLowerCase()})`,
@@ -131,6 +134,12 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         <Aviso>Todavía no está listo para producir. Falta: {pendientes.join(' y ')}.</Aviso>
       )}
 
+      {enOperacion && faltan > 0 && (
+        <Aviso>
+          {textoFaltantes(faltan)}: el cliente no ha mandado toda la lista. Puedes avanzar con lo demás, pero no terminar.
+        </Aviso>
+      )}
+
       <Card className="gap-4 p-4">
         <h2 className="text-2xl font-semibold break-words">
           {t.tipo_producto} · {plural(t.cantidad_total_piezas, 'pieza')}
@@ -145,10 +154,12 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
           <Miniatura ruta={t.foto_producto_path} alt={`Foto de ${t.tipo_producto}`} className="h-64 w-full" />
         )}
         <Desglose matriz={t.matriz_tallas_colores} total={t.cantidad_total_piezas} />
-        {t.lista_personalizacion && t.lista_personalizacion.length > 0 && (
+        {/* Pedidos de antes: los demás la llevan en su ubicación. */}
+        {nombres.length > 0 && !ubicacionNombres(t.ubicaciones_partida) && (
           <div className="space-y-1">
-            <h3 className="text-lg font-semibold">Nombres ({t.lista_personalizacion.length})</h3>
-            <ListaNombres lista={nombresAlDia(t)} className="text-lg" />
+            <h3 className="text-lg font-semibold">Nombres ({nombres.length})</h3>
+            <ListaNombres lista={nombres} className="text-lg" />
+            <p className="text-lg font-medium text-red-800">Falta decir dónde van. Pregunta al encargado.</p>
           </div>
         )}
         {t.notas_recepcion && (
@@ -166,7 +177,9 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
             No hay ubicaciones capturadas. Pregunta al encargado antes de empezar.
           </p>
         ) : (
-          t.ubicaciones_partida.map((u) => <Ubicacion key={u.id} ubicacion={u} servicio={t.servicio} />)
+          t.ubicaciones_partida.map((u) => (
+            <Ubicacion key={u.id} ubicacion={u} servicio={t.servicio} nombres={nombres} faltan={faltan} />
+          ))
         )}
       </section>
 
@@ -218,7 +231,18 @@ function Desglose({ matriz, total }: { matriz: MatrizTallasColores | null; total
   )
 }
 
-function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; servicio: Servicio }) {
+function Ubicacion({
+  ubicacion: u,
+  servicio,
+  nombres,
+  faltan,
+}: {
+  ubicacion: UbicacionTrabajo
+  servicio: Servicio
+  nombres: NombreLista[]
+  faltan: number
+}) {
+  const esNombres = u.tipo === 'nombres'
   const diseno = u.disenos_boveda
   const vigente = diseno?.vigentes[0]
   const ruta = vigente?.archivo_produccion_path
@@ -230,7 +254,10 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; se
   return (
     <Card className="gap-4 p-4">
       <div>
-        <h3 className="text-2xl font-bold break-words">{u.ubicacion}</h3>
+        <h3 className="text-2xl font-bold break-words">
+          {u.ubicacion}
+          {esNombres && ': nombres'}
+        </h3>
         {medidas ? (
           <p>
             <span className="text-3xl font-bold tabular-nums">{medidas}</span>
@@ -243,29 +270,41 @@ function Ubicacion({ ubicacion: u, servicio }: { ubicacion: UbicacionTrabajo; se
 
       {u.instrucciones_especificas && (
         <div className="rounded-md bg-secondary p-3 text-lg text-secondary-foreground">
-          <p className="font-semibold">Instrucciones</p>
+          <p className="font-semibold">{esNombres ? 'Letra e hilo' : 'Instrucciones'}</p>
           <p className="break-words whitespace-pre-line">{u.instrucciones_especificas}</p>
+        </div>
+      )}
+
+      {esNombres && (
+        <div className="space-y-1">
+          <h4 className="text-lg font-semibold">
+            {plural(nombres.length, 'nombre')}
+            {faltan > 0 && <span className="text-amber-900"> · {textoFaltantes(faltan)}</span>}
+          </h4>
+          {nombres.length > 0 && <ListaNombres lista={nombres} ubicacion={u.ubicacion} className="text-lg" />}
         </div>
       )}
 
       {imagen && <Miniatura ruta={imagen} alt={`Vista de ${diseno?.nombre_diseno}`} className="h-56 w-full" />}
 
-      <div className="space-y-1">
-        <p className="text-lg font-medium break-words">
-          {diseno?.nombre_diseno ?? 'Sin diseño'}
-          {vigente && ` · versión ${vigente.numero_version}`}
-        </p>
-        {diseno && vigente && ruta ? (
-          <p className="break-all">Archivo: {nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}</p>
-        ) : (
-          <p className="font-medium text-red-800">Todavía no hay archivo vigente. Avisa al encargado.</p>
-        )}
-        {servicio === 'bordado' && vigente?.conteo_puntadas && (
-          <p>
-            Puntadas: <span className="font-semibold">{vigente.conteo_puntadas.toLocaleString('es-MX')}</span>
+      {!esNombres && (
+        <div className="space-y-1">
+          <p className="text-lg font-medium break-words">
+            {diseno?.nombre_diseno ?? 'Sin diseño'}
+            {vigente && ` · versión ${vigente.numero_version}`}
           </p>
-        )}
-      </div>
+          {diseno && vigente && ruta ? (
+            <p className="break-all">Archivo: {nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}</p>
+          ) : (
+            <p className="font-medium text-red-800">Todavía no hay archivo vigente. Avisa al encargado.</p>
+          )}
+          {servicio === 'bordado' && vigente?.conteo_puntadas && (
+            <p>
+              Puntadas: <span className="font-semibold">{vigente.conteo_puntadas.toLocaleString('es-MX')}</span>
+            </p>
+          )}
+        </div>
+      )}
 
       {diseno && vigente && ruta && (
         <BotonDescargar

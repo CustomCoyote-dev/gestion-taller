@@ -52,12 +52,16 @@ export type HiloSecuencia = {
   nombre_color: string
 }
 /** Un nombre o texto individual para personalizar una pieza. */
+export type TipoUbicacion = 'diseno' | 'nombres'
+
 export type NombreLista = {
   texto: string
   talla: string | null
   color: string | null
   /** La prenda todavía no llega. Solo cuenta mientras las piezas estén en "Recibido parcial". */
   falta?: true
+  /** Solo si va en un lugar distinto al de los demás nombres. */
+  ubicacion?: string
 }
 /** Un renglón por color con cantidades por talla, o una cantidad única. */
 export type MatrizTallasColores = { [colorOTalla: string]: string | number }[] | { cantidad_unica: number }
@@ -243,6 +247,8 @@ export type PartidaPedido = {
   cantidad_total_piezas: number
   /** Cambiar con la RPC `editar_producto`: sube la versión y lo anota en la bitácora. */
   lista_personalizacion: NombreLista[] | null
+  /** Total de nombres mientras la lista está incompleta. `null`: no falta ninguno. */
+  nombres_esperados: number | null
   estado_arte: EstadoArte
   origen_mercancia: OrigenMercancia
   estado_piezas: EstadoPiezas
@@ -261,13 +267,28 @@ export type PartidaPedido = {
 /** SENSIBLE: operario bloqueado; encargado_taller solo lectura. */
 export type PartidaPrecio = {
   partida_id: string
+  /** Por pieza: prenda más bordados. */
   precio_unitario: number
   subtotal_partida: number
+  /** `null`: precio anterior a la suma por partes. */
+  precio_prenda: number | null
+  /** Por cada nombre. `null`: no se cobra aparte. */
+  precio_nombre: number | null
+  /** Una sola vez por producto. 0: cortesía. `null`: no aplica. */
+  precio_ponchado: number | null
+}
+
+/** SENSIBLE: mismas reglas que `PartidaPrecio`. */
+export type UbicacionPrecio = {
+  ubicacion_id: string
+  precio: number
 }
 
 export type UbicacionPartida = {
   id: string
   partida_id: string
+  /** 'nombres': ahí va la lista de nombres. No lleva diseño, y hay una por producto. */
+  tipo: TipoUbicacion
   ubicacion: string
   /** Diseño elegido, aunque aún no tenga versión de producción. */
   diseno_id: string | null
@@ -322,6 +343,7 @@ export type Especificacion = {
   matriz: MatrizTallasColores | null
   ubicaciones: {
     id: string
+    tipo: TipoUbicacion
     ubicacion: string
     ancho: number | null
     alto: number | null
@@ -415,6 +437,11 @@ export type Database = {
           Relacion<'ubicaciones_partida_version_diseno_id_fkey', 'version_diseno_id', 'versiones_diseno'>,
         ]
       >
+      ubicaciones_precios: Tabla<
+        UbicacionPrecio,
+        'ubicacion_id' | 'precio',
+        [Relacion<'ubicaciones_precios_ubicacion_id_fkey', 'ubicacion_id', 'ubicaciones_partida', true>]
+      >
       catalogo_fotos: Tabla<
         FotoCatalogo,
         'nombre' | 'tipo_producto' | 'foto_path' | 'subido_por',
@@ -466,8 +493,27 @@ export type Database = {
           p_marca_antes?: string | null
           /** `null`: no se toca. Vacía: se quita. */
           p_marca?: string | null
+          p_esperados_antes?: number | null
+          /** `null`: no se toca. 0: ya no hay lista pendiente. */
+          p_esperados?: number | null
         }
         Returns: { version: number }
+      }
+      /** admin y tienda. La base calcula los importes; una parte sin precio va en `null`. */
+      guardar_precios: {
+        Args: {
+          p_pedido_id: string
+          p_partidas: {
+            id: string
+            prenda: number | null
+            nombre: number | null
+            ponchado: number | null
+            ubicaciones: { id: string; precio: number | null }[]
+          }[]
+          p_tasa: number
+          p_anticipo: number
+        }
+        Returns: undefined
       }
       /** admin y encargado. Marca el diseño como enviado; `reenvio` si ya se estaba esperando. */
       enviar_a_ponchador: { Args: { p_ubicacion_id: string; p_tela: string }; Returns: { fecha: string; reenvio: boolean } }

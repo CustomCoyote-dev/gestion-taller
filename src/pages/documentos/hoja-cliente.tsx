@@ -1,5 +1,6 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { textoFaltantes } from '@/lib/nombres'
 import { AVISO_CLIENTE, AVISO_VINIL, TALLER } from '@/lib/taller-info'
 import { pesos, plural } from '@/lib/texto'
 import { COLOR, Dato, e, Imagen, TablaNombres, TablaTallas } from '@/pages/documentos/comun'
@@ -61,30 +62,49 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
               </View>
             </View>
             {p.desglose && <TablaTallas desglose={p.desglose} />}
-            <TablaNombres nombres={p.nombres} />
+            {!p.ubicaciones.some((u) => u.esNombres) && <TablaNombres nombres={p.nombres} />}
 
             {p.ubicaciones.map((u, j) => (
-              <View key={j} style={[e.fila, { gap: 10 }]} wrap={false}>
-                <Imagen imagen={u.imagen} ancho={96} alto={72} />
-                <View style={[e.crece, { gap: 2 }]}>
-                  <Text style={e.negrita}>{u.ubicacion}</Text>
-                  <Dato nombre="Medidas">{u.medidas ? u.medidas + u.ordenMedidas : 'Por definir'}</Dato>
-                  <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>
-                  {u.instrucciones && <Dato nombre="Indicaciones">{u.instrucciones}</Dato>}
+              <View key={j} style={{ gap: 4 }}>
+                <View style={[e.fila, { gap: 10 }]} wrap={false}>
+                  {!u.esNombres && <Imagen imagen={u.imagen} ancho={96} alto={72} />}
+                  <View style={[e.crece, { gap: 2 }]}>
+                    <Text style={e.negrita}>
+                      {u.ubicacion}
+                      {u.esNombres && ': nombres'}
+                    </Text>
+                    <Dato nombre="Medidas">{u.medidas ? u.medidas + u.ordenMedidas : 'Por definir'}</Dato>
+                    {!u.esNombres && <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>}
+                    {u.instrucciones && <Dato nombre={u.esNombres ? 'Letra e hilo' : 'Indicaciones'}>{u.instrucciones}</Dato>}
+                    {u.esNombres && p.nombresFaltantes > 0 && (
+                      <Text style={e.negrita}>{textoFaltantes(p.nombresFaltantes)} por recibir.</Text>
+                    )}
+                  </View>
                 </View>
+                {u.esNombres && <TablaNombres nombres={p.nombres} ubicacion={u.ubicacion} />}
               </View>
             ))}
 
-            <View style={[e.fila, { justifyContent: 'flex-end', gap: 16 }]} wrap={false}>
+            <View style={{ alignItems: 'flex-end', gap: 2 }} wrap={false}>
               {p.precio ? (
                 <>
-                  <Dato nombre="Precio unitario">{pesos(p.precio.unitario)}</Dato>
+                  <Dato nombre="Precio por pieza">
+                    {pesos(p.precio.unitario)} × {p.piezas}
+                  </Dato>
+                  {p.precio.nombre && (
+                    <Dato nombre="Nombres">
+                      {pesos(p.precio.nombre.precio)} × {p.precio.nombre.cantidad}
+                    </Dato>
+                  )}
+                  {p.precio.ponchado !== null && (
+                    <Dato nombre="Ponchado">{p.precio.ponchado > 0 ? pesos(p.precio.ponchado) : 'Cortesía'}</Dato>
+                  )}
                   <Dato nombre="Importe">
                     <Text style={e.negrita}>{pesos(p.precio.importe)}</Text>
                   </Dato>
                 </>
               ) : (
-                <Dato nombre="Precio unitario">Por cotizar</Dato>
+                <Dato nombre="Precio por pieza">Por cotizar</Dato>
               )}
             </View>
           </View>

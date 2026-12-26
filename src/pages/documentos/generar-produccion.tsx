@@ -6,7 +6,7 @@ import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
-import { nombresAlDia } from '@/lib/nombres'
+import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import { leerParametros } from '@/pages/boveda/parametros'
@@ -48,6 +48,7 @@ type Fila = Pick<
     | 'matriz_tallas_colores'
     | 'cantidad_total_piezas'
     | 'lista_personalizacion'
+    | 'nombres_esperados'
     | 'origen_mercancia'
     | 'estado_piezas'
     | 'notas_recepcion'
@@ -88,7 +89,7 @@ async function leer(pedidoId: string): Promise<Fila> {
        clientes(nombre_contacto, nombre_empresa),
        solicitudes_cambio(id, descripcion_cambio, revisado_en),
        partidas_pedido(id, tipo_producto, servicio, descripcion_producto, marca, foto_producto_path, matriz_tallas_colores,
-         cantidad_total_piezas, lista_personalizacion, origen_mercancia, estado_piezas, notas_recepcion,
+         cantidad_total_piezas, lista_personalizacion, nombres_esperados, origen_mercancia, estado_piezas, notas_recepcion,
          operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
          ubicaciones_partida(*,
            disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
@@ -157,6 +158,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
         piezas: p.cantidad_total_piezas,
         desglose: desglosar(p.matriz_tallas_colores),
         nombres: nombresAlDia(p),
+        nombresFaltantes: nombresFaltantes(p),
         operario: p.operario?.nombre_completo ?? null,
         origen: ETIQUETA_ORIGEN[p.origen_mercancia],
         recepcion: ETIQUETA_PIEZAS[p.estado_piezas],
@@ -166,6 +168,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
             const diseno = u.disenos_boveda
             const v = diseno?.vigentes.at(0)
             return {
+              esNombres: u.tipo === 'nombres',
               ubicacion: u.ubicacion,
               medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
               ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),

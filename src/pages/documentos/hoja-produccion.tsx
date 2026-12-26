@@ -1,5 +1,6 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { textoFaltantes } from '@/lib/nombres'
 import { TALLER } from '@/lib/taller-info'
 import { plural } from '@/lib/texto'
 import { TITULO_PARAMETROS } from '@/pages/boveda/parametros'
@@ -137,7 +138,12 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
         </View>
       </View>
       {p.desglose && <TablaTallas desglose={p.desglose} tamano={12} />}
-      <TablaNombres nombres={p.nombres} tamano={12} />
+      {p.nombres.length > 0 && !p.ubicaciones.some((u) => u.esNombres) && (
+        <>
+          <TablaNombres nombres={p.nombres} tamano={12} />
+          <Text style={[e.negrita, { color: COLOR.rojo }]}>Falta decir dónde van los nombres. Pregunta al encargado.</Text>
+        </>
+      )}
       {p.notasRecepcion && (
         <Text>
           <Text style={e.negrita}>Notas de recepción: </Text>
@@ -147,9 +153,30 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
       {p.ubicaciones.length === 0 && (
         <Text style={[e.negrita, { color: COLOR.rojo }]}>Sin ubicaciones capturadas. Pregunta al encargado.</Text>
       )}
-      {p.ubicaciones.map((u, i) => (
-        <Ubicacion key={i} ubicacion={u} servicio={p.servicio} />
-      ))}
+      {p.ubicaciones.map((u, i) =>
+        u.esNombres ? <UbicacionNombres key={i} ubicacion={u} partida={p} /> : <Ubicacion key={i} ubicacion={u} servicio={p.servicio} />,
+      )}
+    </View>
+  )
+}
+
+function UbicacionNombres({ ubicacion: u, partida: p }: { ubicacion: UbicacionProduccion; partida: PartidaProduccion }) {
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: COLOR.linea, paddingTop: 7, gap: 6 }}>
+      <View style={{ gap: 3 }} wrap={false}>
+        <Text style={[e.negrita, { fontSize: 13 }]}>{u.ubicacion}: nombres</Text>
+        <Text>
+          <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
+          {u.ordenMedidas}
+        </Text>
+        <Dato nombre="Letra e hilo">{u.instrucciones ?? 'Sin capturar'}</Dato>
+        {p.nombresFaltantes > 0 && (
+          <Text style={[e.negrita, { color: COLOR.rojo }]}>
+            {textoFaltantes(p.nombresFaltantes).toUpperCase()} POR RECIBIR. No terminar sin la lista completa.
+          </Text>
+        )}
+      </View>
+      <TablaNombres nombres={p.nombres} ubicacion={u.ubicacion} tamano={12} />
     </View>
   )
 }

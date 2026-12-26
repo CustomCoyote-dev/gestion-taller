@@ -1,6 +1,7 @@
 import { pdf } from '@react-pdf/renderer'
 import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
+import { nombresFaltantes, totalNombres } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { tasaIvaDe } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
@@ -25,7 +26,7 @@ type Fila = Pedido & {
   pedidos_entrega: EntregaConSucursal | null
   pedidos_financiero: PedidoFinanciero | null
   partidas_pedido: (PartidaPedido & {
-    partidas_precios: PartidaPrecio | null
+    partidas_precios: Omit<PartidaPrecio, 'partida_id' | 'precio_prenda'> | null
     ubicaciones_partida: (UbicacionPartida & {
       disenos_boveda: {
         nombre_diseno: string
@@ -36,7 +37,10 @@ type Fila = Pedido & {
   })[]
 }
 
-/** Lee el pedido en el momento: el documento nunca sale de datos viejos en pantalla. */
+/**
+ * Lee el pedido en el momento: el documento nunca sale de datos viejos en pantalla.
+ * No pide el costo de cada bordado: el cliente solo ve el precio por pieza.
+ */
 async function leer(pedidoId: string): Promise<Fila> {
   const { data, error } = await supabase
     .from('pedidos')
@@ -47,7 +51,7 @@ async function leer(pedidoId: string): Promise<Fila> {
        pedidos_entrega(*, sucursales(nombre, direccion)),
        pedidos_financiero(*),
        partidas_pedido(*,
-         partidas_precios(*),
+         partidas_precios(precio_unitario, precio_nombre, precio_ponchado, subtotal_partida),
          ubicaciones_partida(*,
            disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
              vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(vista_previa_path))))`,
@@ -116,12 +120,19 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
         desglose: desglosar(p.matriz_tallas_colores),
         // Lo que falta por llegar es control interno.
         nombres: (p.lista_personalizacion ?? []).map((n) => ({ ...n, falta: undefined })),
+        nombresFaltantes: nombresFaltantes(p),
         precio: p.partidas_precios && {
           unitario: p.partidas_precios.precio_unitario,
+          nombre:
+            p.partidas_precios.precio_nombre && totalNombres(p) > 0
+              ? { precio: p.partidas_precios.precio_nombre, cantidad: totalNombres(p) }
+              : null,
+          ponchado: p.partidas_precios.precio_ponchado,
           importe: p.partidas_precios.subtotal_partida,
         },
         ubicaciones: await Promise.all(
           p.ubicaciones_partida.map(async (u) => ({
+            esNombres: u.tipo === 'nombres',
             ubicacion: u.ubicacion,
             medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
             ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),

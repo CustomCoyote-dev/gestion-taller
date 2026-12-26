@@ -130,15 +130,25 @@ export function TablaTallas({ desglose: { tallas, filas }, tamano }: { desglose:
   )
 }
 
-export function TablaNombres({ nombres, tamano }: { nombres: NombreLista[]; tamano?: number }) {
+export function TablaNombres({
+  nombres,
+  ubicacion,
+  tamano,
+}: {
+  nombres: NombreLista[]
+  /** Dónde van los que no dicen otra cosa. */
+  ubicacion?: string
+  tamano?: number
+}) {
   if (nombres.length === 0) return null
-  const { columnas, filas } = tablaNombres(nombres)
+  const { columnas, filas } = tablaNombres(nombres, ubicacion)
+  const ANCHOS: Record<string, number> = { '#': 0.6, 'Nombre o texto': 5, Talla: 1.5, Color: 2.5, Dónde: 2.5 }
   return (
     <View style={{ gap: 3 }}>
       <Text style={e.negrita} minPresenceAhead={40}>
         Lista de nombres ({nombres.length})
       </Text>
-      <Tabla tamano={tamano} columnas={columnas} anchos={[0.6, 5, 1.5, 2.5].slice(0, columnas.length)} filas={filas} />
+      <Tabla tamano={tamano} columnas={columnas} anchos={columnas.map((c) => ANCHOS[c])} filas={filas} />
       {nombres.some((n) => n.falta) && <Text style={e.negrita}>{NOTA_FALTA}</Text>}
     </View>
   )

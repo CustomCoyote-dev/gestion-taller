@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,8 @@ import { mensajeError } from '@/lib/errores'
 import { gruposDe, problemaNombres, seguirColor } from '@/lib/nombres'
 import {
   admiteSolicitudes,
+  agregarUbicacion,
+  cambiarTipoUbicacion,
   llevaMarca,
   matrizDe,
   problemaCantidades,
@@ -24,10 +26,16 @@ import {
   problemaUbicaciones,
   puedeEditarPartida,
   totalPiezas,
-  ubicacionNueva,
+  ubicacionNombres,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
-import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
+import { plural } from '@/lib/texto'
+import {
+  BotonesAgregarUbicacion,
+  CampoUbicacion,
+  MedidasUbicacion,
+  SelectorTipoUbicacion,
+} from '@/pages/pedidos/campos-ubicacion'
 import { EditorCantidades } from '@/pages/pedidos/paso-productos'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import { SelectorMarca } from '@/pages/pedidos/selector-marca'
@@ -63,6 +71,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   const [antes] = useState(() => especificacionDe(partida))
   const [nombresAntes] = useState(partida.lista_personalizacion)
   const [marcaAntes] = useState(partida.marca)
+  const [esperadosAntes] = useState(partida.nombres_esperados)
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
   const [capturadas, setCapturadas] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -70,9 +79,13 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   const conMarca = llevaMarca(partida.tipo_producto)
   const total = totalPiezas(edicion)
   const cambiaTotal = total > 0 && total !== partida.cantidad_total_piezas
-  const sinDiseno = edicion.ubicaciones.some((u) => !partida.ubicaciones_partida.some((x) => x.id === u.id))
+  const conNombres = ubicacionNombres(edicion.ubicaciones)
+  // Nueva, o que antes era de nombres.
+  const sinDiseno = edicion.ubicaciones.some(
+    (u) => u.tipo === 'diseno' && !partida.ubicaciones_partida.some((x) => x.id === u.id && x.tipo === 'diseno'),
+  )
   const quitaDiseno = partida.ubicaciones_partida.some(
-    (x) => x.diseno_id && !edicion.ubicaciones.some((u) => u.id === x.id),
+    (x) => x.diseno_id && !edicion.ubicaciones.some((u) => u.id === x.id && u.tipo === 'diseno'),
   )
 
   function cambiar(cambios: Partial<typeof edicion>) {
@@ -87,10 +100,14 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
     const problema =
       problemaMarca(partida.tipo_producto, edicion.marca) ??
       problemaCantidades(edicion) ??
-      problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) ??
-      problemaUbicaciones(edicion.ubicaciones)
+      problemaUbicaciones(edicion.ubicaciones) ??
+      (conNombres ? problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) : null)
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
-    if (!problema) guardar.mutate({ antes, nombresAntes, marcaAntes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
+    if (problema) return
+    guardar.mutate(
+      { antes, nombresAntes, marcaAntes, esperadosAntes, edicion, solicitudes: capturadas },
+      { onSuccess: onCerrar },
+    )
   }
 
   return (
@@ -121,7 +138,6 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
               valor={edicion}
               onCambiar={(c) => cambiar({ ...c, nombres: seguirColor(edicion.nombres, edicion.filas, c.filas) })}
             />
-            <SeccionNombres valor={edicion} parcial={partida.estado_piezas === 'recibido_parcial'} onCambiar={cambiar} />
 
             <section className="space-y-3">
               <h3 className="text-sm font-medium">Ubicaciones</h3>
@@ -139,18 +155,28 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                         : undefined
                     }
                   />
+                  <SelectorTipoUbicacion
+                    valor={u.tipo}
+                    hayNombres={!!conNombres}
+                    onCambiar={(tipo) => cambiar(cambiarTipoUbicacion(edicion, u.id, tipo))}
+                  />
                   <MedidasUbicacion ubicacion={u} onCambiar={(cambios) => cambiarUbicacion(u.id, cambios)} />
+                  {u.tipo === 'nombres' && (
+                    <SeccionNombres
+                      valor={edicion}
+                      tipo={partida.tipo_producto}
+                      servicio={partida.servicio}
+                      ubicacion={u.ubicacion}
+                      parcial={partida.estado_piezas === 'recibido_parcial'}
+                      onCambiar={cambiar}
+                    />
+                  )}
                 </div>
               ))}
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11"
-                onClick={() => cambiar({ ubicaciones: [...edicion.ubicaciones, ubicacionNueva()] })}
-              >
-                <Plus aria-hidden />
-                Agregar otra ubicación
-              </Button>
+              <BotonesAgregarUbicacion
+                hayNombres={!!conNombres}
+                onAgregar={(tipo) => cambiar(agregarUbicacion(edicion, tipo))}
+              />
             </section>
 
             <SolicitudesPorCapturar pedidoId={pedido.id} marcadas={capturadas} onCambiar={setCapturadas} />
@@ -160,13 +186,20 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
             {cambiaTotal && (
               <Aviso>
                 De {partida.cantidad_total_piezas} a {total} piezas.
-                {partida.partidas_precios && ' El importe y el total del pedido se recalculan con el mismo precio unitario.'}
+                {partida.partidas_precios && ' El importe y el total del pedido se recalculan con los mismos precios.'}
                 {partida.estado_piezas === 'completo_en_taller' &&
                   total > partida.cantidad_total_piezas &&
                   ' El semáforo de piezas dice “Completo”: actualízalo en el Pizarrón si faltan por llegar.'}
               </Aviso>
             )}
-            {sinDiseno && <Aviso>La ubicación nueva queda sin diseño. Asígnalo después de guardar.</Aviso>}
+            {sinDiseno && (
+              <Aviso>
+                La ubicación nueva queda sin diseño{partida.partidas_precios && ' y sin precio'}. Captúralo después de guardar.
+              </Aviso>
+            )}
+            {!conNombres && nombresAntes && nombresAntes.length > 0 && (
+              <Aviso>Se quitará la lista de {plural(nombresAntes.length, 'nombre')}.</Aviso>
+            )}
             {quitaDiseno && <Aviso>Se quitará una ubicación que ya tenía diseño. El diseño sigue en la bóveda.</Aviso>}
             {partida.estado_produccion === 'terminado' && (
               <Aviso>Este producto está terminado. Al guardar regresa a “En proceso” para que el operario lo confirme.</Aviso>

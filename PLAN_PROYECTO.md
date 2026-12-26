@@ -36,6 +36,7 @@
 - [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura. Migración `010` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable. Migración `011` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca, elegida de una lista que administra el admin o escrita con `Otra…`. Migración `012` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
+- [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente y el precio se suma al final: prenda, bordados, nombre y ponchado. Migración `013` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -221,3 +222,21 @@
 2. La marca se guarda como texto: renombrarla en la lista no cambia pedidos anteriores, y lo escrito en `Otra…` no se agrega a la lista.
 3. Las gorras ya no ofrecen tallas ni cantidad única. Las capturadas antes conservan su forma y se pueden pasar a "Por color" desde `Editar`.
 4. Cada producto nuevo del asistente empieza en `Gorra` (decisión de Nelson).
+
+---
+
+## Entrega del Ajuste 2K — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+- **Nombres (Paso 3):** cada ubicación es de `Diseño` o de `Nombres` (una de nombres por producto), con medida, letra e hilo y la lista adentro. En un caso especial, un nombre puede ir en otra ubicación.
+- **Lista pendiente:** con "El cliente manda la lista después" se captura cuántas piezas llevarán nombre. El pedido avanza y avisa "Faltan N nombres" en pedido, Pizarrón, Modo Taller y ambos PDF, pero la base no deja terminar el producto.
+- **Precio (Paso 4):** prenda + cada bordado = precio por pieza. Aparte, cargo por nombre (opcional) y ponchado (una vez por producto; vacío no aplica, 0 es cortesía). `Editar precios` usa la misma lista.
+- **PDF del cliente:** precio por pieza, nombres y ponchado. El costo de cada bordado no se consulta ni se imprime.
+- **Migración `013_nombres_y_precios.sql`:** `ubicaciones_partida.tipo`, `partidas_pedido.nombres_esperados`, tabla `ubicaciones_precios` (mismas políticas que `partidas_precios`), columnas nuevas en `partidas_precios`, RPC `guardar_precios` y cálculo único en `recalcular_importes`. No cambia pedidos existentes.
+- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, como tienda, encargado y operario. Chromium a 360, 390 y 1280 px con datos simulados: 84 combinaciones de rol, ruta y ancho sin desbordes; el operario no solicita precios.
+
+### Decisiones por validar (2K)
+
+1. Con la lista pendiente se cobran los nombres que se esperan, no solo los recibidos.
+2. Un bordado sin precio avisa, pero no impide guardar.
+3. Los pedidos anteriores conservan su precio único: al abrir `Editar precios` aparece completo en la prenda. Si tienen nombres, se pide su ubicación al editar el producto.
+4. El ponchado solo aparece en productos de bordado y se cobra por producto, no por pedido.

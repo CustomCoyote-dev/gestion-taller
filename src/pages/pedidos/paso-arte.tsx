@@ -1,4 +1,4 @@
-import { ImagePlus, Plus } from 'lucide-react'
+import { ImagePlus } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
@@ -9,17 +9,26 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { ETIQUETA_ARTE, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
+  agregarUbicacion,
   arteSugerido,
+  cambiarTipoUbicacion,
   estadoArteDe,
+  estadoPiezasDe,
   totalPiezas,
-  ubicacionNueva,
+  ubicacionNombres,
   type PartidaBorrador,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
-import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
+import {
+  BotonesAgregarUbicacion,
+  CampoUbicacion,
+  MedidasUbicacion,
+  SelectorTipoUbicacion,
+} from '@/pages/pedidos/campos-ubicacion'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
+import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import type { EstadoArte } from '@/types/database'
 
 export function PasoArte({ b, cambiar }: PropsPaso) {
@@ -69,6 +78,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
                 partida={p}
                 disenos={delCliente}
                 onCambiar={(cambios) => cambiarUbicacion(p, u.id, cambios)}
+                onPartida={(cambios) => cambiarPartida(p.id, cambios)}
                 onNuevoDiseno={() => setNuevoPara({ partida: p, ubicacionId: u.id })}
                 onQuitar={
                   p.ubicaciones.length > 1
@@ -79,21 +89,19 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
               />
             ))}
 
-            <Button
-              variant="outline"
-              className="h-11"
-              onClick={() => cambiarPartida(p.id, { ubicaciones: [...p.ubicaciones, ubicacionNueva()], estadoArte: null })}
-            >
-              <Plus aria-hidden />
-              Agregar otra ubicación
-            </Button>
+            <BotonesAgregarUbicacion
+              hayNombres={!!ubicacionNombres(p.ubicaciones)}
+              onAgregar={(tipo) => cambiarPartida(p.id, { ...agregarUbicacion(p, tipo), estadoArte: null })}
+            />
 
             <div className="sm:max-w-md">
               <Campo
                 etiqueta="Estado del diseño"
                 ayuda={
                   arteSugerido(p, disenos.data) === 'listo'
-                    ? 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'
+                    ? p.ubicaciones.every((u) => u.tipo === 'nombres')
+                      ? 'Se sugiere “Listo”: solo lleva nombres, sin ningún diseño que preparar.'
+                      : 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'
                     : 'Se sugiere “Pendiente”: falta algún diseño con versión vigente y archivo de producción.'
                 }
               >
@@ -136,6 +144,7 @@ function EditorUbicacion({
   partida,
   disenos,
   onCambiar,
+  onPartida,
   onNuevoDiseno,
   onQuitar,
 }: {
@@ -144,6 +153,7 @@ function EditorUbicacion({
   partida: PartidaBorrador
   disenos: DisenoConDetalle[]
   onCambiar: (cambios: Partial<UbicacionBorrador>) => void
+  onPartida: (cambios: Partial<PartidaBorrador>) => void
   onNuevoDiseno: () => void
   onQuitar?: () => void
 }) {
@@ -160,48 +170,65 @@ function EditorUbicacion({
         onCambiar={onCambiar}
         onQuitar={onQuitar}
       />
+      <SelectorTipoUbicacion
+        valor={u.tipo}
+        hayNombres={!!ubicacionNombres(partida.ubicaciones)}
+        onCambiar={(tipo) => onPartida({ ...cambiarTipoUbicacion(partida, u.id, tipo), estadoArte: null })}
+      />
 
-      <div className="flex flex-wrap items-start gap-3">
-        {diseno && (
-          <Miniatura
-            ruta={vigente?.vista_previa_path ?? diseno.imagen_referencia_path}
-            alt={`Vista de ${diseno.nombre_diseno}`}
-            className="size-24 shrink-0"
-          />
-        )}
-        <div className="min-w-0 flex-1 basis-56 space-y-2">
-          <Campo
-            etiqueta="Diseño de la bóveda"
-            ayuda={
-              diseno
-                ? vigente
-                  ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
-                  : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
-                : disenos.length === 0
-                  ? `Este cliente no tiene diseños de ${ETIQUETA_SERVICIO[partida.servicio].toLowerCase()}. Puedes crear uno o dejarlo pendiente.`
-                  : 'Puedes dejarlo pendiente si el cliente aún no lo entrega.'
-            }
-          >
-            {(a) => (
-              <NativeSelect {...a} className="h-11" value={u.disenoId} onChange={(e) => onCambiar({ disenoId: e.target.value })}>
-                <NativeSelectOption value="">Sin diseño todavía</NativeSelectOption>
-                {u.disenoId && !diseno && <NativeSelectOption value={u.disenoId}>Cargando diseño…</NativeSelectOption>}
-                {disenos.map((d) => (
-                  <NativeSelectOption key={d.id} value={d.id}>
-                    {d.nombre_diseno}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            )}
-          </Campo>
-          <Button variant="outline" className="h-11" onClick={onNuevoDiseno}>
-            <ImagePlus aria-hidden />
-            Nuevo diseño en bóveda
-          </Button>
+      {u.tipo === 'diseno' && (
+        <div className="flex flex-wrap items-start gap-3">
+          {diseno && (
+            <Miniatura
+              ruta={vigente?.vista_previa_path ?? diseno.imagen_referencia_path}
+              alt={`Vista de ${diseno.nombre_diseno}`}
+              className="size-24 shrink-0"
+            />
+          )}
+          <div className="min-w-0 flex-1 basis-56 space-y-2">
+            <Campo
+              etiqueta="Diseño de la bóveda"
+              ayuda={
+                diseno
+                  ? vigente
+                    ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
+                    : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
+                  : disenos.length === 0
+                    ? `Este cliente no tiene diseños de ${ETIQUETA_SERVICIO[partida.servicio].toLowerCase()}. Puedes crear uno o dejarlo pendiente.`
+                    : 'Puedes dejarlo pendiente si el cliente aún no lo entrega.'
+              }
+            >
+              {(a) => (
+                <NativeSelect {...a} className="h-11" value={u.disenoId} onChange={(e) => onCambiar({ disenoId: e.target.value })}>
+                  <NativeSelectOption value="">Sin diseño todavía</NativeSelectOption>
+                  {u.disenoId && !diseno && <NativeSelectOption value={u.disenoId}>Cargando diseño…</NativeSelectOption>}
+                  {disenos.map((d) => (
+                    <NativeSelectOption key={d.id} value={d.id}>
+                      {d.nombre_diseno}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </Campo>
+            <Button variant="outline" className="h-11" onClick={onNuevoDiseno}>
+              <ImagePlus aria-hidden />
+              Nuevo diseño en bóveda
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <MedidasUbicacion ubicacion={u} onCambiar={onCambiar} />
+      {u.tipo === 'nombres' && (
+        <SeccionNombres
+          valor={partida}
+          tipo={partida.tipo}
+          servicio={partida.servicio}
+          ubicacion={u.ubicacion}
+          parcial={estadoPiezasDe(partida) === 'recibido_parcial'}
+          onCambiar={onPartida}
+        />
+      )}
     </div>
   )
 }

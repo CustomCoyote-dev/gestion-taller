@@ -2,19 +2,21 @@ import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { subirFotoPartida } from '@/lib/archivos'
 import { filaEntrega } from '@/lib/entrega'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { listaNombres } from '@/lib/nombres'
+import { esperadosDe, listaNombres } from '@/lib/nombres'
 import {
   aNumero,
+  cotizableDe,
   estadoArteDe,
   estadoPiezasDe,
   fechaCompromisoIso,
+  importePartida,
   llevaMarca,
   matrizDe,
   puedeCobrar,
   redondear,
-  subtotalPartida,
   totalesDe,
   totalPiezas,
+  ubicacionNombres,
   versionVigente,
   type Borrador,
 } from '@/lib/pedidos'
@@ -35,6 +37,7 @@ export type PlanPedido = {
   ubicaciones: Tablas['ubicaciones_partida']['Insert'][]
   entrega: Tablas['pedidos_entrega']['Insert']
   precios: Tablas['partidas_precios']['Insert'][]
+  preciosUbicacion: Tablas['ubicaciones_precios']['Insert'][]
   financiero: Tablas['pedidos_financiero']['Insert'] | null
   pago: Tablas['pagos_pedido']['Insert'] | null
   aprobacion: { nombre: string | null; fecha: string } | null
@@ -60,7 +63,14 @@ export async function prepararPedido(
 ): Promise<PlanPedido> {
   const pedidoId = crypto.randomUUID()
   const ids = idsEnOrden(b.partidas.length)
+  const idsUbicacion = new Map(
+    b.partidas.flatMap((p) => {
+      const nuevos = idsEnOrden(p.ubicaciones.length)
+      return p.ubicaciones.map((u, j) => [u.id, nuevos[j]] as const)
+    }),
+  )
   const cobra = puedeCobrar(yo.rol)
+  const importes = cobra ? b.partidas.map((p) => importePartida(cotizableDe(p, disenos), p.precios)) : []
 
   const fotos = await Promise.all(
     b.partidas.map((p, i) => (p.foto ? subirFotoPartida(pedidoId, ids[i], p.foto) : p.fotoCatalogo)),
@@ -80,6 +90,13 @@ export async function prepararPedido(
     partidas: b.partidas.map((p, i) => {
       const piezas = totalPiezas(p)
       const estadoPiezas = estadoPiezasDe(p)
+      const conNombres = ubicacionNombres(p.ubicaciones)
+      const nombres = conNombres
+        ? listaNombres(
+            p.nombres.map((n) => ({ ...n, falta: n.falta && estadoPiezas === 'recibido_parcial' })),
+            conNombres.ubicacion,
+          )
+        : []
       return {
         id: ids[i],
         pedido_id: pedidoId,
@@ -91,9 +108,8 @@ export async function prepararPedido(
         foto_producto_path: fotos[i],
         matriz_tallas_colores: matrizDe(p),
         cantidad_total_piezas: piezas,
-        lista_personalizacion: p.conNombres
-          ? listaNombres(p.nombres.map((n) => ({ ...n, falta: n.falta && estadoPiezas === 'recibido_parcial' })))
-          : null,
+        lista_personalizacion: nombres.length > 0 ? nombres : null,
+        nombres_esperados: conNombres ? esperadosDe(p) : null,
         origen_mercancia: p.origen,
         estado_piezas: estadoPiezas,
         cantidad_piezas_recibidas: estadoPiezas === 'completo_en_taller' ? piezas : 0,
@@ -101,13 +117,13 @@ export async function prepararPedido(
         estado_arte: estadoArteDe(p, disenos),
       }
     }),
-    ubicaciones: b.partidas.flatMap((p, i) => {
-      const idsUbicacion = idsEnOrden(p.ubicaciones.length)
-      return p.ubicaciones.map((u, j) => {
+    ubicaciones: b.partidas.flatMap((p, i) =>
+      p.ubicaciones.map((u) => {
         const version = versionVigente(disenos, u.disenoId)
         return {
-          id: idsUbicacion[j],
+          id: idsUbicacion.get(u.id)!,
           partida_id: ids[i],
+          tipo: u.tipo,
           ubicacion: u.ubicacion.trim(),
           diseno_id: u.disenoId || null,
           version_diseno_id: version?.id ?? null,
@@ -116,15 +132,20 @@ export async function prepararPedido(
           unidad_medida: u.unidad,
           instrucciones_especificas: textoONulo(u.instrucciones),
         }
-      })
-    }),
+      }),
+    ),
     entrega: filaEntrega(pedidoId, b.entrega),
-    precios: cobra
-      ? b.partidas.map((p, i) => {
-          const precio = redondear(aNumero(p.precio))
-          return { partida_id: ids[i], precio_unitario: precio, subtotal_partida: subtotalPartida(precio, totalPiezas(p)) }
-        })
-      : [],
+    precios: importes.map((x, i) => ({
+      partida_id: ids[i],
+      precio_prenda: x.prenda ?? 0,
+      precio_nombre: x.nombre,
+      precio_ponchado: x.ponchado,
+      precio_unitario: x.unitario,
+      subtotal_partida: x.importe,
+    })),
+    preciosUbicacion: importes.flatMap((x) =>
+      x.bordados.flatMap((u) => (u.precio === null ? [] : [{ ubicacion_id: idsUbicacion.get(u.id)!, precio: u.precio }])),
+    ),
     financiero: cobra ? { pedido_id: pedidoId, ...totalesDe(b), anticipo_requerido: redondear(aNumero(b.anticipo)) } : null,
     pago:
       cobra && b.abono.activo
@@ -174,6 +195,9 @@ export async function ejecutarPlan(
   await exigir(supabase.from('ubicaciones_partida').upsert(plan.ubicaciones, siFalta))
   await exigir(supabase.from('pedidos_entrega').upsert(plan.entrega, siFalta))
   if (plan.precios.length > 0) await exigir(supabase.from('partidas_precios').upsert(plan.precios, siFalta))
+  if (plan.preciosUbicacion.length > 0) {
+    await exigir(supabase.from('ubicaciones_precios').upsert(plan.preciosUbicacion, siFalta))
+  }
   if (plan.financiero) await exigir(supabase.from('pedidos_financiero').upsert(plan.financiero, siFalta))
   if (plan.pago) await exigir(supabase.from('pagos_pedido').upsert(plan.pago, siFalta))
 

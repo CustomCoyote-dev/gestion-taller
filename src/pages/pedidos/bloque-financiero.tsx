@@ -20,13 +20,26 @@ import {
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
-import { usePagos, useRefrescarPedido, type PagoConAutor, type PedidoDetalle } from '@/hooks/use-pedidos'
+import { usePagos, useRefrescarPedido, type PagoConAutor, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_METODO_PAGO } from '@/lib/etiquetas'
-import { aNumero, calcularTotales, puedeCobrar, redondear, subtotalPartida, tasaIvaDe } from '@/lib/pedidos'
+import { totalNombres } from '@/lib/nombres'
+import {
+  aNumero,
+  calcularTotales,
+  etiquetaBordado,
+  importePartida,
+  preciosValidos,
+  puedeCobrar,
+  redondear,
+  tasaIvaDe,
+  type Cotizable,
+  type PreciosBorrador,
+} from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
-import { fechaHora, pesos, plural, textoONulo } from '@/lib/texto'
+import { fechaHora, pesos, textoONulo } from '@/lib/texto'
 import { CampoReferencia, llevaReferencia } from '@/pages/pedidos/campo-referencia'
+import { EditorPrecios } from '@/pages/pedidos/editor-precios'
 import { SelectorIva } from '@/pages/pedidos/selector-iva'
 import type { MetodoPago } from '@/types/database'
 
@@ -36,6 +49,14 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
   const f = pedido.pedidos_financiero
   const sinPrecios = !f || pedido.partidas_pedido.some((p) => !p.partidas_precios)
   const cancelado = pedido.estado_general === 'cancelado'
+  // Un bordado que se agregó después de cotizar.
+  const porCotizar = pedido.partidas_pedido.flatMap((p) =>
+    p.partidas_precios?.precio_prenda == null
+      ? []
+      : p.ubicaciones_partida
+          .filter((u) => u.tipo === 'diseno' && !u.ubicaciones_precios)
+          .map((u) => `${p.tipo_producto}, ${u.ubicacion}`),
+  )
 
   return (
     <section className="space-y-3">
@@ -70,6 +91,11 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
         ) : (
           <p className="text-muted-foreground">
             Todavía no se capturan los precios.{!cobra && ' Lo hace Tienda o un Administrador.'}
+          </p>
+        )}
+        {porCotizar.length > 0 && !cancelado && (
+          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm break-words text-amber-900">
+            Sin precio: {porCotizar.join('; ')}.
           </p>
         )}
         {/* Se monta solo para quien puede leer la tabla: al encargado se la bloquea el RLS. */}
@@ -263,37 +289,71 @@ export function DialogoAbono({
   )
 }
 
-/** Necesario para los pedidos que levanta el encargado, que nacen sin precios. */
+function cotizableGuardado(p: PartidaDetalle): Cotizable {
+  return {
+    tipo: p.tipo_producto,
+    servicio: p.servicio,
+    piezas: p.cantidad_total_piezas,
+    nombres: totalNombres(p),
+    bordados: p.ubicaciones_partida
+      .filter((u) => u.tipo === 'diseno')
+      .map((u) => ({ id: u.id, etiqueta: etiquetaBordado(u.ubicacion, u.disenos_boveda?.nombre_diseno) })),
+  }
+}
+
+const texto = (precio: number | null | undefined) => (precio == null ? '' : String(precio))
+
+function preciosGuardados(p: PartidaDetalle): PreciosBorrador {
+  const g = p.partidas_precios
+  return {
+    // Los pedidos de antes tienen un solo precio por pieza: se ve completo en la prenda.
+    prenda: texto(g?.precio_prenda ?? g?.precio_unitario),
+    bordados: Object.fromEntries(p.ubicaciones_partida.map((u) => [u.id, texto(u.ubicaciones_precios?.precio)])),
+    nombre: texto(g?.precio_nombre),
+    ponchado: texto(g?.precio_ponchado),
+  }
+}
+
+/** También para los pedidos que levanta el encargado, que nacen sin precios. */
 function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: () => void }) {
   const refrescar = useRefrescarPedido()
   const f = pedido.pedidos_financiero
-  const [precios, setPrecios] = useState<Record<string, string>>(() =>
-    Object.fromEntries(pedido.partidas_pedido.map((p) => [p.id, p.partidas_precios ? String(p.partidas_precios.precio_unitario) : ''])),
+  // Se fija al abrir: si otra persona cambia los productos, la base lo detecta.
+  const [partidas] = useState(() => pedido.partidas_pedido.map((p) => ({ p, cotizable: cotizableGuardado(p) })))
+  const [precios, setPrecios] = useState<Record<string, PreciosBorrador>>(() =>
+    Object.fromEntries(pedido.partidas_pedido.map((p) => [p.id, preciosGuardados(p)])),
   )
   const [tasa, setTasa] = useState(() => tasaIvaDe(f))
   const [anticipo, setAnticipo] = useState(f?.anticipo_requerido ? String(f.anticipo_requerido) : '')
 
-  const filas = pedido.partidas_pedido.map((p) => {
-    const precio = redondear(aNumero(precios[p.id]))
-    return { partida_id: p.id, precio_unitario: precio, subtotal_partida: subtotalPartida(precio, p.cantidad_total_piezas) }
-  })
+  const filas = partidas.map(({ p, cotizable }) => ({ id: p.id, ...importePartida(cotizable, precios[p.id]) }))
   const totales = calcularTotales(
-    filas.map((x) => x.subtotal_partida),
+    filas.map((x) => x.importe),
     tasa,
   )
 
   const guardar = useMutation({
     networkMode: 'always',
     mutationFn: async () => {
+      if (!Object.values(precios).every(preciosValidos)) throw new ErrorUsuario('Revisa los precios')
       if (totales.total >= 1e10) throw new ErrorUsuario('El total es demasiado grande. Revisa los precios')
       const requerido = redondear(aNumero(anticipo))
-      if (requerido > totales.total) throw new ErrorUsuario('El anticipo requerido no puede ser mayor que el total')
-      const deLasPartidas = await supabase.from('partidas_precios').upsert(filas)
-      if (deLasPartidas.error) throw deLasPartidas.error
-      const delPedido = await supabase
-        .from('pedidos_financiero')
-        .upsert({ pedido_id: pedido.id, ...totales, anticipo_requerido: requerido })
-      if (delPedido.error) throw delPedido.error
+      if (requerido < 0 || requerido > totales.total) {
+        throw new ErrorUsuario('El anticipo requerido no puede ser mayor que el total')
+      }
+      const { error } = await supabase.rpc('guardar_precios', {
+        p_pedido_id: pedido.id,
+        p_partidas: filas.map(({ id, prenda, nombre, ponchado, bordados }) => ({
+          id,
+          prenda,
+          nombre,
+          ponchado,
+          ubicaciones: bordados,
+        })),
+        p_tasa: tasa,
+        p_anticipo: requerido,
+      })
+      if (error) throw error
     },
     onSuccess: () => {
       toast.success('Se guardaron los precios')
@@ -315,20 +375,14 @@ function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           <DialogDescription>Los totales se calculan solos.</DialogDescription>
         </DialogHeader>
         <form onSubmit={enviar} className="space-y-4">
-          {pedido.partidas_pedido.map((p) => (
-            <Campo
+          {partidas.map(({ p, cotizable }) => (
+            <EditorPrecios
               key={p.id}
-              etiqueta={`Precio unitario ($) — ${p.tipo_producto}, ${plural(p.cantidad_total_piezas, 'pieza')}`}
-            >
-              {(a) => (
-                <CampoNumero
-                  {...a}
-                  required
-                  value={precios[p.id]}
-                  onValor={(valor) => setPrecios((antes) => ({ ...antes, [p.id]: valor }))}
-                />
-              )}
-            </Campo>
+              titulo={[p.tipo_producto, p.marca].filter(Boolean).join(' ')}
+              cotizable={cotizable}
+              valor={precios[p.id]}
+              onCambiar={(nuevos) => setPrecios((antes) => ({ ...antes, [p.id]: nuevos }))}
+            />
           ))}
           <SelectorIva valor={tasa} onCambiar={setTasa} />
           <Campo etiqueta="Anticipo requerido ($)">

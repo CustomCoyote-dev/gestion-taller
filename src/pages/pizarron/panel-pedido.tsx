@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaEstado, InsigniaProduccion } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaNombres, InsigniaProduccion } from '@/components/insignias-pedido'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
@@ -98,6 +98,7 @@ export function PanelPedido({
                   <h3 className="font-semibold">{p.tipo_producto}</h3>
                   <span className="text-sm">{plural(p.cantidad_total_piezas, 'pieza')}</span>
                   <InsigniaProduccion estado={p.estado_produccion} />
+                  <InsigniaNombres partida={p} />
                 </div>
                 <Semaforos pedido={pedido} partida={p} />
                 <SelectorOperario pedidoId={pedido.id} partida={p} operarios={operarios} />
@@ -124,10 +125,10 @@ export function PanelPedido({
                       </button>
                     ) : (
                       <p className="text-sm text-muted-foreground">
-                        {u.ubicacion}: {u.diseno_id ? 'diseño eliminado' : 'sin diseño'}
+                        {u.ubicacion}: {u.tipo === 'nombres' ? 'nombres' : u.diseno_id ? 'diseño eliminado' : 'sin diseño'}
                       </p>
                     )}
-                    <EsperaPonchador partida={p} ubicacion={u} />
+                    {u.tipo === 'diseno' && <EsperaPonchador partida={p} ubicacion={u} />}
                   </div>
                 ))}
               </li>
@@ -162,7 +163,9 @@ function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: Pa
   const piezas = cambios.piezas ?? p.estado_piezas
   const notas = cambios.notas ?? p.notas_recepcion ?? ''
   const parcial = piezas === 'recibido_parcial'
-  const sinArchivo = p.ubicaciones_partida.filter((u) => !u.disenos_boveda?.vigentes[0]?.archivo_produccion_path)
+  const sinArchivo = p.ubicaciones_partida.filter(
+    (u) => u.tipo === 'diseno' && !u.disenos_boveda?.vigentes[0]?.archivo_produccion_path,
+  )
   const cambiar = (nuevos: CambiosSemaforo) => setCambios({ ...cambios, ...nuevos })
 
   const guardar = useMutation({

@@ -13,20 +13,22 @@ import { ETIQUETA_METODO_PAGO, ETIQUETA_PRIORIDAD, ETIQUETA_SERVICIO } from '@/l
 import {
   aNumero,
   anticipoFaltanteDe,
+  cotizableDe,
   estadoArteDe,
   estadoPiezasDe,
   hoy,
   llevaMarca,
   puedeCobrar,
   redondear,
-  subtotalPartida,
   totalesDe,
+  totalNombresDe,
   totalPiezas,
 } from '@/lib/pedidos'
-import { filasUsadas } from '@/lib/nombres'
+import { esperadosDe, filasUsadas, textoFaltantes } from '@/lib/nombres'
 import { pesos, plural } from '@/lib/texto'
 import { CampoReferencia } from '@/pages/pedidos/campo-referencia'
 import { CamposEntrega } from '@/pages/pedidos/campos-entrega'
+import { EditorPrecios } from '@/pages/pedidos/editor-precios'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SelectorIva } from '@/pages/pedidos/selector-iva'
@@ -56,10 +58,19 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
                 <p className="text-sm break-words text-muted-foreground">
                   {p.ubicaciones.map((u) => u.ubicacion.trim()).join(', ')}
                 </p>
-                {p.conNombres && <p className="text-sm">{plural(filasUsadas(p.nombres).length, 'pieza')} con nombre</p>}
+                {totalNombresDe(p) > 0 && (
+                  <p className="text-sm">
+                    {plural(totalNombresDe(p), 'pieza')} con nombre
+                    {esperadosDe(p) !== null && (
+                      <span className="font-medium text-amber-900">
+                        {' '}
+                        · {textoFaltantes(totalNombresDe(p) - filasUsadas(p.nombres).length)}
+                      </span>
+                    )}
+                  </p>
+                )}
                 <SemaforoDual arte={estadoArteDe(p, disenos)} piezas={estadoPiezasDe(p)} />
               </div>
-              {cobra && <p className="font-medium">{pesos(subtotalPartida(aNumero(p.precio), totalPiezas(p)))}</p>}
             </li>
           ))}
         </ul>
@@ -108,6 +119,15 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
       {cobra ? (
         <Card className="gap-4 p-4">
           <h2 className="font-semibold">Presupuesto</h2>
+          {b.partidas.map((p, i) => (
+            <EditorPrecios
+              key={p.id}
+              titulo={[b.partidas.length > 1 && `${i + 1}.`, p.tipo, llevaMarca(p.tipo) && p.marca?.trim()].filter(Boolean).join(' ')}
+              cotizable={cotizableDe(p, disenos)}
+              valor={p.precios}
+              onCambiar={(precios) => cambiar({ partidas: b.partidas.map((x) => (x.id === p.id ? { ...x, precios } : x)) })}
+            />
+          ))}
           <SelectorIva valor={b.iva} onCambiar={(iva) => cambiar({ iva })} />
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <dt className="text-muted-foreground">Subtotal</dt>

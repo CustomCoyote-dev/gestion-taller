@@ -2,8 +2,17 @@ import { NOTA_FALTA, tablaNombres } from '@/lib/nombres'
 import { cn } from '@/lib/utils'
 import type { NombreLista } from '@/types/database'
 
-export function ListaNombres({ lista, className }: { lista: NombreLista[]; className?: string }) {
-  const { columnas, filas } = tablaNombres(lista)
+export function ListaNombres({
+  lista,
+  ubicacion,
+  className,
+}: {
+  lista: NombreLista[]
+  /** Dónde van los que no dicen otra cosa. */
+  ubicacion?: string
+  className?: string
+}) {
+  const { columnas, filas } = tablaNombres(lista, ubicacion)
   return (
     <div className="overflow-x-auto">
       <table className={cn('w-full text-sm', className)}>

@@ -15,6 +15,7 @@ import type {
   Pedido,
   PedidoFinanciero,
   UbicacionPartida,
+  UbicacionPrecio,
   VersionDiseno,
 } from '@/types/database'
 
@@ -55,6 +56,8 @@ type VersionArchivos = Pick<
 >
 
 export type UbicacionDetalle = UbicacionPartida & {
+  /** `null`: sin precio capturado. */
+  ubicaciones_precios: Pick<UbicacionPrecio, 'precio'> | null
   /** `null` si no se eligió, o si se eliminó de la bóveda y el usuario no es admin. */
   disenos_boveda: {
     nombre_diseno: string
@@ -101,6 +104,7 @@ export function usePedido(id: string) {
            partidas_pedido(*,
              partidas_precios(*),
              ubicaciones_partida(*,
+               ubicaciones_precios(precio),
                versiones_diseno(id, numero_version),
                disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
                  vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(${ARCHIVOS}),

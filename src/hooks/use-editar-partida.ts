@@ -1,8 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useRefrescarPedido, type PartidaDetalle } from '@/hooks/use-pedidos'
-import { filaNombre, listaNombres, type NombresBorrador } from '@/lib/nombres'
-import { aNumero, filaNueva, matrizDe, type CantidadesBorrador, type UbicacionBorrador } from '@/lib/pedidos'
+import { esperadosDe, filaNombre, listaNombres, nombresFaltantes, totalNombres, type NombresBorrador } from '@/lib/nombres'
+import {
+  aNumero,
+  filaNueva,
+  matrizDe,
+  ubicacionNombres,
+  ubicacionNueva,
+  type CantidadesBorrador,
+  type UbicacionBorrador,
+} from '@/lib/pedidos'
 import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { supabase } from '@/lib/supabase'
 import { textoONulo } from '@/lib/texto'
@@ -18,6 +26,7 @@ export function especificacionDe(p: PartidaDetalle): Especificacion {
       .sort((a, b) => (a.id < b.id ? -1 : 1))
       .map((u) => ({
         id: u.id,
+        tipo: u.tipo,
         ubicacion: u.ubicacion,
         ancho: u.ancho_solicitado,
         alto: u.alto_solicitado,
@@ -35,9 +44,10 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
   const nombres = (p.lista_personalizacion ?? []).map(filaNombre)
   return {
     marca: p.marca ?? '',
-    conNombres: nombres.length > 0,
     nombres,
     nombresPegados: '',
+    listaPendiente: nombresFaltantes(p) > 0,
+    nombresEsperados: nombresFaltantes(p) > 0 ? String(totalNombres(p)) : '',
     modo: soloColor ? 'colores' : porTallas ? 'tallas' : 'unica',
     cantidadUnica: porTallas ? '' : String(p.cantidad_total_piezas || ''),
     filas: porTallas
@@ -47,15 +57,20 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
           return { ...nueva, color: String(fila.color ?? ''), piezas: soloColor ? String(fila[UNITALLA] ?? '') : '' }
         })
       : [filaNueva()],
-    ubicaciones: p.ubicaciones_partida.map((u) => ({
-      id: u.id,
-      ubicacion: u.ubicacion,
-      disenoId: u.diseno_id ?? '',
-      ancho: u.ancho_solicitado === null ? '' : String(u.ancho_solicitado),
-      alto: u.alto_solicitado === null ? '' : String(u.alto_solicitado),
-      unidad: u.unidad_medida ?? 'cm',
-      instrucciones: u.instrucciones_especificas ?? '',
-    })),
+    ubicaciones: [
+      ...p.ubicaciones_partida.map((u) => ({
+        id: u.id,
+        tipo: u.tipo,
+        ubicacion: u.ubicacion,
+        disenoId: u.diseno_id ?? '',
+        ancho: u.ancho_solicitado === null ? '' : String(u.ancho_solicitado),
+        alto: u.alto_solicitado === null ? '' : String(u.alto_solicitado),
+        unidad: u.unidad_medida ?? 'cm',
+        instrucciones: u.instrucciones_especificas ?? '',
+      })),
+      // Pedidos de antes: tienen nombres, pero no dónde van. Se pide al editar.
+      ...(nombres.length > 0 && !ubicacionNombres(p.ubicaciones_partida) ? [ubicacionNueva('nombres')] : []),
+    ],
   }
 }
 
@@ -66,21 +81,25 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
       antes,
       nombresAntes,
       marcaAntes,
+      esperadosAntes,
       edicion,
       solicitudes,
     }: {
       antes: Especificacion
       nombresAntes: NombreLista[] | null
       marcaAntes: string | null
+      esperadosAntes: number | null
       edicion: EdicionPartida
       solicitudes: string[]
     }) => {
+      const conNombres = ubicacionNombres(edicion.ubicaciones)
       const { data, error } = await supabase.rpc('editar_producto', {
         p_partida_id: partidaId,
         p_antes: antes,
         p_matriz: matrizDe(edicion),
         p_ubicaciones: edicion.ubicaciones.map((u) => ({
           id: u.id,
+          tipo: u.tipo,
           ubicacion: u.ubicacion.trim(),
           ancho: u.ancho ? aNumero(u.ancho) : null,
           alto: u.alto ? aNumero(u.alto) : null,
@@ -88,10 +107,12 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
           instrucciones: textoONulo(u.instrucciones),
         })),
         p_nombres_antes: nombresAntes,
-        p_nombres: edicion.conNombres ? listaNombres(edicion.nombres) : [],
+        p_nombres: conNombres ? listaNombres(edicion.nombres, conNombres.ubicacion) : [],
         p_solicitudes: solicitudes,
         p_marca_antes: marcaAntes,
         p_marca: edicion.marca,
+        p_esperados_antes: esperadosAntes,
+        p_esperados: (conNombres && esperadosDe(edicion)) ?? 0,
       })
       if (error) throw error
       return data

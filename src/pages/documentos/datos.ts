@@ -10,6 +10,7 @@ type Sensibles =
   | Exclude<keyof PagoPedido, 'id' | 'pedido_id' | 'notas' | 'creado_en'>
   | 'pedidos_financiero'
   | 'partidas_precios'
+  | 'ubicaciones_precios'
   | 'pagos_pedido'
   | 'clientes_fiscales'
 
@@ -20,6 +21,8 @@ type Sensibles =
 type SinDatosSensibles = { [clave in Sensibles]?: never }
 
 export type Ubicacion = {
+  /** Ahí va la lista de nombres: no lleva diseño ni archivo. */
+  esNombres: boolean
   ubicacion: string
   medidas: string | null
   /** " (ancho × alto)", o vacío si solo hay un lado. */
@@ -51,6 +54,8 @@ type Producto = {
   desglose: Desglose | null
   /** Nombres para personalizar; vacía si no lleva. */
   nombres: NombreLista[]
+  /** Los que el cliente todavía no manda. */
+  nombresFaltantes: number
 }
 
 export type PartidaProduccion = SinDatosSensibles &
@@ -83,6 +88,16 @@ export type DatosProduccion = SinDatosSensibles & {
   partidas: PartidaProduccion[]
 }
 
+/** Sin el costo de cada bordado: es información del taller. */
+type PrecioCliente = {
+  unitario: number
+  /** `null`: no se cobra aparte. */
+  nombre: { precio: number; cantidad: number } | null
+  /** 0: cortesía. `null`: no aplica. */
+  ponchado: number | null
+  importe: number
+}
+
 // --- Hoja del cliente ------------------------------------------------------------
 export type DatosCliente = {
   folio: string
@@ -98,7 +113,7 @@ export type DatosCliente = {
     telefono: string | null
     correo: string | null
   }
-  partidas: (Producto & { precio: { unitario: number; importe: number } | null; ubicaciones: Ubicacion[] })[]
+  partidas: (Producto & { precio: PrecioCliente | null; ubicaciones: Ubicacion[] })[]
   /** `null`: el pedido aún no tiene precios capturados. */
   montos: {
     subtotal: number
