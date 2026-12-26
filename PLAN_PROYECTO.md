@@ -220,3 +220,4 @@
 1. Una marca por producto (decisión de Nelson): dos marcas en un pedido son dos productos, cada uno con su precio.
 2. La marca se guarda como texto: renombrarla en la lista no cambia pedidos anteriores, y lo escrito en `Otra…` no se agrega a la lista.
 3. Las gorras ya no ofrecen tallas ni cantidad única. Las capturadas antes conservan su forma y se pueden pasar a "Por color" desde `Editar`.
+4. Cada producto nuevo del asistente empieza en `Gorra` (decisión de Nelson).

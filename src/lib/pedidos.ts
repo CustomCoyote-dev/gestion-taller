@@ -186,10 +186,11 @@ export function ubicacionNueva(): UbicacionBorrador {
   return { id: crypto.randomUUID(), ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'cm', instrucciones: '' }
 }
 
+/** Empieza en Gorra: es el producto principal del taller. */
 export function partidaNueva(): PartidaBorrador {
   return {
     id: crypto.randomUUID(),
-    tipo: 'Camisa',
+    tipo: 'Gorra',
     servicio: 'bordado',
     descripcion: '',
     marca: null,
@@ -198,7 +199,7 @@ export function partidaNueva(): PartidaBorrador {
     origen: 'inventario_propio',
     estadoPiezas: null,
     faltante: '',
-    modo: 'tallas',
+    modo: 'colores',
     filas: [filaNueva()],
     cantidadUnica: '',
     conNombres: false,
