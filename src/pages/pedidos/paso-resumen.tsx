@@ -12,6 +12,7 @@ import { useDisenos } from '@/hooks/use-disenos'
 import { ETIQUETA_METODO_PAGO, ETIQUETA_PRIORIDAD, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
   aNumero,
+  anticipoFaltanteDe,
   estadoArteDe,
   estadoPiezasDe,
   hoy,
@@ -23,8 +24,10 @@ import {
 } from '@/lib/pedidos'
 import { filasUsadas } from '@/lib/nombres'
 import { pesos, plural } from '@/lib/texto'
+import { CampoReferencia } from '@/pages/pedidos/campo-referencia'
 import { CamposEntrega } from '@/pages/pedidos/campos-entrega'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
+import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SelectorIva } from '@/pages/pedidos/selector-iva'
 import type { MetodoPago, Prioridad } from '@/types/database'
 
@@ -32,6 +35,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
   const cobra = puedeCobrar(usePerfil().rol)
   const disenos = useDisenos().data ?? []
   const { subtotal, iva, total } = totalesDe(b)
+  const falta = cobra ? anticipoFaltanteDe(b) : 0
   const abono = b.abono.activo ? redondear(aNumero(b.abono.monto)) : 0
   const cambiarAbono = (cambios: Partial<typeof b.abono>) => cambiar({ abono: { ...b.abono, ...cambios } })
 
@@ -62,12 +66,11 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
       <Card className="gap-4 p-4">
         <h2 className="font-semibold">Entrega</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo etiqueta="Fecha de entrega">
+          <Campo etiqueta="Fecha de entrega" ayuda="Puedes dejarla pendiente si esperas el anticipo.">
             {(a) => (
               <Input
                 {...a}
                 type="date"
-                required
                 min={hoy()}
                 className="h-11"
                 value={b.fechaCompromiso}
@@ -147,26 +150,20 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
                   </NativeSelect>
                 )}
               </Campo>
-              <Campo etiqueta="Referencia">
-                {(a) => (
-                  <Input
-                    {...a}
-                    autoComplete="off"
-                    className="h-11"
-                    value={b.abono.referencia}
-                    onChange={(e) => cambiarAbono({ referencia: e.target.value })}
-                  />
-                )}
-              </Campo>
+              <CampoReferencia
+                metodo={b.abono.metodo}
+                valor={b.abono.referencia}
+                onCambiar={(referencia) => cambiarAbono({ referencia })}
+              />
             </div>
           )}
           {abono > total && (
             <p className="text-sm font-medium text-amber-900">El abono es mayor que el total del pedido. Revísalo antes de guardar.</p>
           )}
-          {!b.cliente?.credito_autorizado && abono < aNumero(b.anticipo) && (
-            <p className="text-sm font-medium text-amber-900">
-              Falta cubrir {pesos(redondear(aNumero(b.anticipo) - abono))} del anticipo requerido. Sin él, solo se puede guardar
-              como cotización.
+          {falta > 0 && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Faltan {pesos(falta)} del anticipo. Puedes guardar el pedido así: queda <strong>en espera de anticipo</strong>. Cuando
+              el cliente lo confirme, registra el pago y ponle fecha de entrega.
             </p>
           )}
         </Card>
@@ -180,17 +177,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
         <Campo etiqueta="Nota de turno (opcional)" ayuda="Queda en la bitácora para quien siga con el pedido.">
           {(a) => <Textarea {...a} value={b.nota} onChange={(e) => cambiar({ nota: e.target.value })} />}
         </Campo>
-        <Campo etiqueta="¿Quién aprobó? (opcional)" ayuda="Solo se usa al enviar a preparación: confirma que el cliente ya aceptó.">
-          {(a) => (
-            <Input
-              {...a}
-              autoComplete="off"
-              className="h-11"
-              value={b.aprobadoPor}
-              onChange={(e) => cambiar({ aprobadoPor: e.target.value })}
-            />
-          )}
-        </Campo>
+        {falta === 0 && <SelectorAprobador valor={b.aprobadoPor} onCambiar={(aprobadoPor) => cambiar({ aprobadoPor })} />}
       </Card>
     </>
   )

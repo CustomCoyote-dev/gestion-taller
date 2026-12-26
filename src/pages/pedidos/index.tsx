@@ -12,12 +12,16 @@ import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { ETIQUETA_ESTADO, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
+import { anticipoEnEspera } from '@/lib/pedidos'
 import { sinPrisa } from '@/lib/retraso'
 import { pesos, plural, sinAcentos } from '@/lib/texto'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 
+/** No es un estado de la base: son las cotizaciones a las que les falta el anticipo. */
+const ESPERA = 'espera_anticipo'
+
 const FILTROS: Filtro<'estado' | 'prioridad'>[] = [
-  { clave: 'estado', etiqueta: 'Estado', opciones: opcionesDe(ETIQUETA_ESTADO) },
+  { clave: 'estado', etiqueta: 'Estado', opciones: [{ valor: ESPERA, texto: 'Espera anticipo' }, ...opcionesDe(ETIQUETA_ESTADO)] },
   { clave: 'prioridad', etiqueta: 'Prioridad', opciones: opcionesDe(ETIQUETA_PRIORIDAD) },
 ]
 const SIN_FILTROS = { estado: '', prioridad: '' }
@@ -32,7 +36,7 @@ export default function PaginaPedidos() {
   const buscado = sinAcentos(busqueda.trim())
   const visibles = (pedidos.data ?? []).filter(
     (p) =>
-      (filtros.estado === '' || p.estado_general === filtros.estado) &&
+      (filtros.estado === '' || (filtros.estado === ESPERA ? anticipoEnEspera(p) > 0 : p.estado_general === filtros.estado)) &&
       (filtros.prioridad === '' || p.prioridad === filtros.prioridad) &&
       sinAcentos(`${p.folio} ${p.clientes ? nombreCliente(p.clientes) : ''}`).includes(buscado),
   )
@@ -142,7 +146,7 @@ function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
         <div className="min-w-0 basis-64 space-y-2 max-sm:w-full">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold">{p.folio}</h2>
-            <InsigniaEstado estado={p.estado_general} />
+            <InsigniaEstado estado={p.estado_general} esperaAnticipo={anticipoEnEspera(p) > 0} />
             {/* La prioridad normal es lo común: solo se señala lo que se sale de ahí. */}
             {p.prioridad !== 'normal' && <InsigniaPrioridad prioridad={p.prioridad} />}
             {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}

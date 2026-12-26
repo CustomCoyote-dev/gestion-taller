@@ -136,7 +136,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
       texto: s.descripcion_cambio,
     })),
     cliente: pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible',
-    fechaCompromiso: fecha(pedido.fecha_compromiso),
+    fechaCompromiso: pedido.fecha_compromiso ? fecha(pedido.fecha_compromiso) : 'POR DEFINIR',
     prioridad: ETIQUETA_PRIORIDAD[pedido.prioridad],
     urgente: pedido.prioridad === 'urgente' || pedido.prioridad === 'alta',
     impresoEn: fechaHora(new Date().toISOString()),

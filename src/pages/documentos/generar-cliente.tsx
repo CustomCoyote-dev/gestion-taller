@@ -92,7 +92,11 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
     logo: await logo(),
     sucursal: { direccion: pedido.sucursal?.direccion ?? null, telefono: pedido.sucursal?.telefono ?? null },
     emitidoEn: fechaHora(new Date().toISOString()),
-    fechaCompromiso: fecha(pedido.fecha_compromiso),
+    fechaCompromiso: pedido.fecha_compromiso
+      ? fecha(pedido.fecha_compromiso)
+      : f && f.anticipo_requerido > f.anticipo_pagado
+        ? 'Se define al recibir el anticipo'
+        : 'Por definir',
     entrega: entregaImpresa(pedido.pedidos_entrega, c?.direccion_entrega ?? null),
     cliente: {
       nombre: c?.nombre_contacto ?? 'Cliente no disponible',

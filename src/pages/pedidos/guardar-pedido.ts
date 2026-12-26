@@ -19,6 +19,7 @@ import {
 } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { plural, textoONulo } from '@/lib/texto'
+import { llevaReferencia } from '@/pages/pedidos/campo-referencia'
 import type { Database, EstadoGeneral, PerfilUsuario } from '@/types/database'
 
 type Tablas = Database['public']['Tables']
@@ -71,7 +72,7 @@ export async function prepararPedido(
       sucursal_origen_id: sucursalUnicaId ?? textoONulo(b.sucursalOrigenId),
       sucursal_produccion_id: sucursalUnicaId ?? textoONulo(b.sucursalProduccionId),
       creado_por: yo.id,
-      fecha_compromiso: fechaCompromisoIso(b.fechaCompromiso),
+      fecha_compromiso: b.fechaCompromiso ? fechaCompromisoIso(b.fechaCompromiso) : null,
       prioridad: b.prioridad,
       estado_general: 'cotizacion',
     },
@@ -128,11 +129,11 @@ export async function prepararPedido(
             pedido_id: pedidoId,
             monto: redondear(aNumero(b.abono.monto)),
             metodo_pago: b.abono.metodo,
-            referencia: textoONulo(b.abono.referencia),
+            referencia: llevaReferencia(b.abono.metodo) ? textoONulo(b.abono.referencia) : null,
             recibido_por: yo.id,
           }
         : null,
-    aprobacion: aprobar ? { nombre: textoONulo(b.aprobadoPor), fecha: new Date().toISOString() } : null,
+    aprobacion: aprobar ? { nombre: textoONulo(b.aprobadoPor) ?? yo.nombre_completo, fecha: new Date().toISOString() } : null,
     usuarioId: yo.id,
     nota: textoONulo(b.nota),
     eventos: { creacion: crypto.randomUUID(), aprobacion: crypto.randomUUID(), nota: crypto.randomUUID() },

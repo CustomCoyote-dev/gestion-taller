@@ -108,7 +108,7 @@ export function HojaCliente({ datos: d }: { datos: DatosCliente }) {
         </View>
 
         <View style={{ marginTop: 14 }} wrap={false}>
-          <Text style={[e.negrita, { fontSize: 12 }]}>Aprobación del cliente</Text>
+          <Text style={[e.negrita, { fontSize: 12 }]}>{d.aprobacion ? 'Aprobación' : 'Aprobación del cliente'}</Text>
           {d.aprobacion ? (
             <Text style={{ marginTop: 4 }}>
               Aprobado{d.aprobacion.nombre && ` por ${d.aprobacion.nombre}`}

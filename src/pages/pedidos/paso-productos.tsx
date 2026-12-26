@@ -2,10 +2,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
-import { Casilla } from '@/components/casilla'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
@@ -14,7 +12,6 @@ import {
   aNumero,
   estadoPiezasDe,
   filaNueva,
-  matrizDe,
   partidaNueva,
   puedeCobrar,
   subtotalPartida,
@@ -25,11 +22,12 @@ import {
   type FilaColor,
   type PartidaBorrador,
 } from '@/lib/pedidos'
-import { filaNombre, gruposDe } from '@/lib/nombres'
-import { enMayusculas, pesos, plural } from '@/lib/texto'
-import { EditorNombres } from '@/pages/pedidos/editor-nombres'
+import { seguirColor } from '@/lib/nombres'
+import { pesos, plural } from '@/lib/texto'
 import { FotoProducto } from '@/pages/pedidos/foto-producto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
+import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
+import { SelectorColor } from '@/pages/pedidos/selector-color'
 import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
 
 const ETIQUETA_MODO: Record<PartidaBorrador['modo'], string> = {
@@ -115,23 +113,6 @@ function EditorPartida({
         { id: `modo-${p.id}` },
       )
     }
-  }
-
-  /** Si corrigen un color, los nombres que ya lo tenían lo siguen. */
-  function cambiarCantidades(cambios: Partial<CantidadesBorrador>) {
-    const corregido = cambios.filas
-      ?.map((f) => ({ antes: p.filas.find((x) => x.id === f.id)?.color ?? f.color, ahora: f.color }))
-      .find((c) => c.antes !== c.ahora)
-    onCambiar(
-      corregido
-        ? {
-            ...cambios,
-            nombres: p.nombres.map((n) =>
-              n.talla && enMayusculas(n.color) === enMayusculas(corregido.antes) ? { ...n, color: enMayusculas(corregido.ahora) } : n,
-            ),
-          }
-        : cambios,
-    )
   }
 
   return (
@@ -229,24 +210,9 @@ function EditorPartida({
         )}
       </div>
 
-      <EditorCantidades valor={p} onCambiar={cambiarCantidades} />
+      <EditorCantidades valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
 
-      <div className="space-y-3">
-        <Casilla
-          etiqueta="Algunas prendas llevan nombre"
-          marcada={p.conNombres}
-          onCambiar={(conNombres) => onCambiar({ conNombres, nombres: p.nombres.length > 0 ? p.nombres : [filaNombre()] })}
-        />
-        {p.conNombres && (
-          <EditorNombres
-            filas={p.nombres}
-            grupos={gruposDe(matrizDe(p))}
-            piezas={piezas}
-            pegado={p.nombresPegados}
-            onCambiar={({ filas = p.nombres, pegado = p.nombresPegados }) => onCambiar({ nombres: filas, nombresPegados: pegado })}
-          />
-        )}
-      </div>
+      <SeccionNombres valor={p} onCambiar={onCambiar} />
 
       {cobra && (
         <div className="flex flex-wrap items-end gap-4">
@@ -319,15 +285,8 @@ function CuadriculaTallas({ filas, onCambiar }: { filas: FilaColor[]; onCambiar:
     <div className="space-y-3">
       {filas.map((f, i) => (
         <div key={f.id} role="group" aria-label={`Color ${i + 1}`} className="space-y-3 rounded-md border p-3">
-          <div className="flex items-center gap-2">
-            <Input
-              aria-label="Color"
-              placeholder="Color (ej. Azul marino)"
-              autoComplete="off"
-              className="h-11 uppercase placeholder:normal-case"
-              value={f.color}
-              onChange={(e) => cambiarFila(f.id, { color: e.target.value })}
-            />
+          <div className="flex items-start gap-2">
+            <SelectorColor valor={f.color} numero={i + 1} onCambiar={(color) => cambiarFila(f.id, { color })} />
             {filas.length > 1 && (
               <Button
                 type="button"

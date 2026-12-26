@@ -17,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
@@ -27,6 +26,7 @@ import { ETIQUETA_METODO_PAGO } from '@/lib/etiquetas'
 import { aNumero, calcularTotales, puedeCobrar, redondear, subtotalPartida, tasaIvaDe } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos, plural, textoONulo } from '@/lib/texto'
+import { CampoReferencia, llevaReferencia } from '@/pages/pedidos/campo-referencia'
 import { SelectorIva } from '@/pages/pedidos/selector-iva'
 import type { MetodoPago } from '@/types/database'
 
@@ -159,13 +159,23 @@ function ListaPagos({ pedido }: { pedido: PedidoDetalle }) {
   )
 }
 
-function DialogoAbono({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: () => void }) {
+export function DialogoAbono({
+  pedido,
+  montoInicial = 0,
+  onCerrar,
+  onRegistrado,
+}: {
+  pedido: PedidoDetalle
+  montoInicial?: number
+  onCerrar: () => void
+  onRegistrado?: (monto: number) => void
+}) {
   const yo = usePerfil()
   const refrescar = useRefrescarPedido()
   // Id fijo: reintentar tras perder la conexión no registra el abono dos veces.
   const [id] = useState(() => crypto.randomUUID())
-  const [monto, setMonto] = useState('')
-  const [metodo, setMetodo] = useState<MetodoPago>('efectivo')
+  const [monto, setMonto] = useState(montoInicial > 0 ? String(montoInicial) : '')
+  const [metodo, setMetodo] = useState<MetodoPago>(montoInicial > 0 ? 'transferencia' : 'efectivo')
   const [referencia, setReferencia] = useState('')
   const [notas, setNotas] = useState('')
   const saldo = pedido.pedidos_financiero?.saldo_pendiente ?? 0
@@ -181,7 +191,7 @@ function DialogoAbono({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: (
           pedido_id: pedido.id,
           monto: cantidad,
           metodo_pago: metodo,
-          referencia: textoONulo(referencia),
+          referencia: llevaReferencia(metodo) ? textoONulo(referencia) : null,
           notas: textoONulo(notas),
           recibido_por: yo.id,
         },
@@ -193,6 +203,7 @@ function DialogoAbono({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: (
     onSuccess: (cantidad) => {
       toast.success(`Se registró el abono de ${pesos(cantidad)}`)
       onCerrar()
+      onRegistrado?.(cantidad)
       // Pagado y saldo los recalcula la base: se vuelven a leer.
       return refrescar(pedido.id)
     },
@@ -235,11 +246,7 @@ function DialogoAbono({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: (
               El abono es mayor que el saldo pendiente. Revísalo antes de guardar.
             </p>
           )}
-          <Campo etiqueta="Referencia" ayuda="Folio de la transferencia, terminación de la tarjeta, etc.">
-            {(a) => (
-              <Input {...a} autoComplete="off" className="h-11" value={referencia} onChange={(e) => setReferencia(e.target.value)} />
-            )}
-          </Campo>
+          <CampoReferencia metodo={metodo} valor={referencia} onCambiar={setReferencia} />
           <Campo etiqueta="Notas">{(a) => <Textarea {...a} value={notas} onChange={(e) => setNotas(e.target.value)} />}</Campo>
           <MensajeError mensaje={guardar.error && mensajeError(guardar.error)} />
           <DialogFooter>

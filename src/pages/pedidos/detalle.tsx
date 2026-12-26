@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Ban, ClipboardCheck, Ellipsis, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
+import { Ban, ClipboardCheck, Ellipsis, HandCoins, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -32,17 +32,18 @@ import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
-import { mensajeError } from '@/lib/errores'
+import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { admiteSolicitudes, anticipoFaltante, congeladoParaTienda, puedeCobrar } from '@/lib/pedidos'
+import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCobrar } from '@/lib/pedidos'
 import { sinPrisa } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
-import { fechaHora, pesos, textoONulo } from '@/lib/texto'
+import { fechaHora, pesos } from '@/lib/texto'
 import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/botones'
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
-import { BloqueFinanciero } from '@/pages/pedidos/bloque-financiero'
+import { BloqueFinanciero, DialogoAbono } from '@/pages/pedidos/bloque-financiero'
 import { EntregaPedido } from '@/pages/pedidos/editar-entrega'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
+import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
 import { TarjetaPartida } from '@/pages/pedidos/tarjeta-partida'
 
@@ -80,11 +81,12 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   const esAdmin = yo.rol === 'admin'
   const navigate = useNavigate()
   const refrescar = useRefrescarPedido()
-  const [dialogo, setDialogo] = useState<'aprobar' | 'cancelar' | 'eliminar' | null>(null)
+  const [dialogo, setDialogo] = useState<'aprobar' | 'anticipo' | 'cancelar' | 'eliminar' | null>(null)
   const cerrar = () => setDialogo(null)
 
   const estado = pedido.estado_general
   const congelado = yo.rol === 'tienda' && congeladoParaTienda(estado)
+  const falta = anticipoEnEspera(pedido)
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
 
   const cancelar = useMutation({
@@ -130,7 +132,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         titulo={pedido.folio}
         insignias={
           <>
-            <InsigniaEstado estado={estado} />
+            <InsigniaEstado estado={estado} esperaAnticipo={falta > 0} />
             {pedido.prioridad !== 'normal' && <InsigniaPrioridad prioridad={pedido.prioridad} />}
             {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           </>
@@ -200,12 +202,28 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         )}
       </Card>
 
+      {falta > 0 && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          Faltan {pesos(falta)} del anticipo.{' '}
+          {puedeCobrar(yo.rol)
+            ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo y ponerle fecha de entrega.'
+            : 'Tienda o un Administrador debe registrarlo para poder aprobar.'}
+        </p>
+      )}
+
       <div role="group" aria-label="Acciones del pedido" className="flex flex-wrap gap-2">
-        {estado === 'cotizacion' && (
-          <Button className="h-11" onClick={() => setDialogo('aprobar')}>
-            <ClipboardCheck aria-hidden />
-            Aprobar
+        {falta > 0 && puedeCobrar(yo.rol) ? (
+          <Button className="h-11 max-sm:has-[>svg]:px-2" onClick={() => setDialogo('anticipo')}>
+            <HandCoins aria-hidden />
+            Anticipo
           </Button>
+        ) : (
+          estado === 'cotizacion' && (
+            <Button className="h-11" onClick={() => setDialogo('aprobar')}>
+              <ClipboardCheck aria-hidden />
+              Aprobar
+            </Button>
+          )
         )}
         {puedeCobrar(yo.rol) && <MenuEnviarCliente pedidoId={pedido.id} corto={estado === 'cotizacion'} />}
         <BotonHojaProduccion pedidoId={pedido.id} />
@@ -241,6 +259,15 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       <BloqueFinanciero pedido={pedido} congelado={congelado} />
       <BitacoraPedido pedidoId={pedido.id} />
 
+      {dialogo === 'anticipo' && (
+        <DialogoAbono
+          pedido={pedido}
+          montoInicial={falta}
+          onCerrar={cerrar}
+          // Cubierto: sigue poner la fecha y aprobar, sin buscar otro botón.
+          onRegistrado={(monto) => monto >= falta && setDialogo('aprobar')}
+        />
+      )}
       {dialogo === 'aprobar' && <DialogoAprobar pedido={pedido} onCerrar={cerrar} />}
       <ConfirmarAccion
         abierto={dialogo === 'cancelar'}
@@ -265,14 +292,18 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const refrescar = useRefrescarPedido()
   const [nombre, setNombre] = useState('')
   const f = pedido.pedidos_financiero
-  const falta = f ? anticipoFaltante(f.anticipo_requerido, f.anticipo_pagado, !!pedido.clientes?.credito_autorizado) : 0
+  const falta = anticipoEnEspera(pedido)
+  const [fecha, setFecha] = useState(pedido.fecha_compromiso ? diaLocal(pedido.fecha_compromiso) : '')
 
   const aprobar = useMutation({
     mutationFn: async () => {
-      const aprobadoPor = textoONulo(nombre)
+      if (!fecha) throw new ErrorUsuario('Elige la fecha de entrega')
+      if (fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
+      const aprobadoPor = nombre || yo.nombre_completo
       const final = await cambiarEstado(pedido, {
         estado_general: 'en_preparacion',
         aprobacion_cliente: true,
+        fecha_compromiso: fechaCompromisoIso(fecha),
         aprobado_por_nombre: aprobadoPor,
         fecha_aprobacion: new Date().toISOString(),
       })
@@ -301,17 +332,19 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           <DialogDescription>Confirma que el cliente aceptó la cotización. El pedido pasará a preparación.</DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault()
             aprobar.mutate()
           }}
         >
-          <Campo etiqueta="¿Quién aprobó? (opcional)">
+          <Campo etiqueta="Fecha de entrega">
             {(a) => (
-              <Input {...a} autoComplete="off" className="h-11" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+              <Input {...a} type="date" min={hoy()} className="h-11" value={fecha} onChange={(e) => setFecha(e.target.value)} />
             )}
           </Campo>
+          <SelectorAprobador valor={nombre} onCambiar={setNombre} />
           {falta > 0 && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               Falta cubrir {pesos(falta)} del anticipo requerido.{' '}

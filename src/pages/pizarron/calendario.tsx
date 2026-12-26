@@ -35,6 +35,7 @@ export function Calendario({
   const vencidos = pedidos.filter(vencido)
   const porDia = new Map<string, PedidoPizarron[]>()
   for (const p of pedidos) {
+    if (!p.fecha_compromiso) continue
     const dia = diaLocal(p.fecha_compromiso)
     porDia.set(dia, [...(porDia.get(dia) ?? []), p])
   }

@@ -1,6 +1,6 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { entregaNueva, problemaEntrega, type EntregaBorrador } from '@/lib/entrega'
-import { filasUsadas, LISTA_SIN_AGREGAR, problemaNombres, type FilaNombre } from '@/lib/nombres'
+import { problemaNombres, type NombresBorrador } from '@/lib/nombres'
 import { enMayusculas } from '@/lib/texto'
 import type {
   Cliente,
@@ -98,6 +98,22 @@ export function anticipoFaltante(requerido: number, pagado: number, conCredito: 
   return conCredito ? 0 : Math.max(redondear(requerido - pagado), 0)
 }
 
+/** Cuánto falta para cubrir el anticipo de una cotización; 0 si no lo está esperando. */
+export function anticipoEnEspera(p: {
+  estado_general: EstadoGeneral
+  clientes: { credito_autorizado: boolean } | null
+  pedidos_financiero: { anticipo_requerido: number; anticipo_pagado: number } | null
+}) {
+  const f = p.pedidos_financiero
+  if (p.estado_general !== 'cotizacion' || !f) return 0
+  return anticipoFaltante(f.anticipo_requerido, f.anticipo_pagado, !!p.clientes?.credito_autorizado)
+}
+
+/** Lo mismo, con lo que se está capturando en el asistente. */
+export function anticipoFaltanteDe(b: Borrador) {
+  return anticipoFaltante(aNumero(b.anticipo), b.abono.activo ? aNumero(b.abono.monto) : 0, !!b.cliente?.credito_autorizado)
+}
+
 // --- Borrador del asistente ----------------------------------------------------
 // Los números se guardan como texto, tal como están en el campo.
 export type FilaColor = { id: string; color: string; tallas: Record<Talla, string> }
@@ -118,7 +134,7 @@ export type CantidadesBorrador = {
   cantidadUnica: string
 }
 
-export type PartidaBorrador = CantidadesBorrador & {
+export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   id: string
   tipo: string
   servicio: Servicio
@@ -130,11 +146,6 @@ export type PartidaBorrador = CantidadesBorrador & {
   /** `null`: se usa el sugerido. */
   estadoPiezas: EstadoPiezas | null
   piezasRecibidas: string
-  /** Solo cuentan si `conNombres`: al desmarcar la casilla no se pierde lo escrito. */
-  conNombres: boolean
-  nombres: FilaNombre[]
-  /** Lista pegada que todavía no se agrega. */
-  nombresPegados: string
   precio: string
   /** `null`: se usa el sugerido. */
   estadoArte: EstadoArte | null
@@ -282,6 +293,11 @@ export function diaLocal(iso?: string): string {
   return [f.getFullYear(), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-')
 }
 
+/** Sin fecha todavía: va después de todos los que ya la tienen. */
+export function diaEntrega(iso: string | null): string {
+  return iso ? diaLocal(iso) : '9999-12-31'
+}
+
 export function hoy(): string {
   return diaLocal()
 }
@@ -303,7 +319,7 @@ export function problemaCantidades(p: CantidadesBorrador): string | null {
   if (!cantidades.every(esEntero)) return 'las cantidades deben ser números enteros'
   if (totalPiezas(p) === 0) return 'captura al menos una pieza'
   if (p.modo === 'tallas' && p.filas.some((f) => piezasFila(f) > 0 && !f.color.trim())) {
-    return 'escribe el color de cada renglón'
+    return 'elige el color de cada renglón'
   }
   return null
 }
@@ -337,12 +353,8 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
           return `${cual}: las piezas recibidas deben ser entre 1 y ${total - 1}`
         }
       }
-      if (p.conNombres) {
-        if (p.nombresPegados.trim()) return `${cual}: ${LISTA_SIN_AGREGAR}`
-        if (filasUsadas(p.nombres).length === 0) return `${cual}: escribe al menos un nombre, o desmarca la casilla`
-        const nombres = problemaNombres(p.nombres)
-        if (nombres) return `${cual}: ${nombres}`
-      }
+      const nombres = problemaNombres(p)
+      if (nombres) return `${cual}: ${nombres}`
       if (!esMonto(p.precio)) return `${cual}: revisa el precio unitario`
     }
   }
@@ -356,8 +368,8 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
   }
 
   if (paso === 4) {
-    if (!b.fechaCompromiso) return 'Elige la fecha de entrega'
-    if (b.fechaCompromiso < hoy()) return 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior'
+    // Puede quedar pendiente: `finalizar` la exige al enviar a preparación.
+    if (b.fechaCompromiso && b.fechaCompromiso < hoy()) return 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior'
     const entrega = problemaEntrega(b.entrega)
     if (entrega) return entrega
     const { total } = totalesDe(b)

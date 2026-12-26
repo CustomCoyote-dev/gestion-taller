@@ -1,12 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useRefrescarPedido, type PartidaDetalle } from '@/hooks/use-pedidos'
+import { filaNombre, listaNombres, type NombresBorrador } from '@/lib/nombres'
 import { aNumero, filaNueva, matrizDe, TALLAS, type CantidadesBorrador, type UbicacionBorrador } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
-import { plural, textoONulo } from '@/lib/texto'
-import type { Especificacion } from '@/types/database'
+import { textoONulo } from '@/lib/texto'
+import type { Especificacion, NombreLista } from '@/types/database'
 
-export type EdicionPartida = CantidadesBorrador & { ubicaciones: UbicacionBorrador[] }
+export type EdicionPartida = CantidadesBorrador & NombresBorrador & { ubicaciones: UbicacionBorrador[] }
 
 /** Lo que hay en pantalla, igual que `especificacion_partida` en la base: así detecta ediciones cruzadas. */
 export function especificacionDe(p: PartidaDetalle): Especificacion {
@@ -28,7 +29,11 @@ export function especificacionDe(p: PartidaDetalle): Especificacion {
 export function edicionDe(p: PartidaDetalle): EdicionPartida {
   const matriz = p.matriz_tallas_colores
   const porTallas = Array.isArray(matriz) && matriz.length > 0
+  const nombres = (p.lista_personalizacion ?? []).map(filaNombre)
   return {
+    conNombres: nombres.length > 0,
+    nombres,
+    nombresPegados: '',
     modo: porTallas ? 'tallas' : 'unica',
     cantidadUnica: porTallas ? '' : String(p.cantidad_total_piezas || ''),
     filas: porTallas
@@ -55,14 +60,16 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
   return useMutation({
     mutationFn: async ({
       antes,
+      nombresAntes,
       edicion,
       solicitudes,
     }: {
       antes: Especificacion
+      nombresAntes: NombreLista[] | null
       edicion: EdicionPartida
       solicitudes: string[]
     }) => {
-      const { data, error } = await supabase.rpc('editar_partida', {
+      const { data, error } = await supabase.rpc('editar_producto', {
         p_partida_id: partidaId,
         p_antes: antes,
         p_matriz: matrizDe(edicion),
@@ -74,14 +81,16 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
           unidad: u.unidad,
           instrucciones: textoONulo(u.instrucciones),
         })),
+        p_nombres_antes: nombresAntes,
+        p_nombres: edicion.conNombres ? listaNombres(edicion.nombres) : [],
         p_solicitudes: solicitudes,
       })
       if (error) throw error
       return data
     },
-    onSuccess: ({ piezas, version }) =>
+    onSuccess: ({ version }) =>
       toast.success(
-        `Cambios guardados: ${plural(piezas, 'pieza')}${version > 1 ? ` · orden v${version}. Imprime de nuevo la Hoja de Producción` : ''}`,
+        `Cambios guardados${version > 1 ? ` · orden v${version}. Imprime de nuevo la Hoja de Producción` : ''}`,
         { duration: 8000 },
       ),
     onSettled: () => refrescar(pedidoId),

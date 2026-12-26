@@ -1,4 +1,4 @@
-import { diaLocal, hoy } from '@/lib/pedidos'
+import { diaEntrega, diaLocal, hoy } from '@/lib/pedidos'
 
 /** Mediodía: un cambio de horario no mueve el día. */
 const aFecha = (dia: string) => new Date(`${dia}T12:00:00`)
@@ -29,10 +29,10 @@ function tramoDe(dia: string): Tramo {
 }
 
 /** Reparte por fecha de entrega y omite los tramos vacíos. Conserva el orden recibido. */
-export function porTramos<T extends { fecha_compromiso: string }>(elementos: T[]) {
+export function porTramos<T extends { fecha_compromiso: string | null }>(elementos: T[]) {
   return TRAMOS.map((t) => ({
     ...t,
-    elementos: elementos.filter((e) => tramoDe(diaLocal(e.fecha_compromiso)) === t.clave),
+    elementos: elementos.filter((e) => tramoDe(diaEntrega(e.fecha_compromiso)) === t.clave),
   })).filter((t) => t.elementos.length > 0)
 }
 

@@ -19,7 +19,26 @@ export function leerPegado(texto: string): FilaNombre[] {
     })
 }
 
-export const LISTA_SIN_AGREGAR = 'Todavía no agregas la lista que pegaste. Presiona “Agregar a la lista” o bórrala'
+export type NombresBorrador = {
+  /** Los nombres solo cuentan si está marcada: al desmarcarla no se pierde lo escrito. */
+  conNombres: boolean
+  nombres: FilaNombre[]
+  /** Lista pegada que todavía no se agrega. */
+  nombresPegados: string
+}
+
+/** Si corrigen un color, los nombres que ya lo tenían lo siguen. */
+export function seguirColor(
+  nombres: FilaNombre[],
+  antes: { id: string; color: string }[],
+  ahora: { id: string; color: string }[] = antes,
+): FilaNombre[] {
+  const cambio = ahora
+    .map((f) => ({ antes: enMayusculas(antes.find((x) => x.id === f.id)?.color ?? f.color), ahora: enMayusculas(f.color) }))
+    .find((c) => c.antes !== c.ahora)
+  if (!cambio) return nombres
+  return nombres.map((n) => (n.talla && enMayusculas(n.color) === cambio.antes ? { ...n, color: cambio.ahora } : n))
+}
 
 /** Las piezas de una talla y color que se capturaron. */
 export type GrupoPiezas = { talla: string; color: string; piezas: number }
@@ -77,13 +96,16 @@ export function filasUsadas(filas: FilaNombre[]) {
   return filas.filter((f) => f.texto.trim() || f.talla.trim() || f.color.trim())
 }
 
-export function problemaNombres(filas: FilaNombre[]): string | null {
-  const usadas = filasUsadas(filas)
-  if (usadas.some((f) => !f.texto.trim())) return 'Hay un renglón con talla o color, pero sin nombre'
+export function problemaNombres(b: NombresBorrador): string | null {
+  if (!b.conNombres) return null
+  if (b.nombresPegados.trim()) return 'todavía no agregas la lista que pegaste. Presiona “Agregar a la lista” o bórrala'
+  const usadas = filasUsadas(b.nombres)
+  if (usadas.length === 0) return 'escribe al menos un nombre, o desmarca la casilla'
+  if (usadas.some((f) => !f.texto.trim())) return 'hay un renglón con talla o color, pero sin nombre'
   if (usadas.some((f) => f.texto.length > 80 || f.talla.length > 20 || f.color.length > 40)) {
-    return 'Hay un renglón demasiado largo (nombre: 80 letras, talla: 20, color: 40)'
+    return 'hay un renglón demasiado largo (nombre: 80 letras, talla: 20, color: 40)'
   }
-  return usadas.length > 2000 ? 'La lista admite hasta 2000 nombres' : null
+  return usadas.length > 2000 ? 'la lista admite hasta 2000 nombres' : null
 }
 
 /** Encabezados y renglones, sin las columnas que nadie llenó. */

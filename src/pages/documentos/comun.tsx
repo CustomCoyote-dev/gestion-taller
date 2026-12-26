@@ -1,5 +1,6 @@
 import { Font, Image, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { ReactNode } from 'react'
+import { tonoDe } from '@/lib/colores'
 import { tablaNombres } from '@/lib/nombres'
 import type { Desglose } from '@/pages/documentos/datos'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
@@ -74,6 +75,7 @@ export function Tabla({
   anchos,
   derechaDesde = Infinity,
   tamano = 9,
+  muestras,
 }: {
   columnas: string[]
   filas: string[][]
@@ -81,6 +83,8 @@ export function Tabla({
   /** Desde esta columna, los números van alineados a la derecha. */
   derechaDesde?: number
   tamano?: number
+  /** Tono que se dibuja antes de la primera columna de cada renglón. */
+  muestras?: (string | null)[]
 }) {
   const celda = (i: number) => [
     e.celda,
@@ -98,9 +102,14 @@ export function Tabla({
       {filas.map((fila, f) => (
         <View key={f} style={[e.fila, { borderTopWidth: 0.5, borderColor: COLOR.linea }]} wrap={false}>
           {fila.map((valor, i) => (
-            <Text key={i} style={celda(i)}>
-              {valor}
-            </Text>
+            <View key={i} style={[...celda(i), e.fila, { alignItems: 'center', gap: 4 }]}>
+              {i === 0 && muestras?.[f] && (
+                <View
+                  style={{ width: tamano, height: tamano, borderRadius: tamano / 2, borderWidth: 0.5, borderColor: COLOR.gris, backgroundColor: muestras[f] }}
+                />
+              )}
+              <Text style={e.crece}>{valor}</Text>
+            </View>
           ))}
         </View>
       ))}
@@ -115,6 +124,7 @@ export function TablaTallas({ desglose: { tallas, filas }, tamano }: { desglose:
       columnas={['Color', ...tallas, 'Total']}
       anchos={[4, ...tallas.map(() => 1.2), 1.5]}
       derechaDesde={1}
+      muestras={filas.map((f) => tonoDe(f.color))}
       filas={filas.map((f) => [f.color, ...f.cantidades.map((n) => (n ? String(n) : '—')), String(f.total)])}
     />
   )

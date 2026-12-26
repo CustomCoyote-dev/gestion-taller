@@ -33,6 +33,7 @@
 - [x] **Ajuste 2E (Bloque B — Rediseño UX TDAH-friendly y Navegación):** Buscador + Filtros estilo Mercado Libre, Pizarrón con tarjetas limpias (máx. 1 nivel de profundidad) + Lista por fecha / Vista Calendario, quitar descripciones largas y badge "En línea" constante, botones claros con íconos, y barra inferior sin menú "Más" (agrupando Admin en `/ajustes`) (`094a93b`) — **APROBADO**
 - [x] **Ajuste 2F (Pruebas en celular real):** Encabezado móvil sin barra fija, acciones del pedido agrupadas en una fila + menú `⋯`, `+ Cliente` y "Clientes recientes", medidas sin candado, "Fecha de entrega" en app y PDFs, y dirección del QR visible en `/diagnostico` y en la Hoja de Producción — **PENDIENTE DE REVISIÓN**
 - [x] **Ajuste 2G (Revisión de Nelson en cuaderno):** Entrega en tienda o por envío en cada pedido, ubicación en lista con "Otra", "Diseño" en lugar de "Arte", IVA 16% u 8% y prendas con nombre al levantar el pedido. Migración `009` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
+- [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura. Migración `010` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -163,3 +164,22 @@
 4. Las direcciones ya guardadas en clientes se conservan: se proponen al elegir `Envío`, y el PDF de un pedido anterior la sigue usando.
 5. Si hay más nombres que piezas, o falta una talla, se avisa pero se permite guardar.
 6. Las sucursales de tipo "Taller" no aparecen para recoger, salvo que no haya otra.
+
+---
+
+## Entrega del Ajuste 2H — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+- **Color:** paleta de 24 colores comunes (`src/lib/colores.ts`) u `Otro color…` para escribirlo. El nombre y su muestra se ven en el pedido, Modo Taller y ambos PDF.
+- **Espera de anticipo:** si falta anticipo, el Paso 4 ofrece `Guardar en espera de anticipo`, con fecha de entrega opcional. El pedido lleva la insignia "Espera anticipo", con filtro propio en `/pedidos`. El botón `Anticipo` registra el pago y, si lo cubre, abre la aprobación con la fecha.
+- **¿Quién aprobó?:** lista de usuarios activos; propone al de la sesión.
+- **Referencia del pago:** el campo cambia según el método (clave de rastreo, últimos 4 dígitos, número de cheque) y no aparece en efectivo.
+- **Prendas con nombre:** sin botón propio en el pedido. Se capturan en el Paso 2 y se corrigen dentro de `Editar`.
+- **Migración `010_espera_de_anticipo.sql`:** `fecha_compromiso` acepta `NULL` solo en cotización o cancelado (CHECK), y RPC `editar_producto` que une `editar_partida` y `guardar_lista_nombres` en una transacción. No cambia ni borra datos.
+- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, como tienda, encargado y operario. Chromium a 360, 390 y 1280 px con datos simulados: 81 combinaciones de rol, ruta y ancho sin desbordes.
+
+### Decisiones por validar (2H)
+
+1. "Espera anticipo" no es un estado nuevo: es una cotización con anticipo sin cubrir. El candado 4.1 no cambió.
+2. Un color escrito que no se conoce se muestra sin muestra, en lugar de aproximar el tono.
+3. `aprobado_por_nombre` ahora guarda a alguien del equipo. En el PDF del cliente, un pedido aprobado dice "Aprobación", ya no "Aprobación del cliente".
+4. La fecha de entrega es obligatoria al aprobar y no puede haber pasado.

@@ -14,6 +14,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { edicionDe, especificacionDe, useEditarPartida } from '@/hooks/use-editar-partida'
 import type { PartidaDetalle, PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
+import { problemaNombres, seguirColor } from '@/lib/nombres'
 import {
   admiteSolicitudes,
   problemaCantidades,
@@ -25,6 +26,7 @@ import {
 } from '@/lib/pedidos'
 import { CampoUbicacion, MedidasUbicacion } from '@/pages/pedidos/campos-ubicacion'
 import { EditorCantidades } from '@/pages/pedidos/paso-productos'
+import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import { SolicitudesPorCapturar } from '@/pages/pedidos/solicitudes-por-capturar'
 
 type Props = { pedido: PedidoDetalle; partida: PartidaDetalle }
@@ -40,7 +42,7 @@ export function EditarPartida(props: Props) {
       <Button
         variant="outline"
         className="h-11"
-        aria-label={`Editar cantidades y ubicaciones: ${props.partida.tipo_producto}`}
+        aria-label={`Editar cantidades, nombres y ubicaciones: ${props.partida.tipo_producto}`}
         onClick={() => setAbierto(true)}
       >
         <Pencil aria-hidden />
@@ -55,6 +57,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   const guardar = useEditarPartida(pedido.id, partida.id)
   // Se fija al abrir: si otra persona edita mientras tanto, la base lo detecta.
   const [antes] = useState(() => especificacionDe(partida))
+  const [nombresAntes] = useState(partida.lista_personalizacion)
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
   const [capturadas, setCapturadas] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -75,9 +78,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   }
 
   function enviar() {
-    const problema = problemaCantidades(edicion) ?? problemaUbicaciones(edicion.ubicaciones)
+    const problema = problemaCantidades(edicion) ?? problemaNombres(edicion) ?? problemaUbicaciones(edicion.ubicaciones)
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
-    if (!problema) guardar.mutate({ antes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
+    if (!problema) guardar.mutate({ antes, nombresAntes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
   }
 
   return (
@@ -102,7 +105,11 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
           }}
         >
           <fieldset disabled={guardar.isPending} className="min-w-0 space-y-6">
-            <EditorCantidades valor={edicion} onCambiar={cambiar} />
+            <EditorCantidades
+              valor={edicion}
+              onCambiar={(c) => cambiar({ ...c, nombres: seguirColor(edicion.nombres, edicion.filas, c.filas) })}
+            />
+            <SeccionNombres valor={edicion} onCambiar={cambiar} />
 
             <section className="space-y-3">
               <h3 className="text-sm font-medium">Ubicaciones</h3>
@@ -151,9 +158,6 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
             {quitaDiseno && <Aviso>Se quitará una ubicación que ya tenía diseño. El diseño sigue en la bóveda.</Aviso>}
             {partida.estado_produccion === 'terminado' && (
               <Aviso>Este producto está terminado. Al guardar regresa a “En proceso” para que el operario lo confirme.</Aviso>
-            )}
-            {total > 0 && total < (partida.lista_personalizacion?.length ?? 0) && (
-              <Aviso>La lista de nombres tiene {partida.lista_personalizacion?.length}: habrá más nombres que piezas. Ajústala.</Aviso>
             )}
             {admiteSolicitudes(pedido.estado_general) && (
               <Aviso>El pedido está en producción: la orden subirá de versión. Avisa al operario.</Aviso>

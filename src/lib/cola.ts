@@ -1,4 +1,4 @@
-import { diaLocal } from '@/lib/pedidos'
+import { diaEntrega } from '@/lib/pedidos'
 import type { EstadoGeneral, Pedido, Prioridad } from '@/types/database'
 
 /** Estados con trabajo pendiente en el taller, en el orden en que avanzan. */
@@ -30,7 +30,7 @@ type EnCola = Pick<Pedido, 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'fo
 /** Por día de entrega (sin la hora), luego prioridad y orden de cola. */
 export function compararCola(a: EnCola, b: EnCola): number {
   return (
-    diaLocal(a.fecha_compromiso).localeCompare(diaLocal(b.fecha_compromiso)) ||
+    diaEntrega(a.fecha_compromiso).localeCompare(diaEntrega(b.fecha_compromiso)) ||
     PESO_PRIORIDAD[a.prioridad] - PESO_PRIORIDAD[b.prioridad] ||
     a.orden_cola - b.orden_cola ||
     a.folio.localeCompare(b.folio, 'es', { numeric: true })

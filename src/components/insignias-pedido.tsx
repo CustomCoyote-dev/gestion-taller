@@ -62,7 +62,21 @@ const COLOR_PRODUCCION: Record<EstadoProduccion, string> = {
   terminado: VERDE,
 }
 
-export function InsigniaEstado({ estado }: { estado: EstadoGeneral }) {
+export function InsigniaEstado({
+  estado,
+  esperaAnticipo = false,
+}: {
+  estado: EstadoGeneral
+  /** Cotización ya guardada a la que le falta cubrir el anticipo. */
+  esperaAnticipo?: boolean
+}) {
+  if (esperaAnticipo) {
+    return (
+      <Badge variant="outline" className={AMARILLO}>
+        Espera anticipo
+      </Badge>
+    )
+  }
   return (
     <Badge variant="outline" className={COLOR_ESTADO[estado]}>
       {ETIQUETA_ESTADO[estado]}
@@ -140,13 +154,22 @@ export function FechaCompromiso({
   corta = false,
   className,
 }: {
-  iso: string
+  /** `null`: se define al confirmar el anticipo. */
+  iso: string | null
   /** Ya no corre prisa (entregado o terminado): sin alerta. */
   cumplido?: boolean
   /** Para tarjetas: cabe en un renglón. */
   corta?: boolean
   className?: string
 }) {
+  if (!iso) {
+    return (
+      <span className={cn('flex w-fit items-center gap-1.5 text-sm text-muted-foreground', className)}>
+        <CalendarClock className="size-4 shrink-0" aria-hidden />
+        Fecha de entrega por definir
+      </span>
+    )
+  }
   const dia = diaLocal(iso)
   const vencida = !cumplido && dia < hoy()
   const venceHoy = !cumplido && dia === hoy()

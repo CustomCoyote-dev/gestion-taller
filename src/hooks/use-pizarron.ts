@@ -108,7 +108,8 @@ export const conProblema = (p: PedidoPizarron) =>
   p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema')
 
 /** Pasó su fecha de entrega y sigue pendiente. */
-export const vencido = (p: PedidoPizarron) => !sinPrisa(p.estado_general) && diasDesde(p.fecha_compromiso) > 0
+export const vencido = (p: PedidoPizarron) =>
+  !sinPrisa(p.estado_general) && p.fecha_compromiso !== null && diasDesde(p.fecha_compromiso) > 0
 
 /** Qué muestra cada opción del filtro "Situación". Sin elegir ninguna: todo lo que sigue en el taller. */
 export const SITUACIONES: { valor: string; texto: string; pasa: (p: PedidoPizarron) => boolean }[] = [

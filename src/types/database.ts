@@ -168,7 +168,8 @@ export type Pedido = {
   sucursal_origen_id: string | null
   sucursal_produccion_id: string | null
   creado_por: string | null
-  fecha_compromiso: string
+  /** `null` solo en cotización (o cancelado): se define al confirmar el anticipo. */
+  fecha_compromiso: string | null
   prioridad: Prioridad
   orden_cola: number
   estado_general: EstadoGeneral
@@ -232,7 +233,7 @@ export type PartidaPedido = {
   foto_producto_path: string | null
   matriz_tallas_colores: MatrizTallasColores | null
   cantidad_total_piezas: number
-  /** Cambiar con la RPC `guardar_lista_nombres`: sube la versión y lo anota en la bitácora. */
+  /** Cambiar con la RPC `editar_producto`: sube la versión y lo anota en la bitácora. */
   lista_personalizacion: NombreLista[] | null
   estado_arte: EstadoArte
   origen_mercancia: OrigenMercancia
@@ -348,7 +349,7 @@ export type Database = {
       >
       pedidos: Tabla<
         Pedido,
-        'cliente_id' | 'fecha_compromiso',
+        'cliente_id',
         [
           Relacion<'pedidos_cliente_id_fkey', 'cliente_id', 'clientes'>,
           Relacion<'pedidos_creado_por_fkey', 'creado_por', 'perfiles_usuarios'>,
@@ -436,23 +437,24 @@ export type Database = {
         Args: { p_solicitud_id: string; p_aceptar: boolean; p_motivo?: string }
         Returns: number
       }
-      /** Guarda cantidades y ubicaciones, recalcula importes y deja el antes y después en la bitácora. */
-      editar_partida: {
+      /**
+       * Guarda cantidades, ubicaciones y nombres juntos, recalcula importes y deja
+       * el antes y después en la bitácora.
+       */
+      editar_producto: {
         Args: {
           p_partida_id: string
           p_antes: Especificacion
           p_matriz: MatrizTallasColores
           p_ubicaciones: Especificacion['ubicaciones']
+          p_nombres_antes: NombreLista[] | null
+          p_nombres: NombreLista[]
           p_solicitudes?: string[]
         }
-        Returns: { version: number; piezas: number; reabierta: boolean }
+        Returns: { version: number }
       }
       /** admin y encargado. Marca el diseño como enviado; `reenvio` si ya se estaba esperando. */
       enviar_a_ponchador: { Args: { p_ubicacion_id: string; p_tela: string }; Returns: { fecha: string; reenvio: boolean } }
-      guardar_lista_nombres: {
-        Args: { p_partida_id: string; p_antes: NombreLista[] | null; p_lista: NombreLista[]; p_solicitudes?: string[] }
-        Returns: { version: number; nombres: number; reabierta: boolean }
-      }
       /** Solo admin. */
       correos_usuarios: { Args: never; Returns: { id: string; correo: string }[] }
       rol_actual: { Args: never; Returns: Rol | null }

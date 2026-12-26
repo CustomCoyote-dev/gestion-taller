@@ -1,6 +1,7 @@
 import { BotonDescargar } from '@/components/boton-descargar'
 import { SemaforoDual } from '@/components/insignias-pedido'
 import { ListaNombres } from '@/components/lista-nombres'
+import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -11,7 +12,6 @@ import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
-import { EditarNombres } from '@/pages/pedidos/editar-nombres'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
 import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
 import type { MatrizTallasColores } from '@/types/database'
@@ -49,14 +49,13 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
       {p.lista_personalizacion && p.lista_personalizacion.length > 0 && (
         <details className="rounded-md border px-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
-            Lista de nombres ({p.lista_personalizacion.length})
+            Prendas con nombre: {p.lista_personalizacion.length} de {p.cantidad_total_piezas}
           </summary>
           <ListaNombres lista={p.lista_personalizacion} />
         </details>
       )}
       <div className="flex flex-wrap gap-2 empty:hidden">
         <EditarPartida pedido={pedido} partida={p} />
-        <EditarNombres pedido={pedido} partida={p} />
       </div>
 
       {p.ubicaciones_partida.length > 0 && (
@@ -99,7 +98,7 @@ function DesgloseTallas({ matriz }: { matriz: MatrizTallasColores | null }) {
           {matriz.map((fila, i) => (
             <tr key={i} className="border-b last:border-0">
               <th scope="row" className="max-w-48 py-2 pr-4 text-left font-normal break-words">
-                {fila.color}
+                <NombreColor color={String(fila.color ?? '')} />
               </th>
               {tallas.map((t) => (
                 <td key={t} className="px-3 py-2 text-right tabular-nums">

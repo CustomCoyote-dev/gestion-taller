@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileText, RefreshCw, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ClipboardCheck, FileText, Hourglass, RefreshCw, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -12,8 +12,7 @@ import { useDisenos } from '@/hooks/use-disenos'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
-import { aNumero, anticipoFaltante, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
-import { pesos } from '@/lib/texto'
+import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
 import { cn } from '@/lib/utils'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
 import { PasoArte } from '@/pages/pedidos/paso-arte'
@@ -123,15 +122,9 @@ export default function PaginaNuevoPedido() {
       setError(problema.motivo)
       return
     }
-    if (aprobar && puedeCobrar(yo.rol)) {
-      const abono = b.abono.activo ? aNumero(b.abono.monto) : 0
-      const falta = anticipoFaltante(aNumero(b.anticipo), abono, !!b.cliente?.credito_autorizado)
-      if (falta > 0) {
-        setError(
-          `Falta cubrir ${pesos(falta)} del anticipo para enviar a preparación. Registra el abono inicial o guárdalo como cotización`,
-        )
-        return
-      }
+    if (aprobar && !b.fechaCompromiso) {
+      setError('Elige la fecha de entrega para enviar a preparación')
+      return
     }
     setError(null)
     guardar.mutate(aprobar)
@@ -145,6 +138,7 @@ export default function PaginaNuevoPedido() {
     )
   }
 
+  const enEspera = puedeCobrar(yo.rol) && anticipoFaltanteDe(b) > 0
   const bloqueado = guardar.isPending || plan !== null
   const props: PropsPaso = {
     b,
@@ -251,14 +245,23 @@ export default function PaginaNuevoPedido() {
             </Button>
           ) : (
             <div className="flex flex-wrap gap-3">
-              <Button variant="outline" className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(false)}>
-                <FileText aria-hidden />
-                {guardar.isPending && !guardar.variables ? 'Guardando…' : 'Guardar como cotización'}
-              </Button>
-              <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(true)}>
-                <ClipboardCheck aria-hidden />
-                {guardar.isPending && guardar.variables ? 'Guardando…' : 'Guardar y enviar a preparación'}
-              </Button>
+              {enEspera ? (
+                <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(false)}>
+                  <Hourglass aria-hidden />
+                  {guardar.isPending ? 'Guardando…' : 'Guardar en espera de anticipo'}
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(false)}>
+                    <FileText aria-hidden />
+                    {guardar.isPending && !guardar.variables ? 'Guardando…' : 'Guardar como cotización'}
+                  </Button>
+                  <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(true)}>
+                    <ClipboardCheck aria-hidden />
+                    {guardar.isPending && guardar.variables ? 'Guardando…' : 'Guardar y enviar a preparación'}
+                  </Button>
+                </>
+              )}
             </div>
           )}
         </div>

@@ -7,6 +7,7 @@ import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/compon
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { ListaNombres } from '@/components/lista-nombres'
 import { MenuUsuario } from '@/components/menu-usuario'
+import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
@@ -193,7 +194,7 @@ function Desglose({ matriz, total }: { matriz: MatrizTallasColores | null; total
         return (
           <li key={i} className="space-y-2 rounded-md border p-3">
             <p className="flex flex-wrap justify-between gap-2 text-lg font-semibold">
-              <span className="min-w-0 break-words">{fila.color}</span>
+              <NombreColor color={String(fila.color ?? '')} className="size-7" />
               <span>{plural(tallas.reduce((suma, t) => suma + Number(fila[t]), 0), 'pieza')}</span>
             </p>
             <ul className="flex flex-wrap gap-2">
