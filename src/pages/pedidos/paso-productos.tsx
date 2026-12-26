@@ -101,6 +101,7 @@ function EditorPartida({
 }) {
   const piezas = totalPiezas(p)
   const estadoPiezas = estadoPiezasDe(p)
+  const parcial = estadoPiezas === 'recibido_parcial'
 
   function cambiarTipo(tipo: string) {
     const { servicio = p.servicio, modo = p.modo } = valoresPorTipo(tipo)
@@ -201,10 +202,18 @@ function EditorPartida({
             </NativeSelect>
           )}
         </Campo>
-        {estadoPiezas === 'recibido_parcial' && (
-          <Campo etiqueta="Piezas recibidas">
+        {parcial && (
+          <Campo
+            etiqueta="¿Qué falta por llegar? (opcional)"
+            ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala abajo en la lista de nombres."
+          >
             {(a) => (
-              <CampoNumero {...a} entero value={p.piezasRecibidas} onValor={(piezasRecibidas) => onCambiar({ piezasRecibidas })} />
+              <Textarea
+                {...a}
+                placeholder="Ej. 1 playera talla S"
+                value={p.faltante}
+                onChange={(e) => onCambiar({ faltante: e.target.value })}
+              />
             )}
           </Campo>
         )}
@@ -212,7 +221,7 @@ function EditorPartida({
 
       <EditorCantidades valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
 
-      <SeccionNombres valor={p} onCambiar={onCambiar} />
+      <SeccionNombres valor={p} parcial={parcial} onCambiar={onCambiar} />
 
       {cobra && (
         <div className="flex flex-wrap items-end gap-4">

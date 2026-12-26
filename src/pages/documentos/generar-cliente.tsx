@@ -113,7 +113,8 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
         foto: await imagen(p.foto_producto_path),
         piezas: p.cantidad_total_piezas,
         desglose: desglosar(p.matriz_tallas_colores),
-        nombres: p.lista_personalizacion ?? [],
+        // Lo que falta por llegar es control interno.
+        nombres: (p.lista_personalizacion ?? []).map((n) => ({ ...n, falta: undefined })),
         precio: p.partidas_precios && {
           unitario: p.partidas_precios.precio_unitario,
           importe: p.partidas_precios.subtotal_partida,

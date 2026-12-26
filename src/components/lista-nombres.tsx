@@ -1,4 +1,4 @@
-import { tablaNombres } from '@/lib/nombres'
+import { NOTA_FALTA, tablaNombres } from '@/lib/nombres'
 import { cn } from '@/lib/utils'
 import type { NombreLista } from '@/types/database'
 
@@ -29,6 +29,7 @@ export function ListaNombres({ lista, className }: { lista: NombreLista[]; class
           ))}
         </tbody>
       </table>
+      {lista.some((n) => n.falta) && <p className="py-2 font-medium text-amber-900">{NOTA_FALTA}</p>}
     </div>
   )
 }

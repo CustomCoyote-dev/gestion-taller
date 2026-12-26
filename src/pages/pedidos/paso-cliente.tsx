@@ -2,6 +2,7 @@ import { Plus, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -127,7 +128,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
             <Campo key={clave} etiqueta={etiqueta}>
               {(a) => (
                 <NativeSelect {...a} className="h-11" value={b[clave]} onChange={(e) => cambiar({ [clave]: e.target.value })}>
-                  <NativeSelectOption value="">Elige una sucursal</NativeSelectOption>
+                  {!b[clave] && <OpcionTitulo>Elige una sucursal</OpcionTitulo>}
                   {sucursales.activas.map((s) => (
                     <NativeSelectOption key={s.id} value={s.id}>
                       {s.nombre}

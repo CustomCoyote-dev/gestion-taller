@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { CamposMedidas } from '@/components/campos-medidas'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -44,7 +45,7 @@ export function CampoUbicacion({
                 onCambiar({ ubicacion: elegida === OTRA ? '' : elegida })
               }}
             >
-              <NativeSelectOption value="">Elige la ubicación</NativeSelectOption>
+              {!(otra ? OTRA : u.ubicacion) && <OpcionTitulo>Elige la ubicación</OpcionTitulo>}
               {sugeridas.map((s) => (
                 <NativeSelectOption key={s} value={s}>
                   {s}

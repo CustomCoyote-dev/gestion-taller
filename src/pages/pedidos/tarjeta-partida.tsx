@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import type { PartidaDetalle, PedidoDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
 import { nombreProduccion } from '@/lib/archivos'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { nombresAlDia } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { TALLAS } from '@/lib/pedidos'
 import { pesos, plural } from '@/lib/texto'
@@ -33,9 +34,12 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
           <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />
           <p className="text-sm text-muted-foreground">
             {ETIQUETA_ORIGEN[p.origen_mercancia]}
-            {p.estado_piezas === 'recibido_parcial' &&
-              ` · ${p.cantidad_piezas_recibidas} de ${p.cantidad_total_piezas} recibidas`}
           </p>
+          {p.estado_piezas === 'recibido_parcial' && p.notas_recepcion && (
+            <p className="text-sm break-words whitespace-pre-line text-amber-900">
+              <span className="font-medium">Falta por llegar:</span> {p.notas_recepcion}
+            </p>
+          )}
           {p.partidas_precios && (
             <p className="text-sm">
               {pesos(p.partidas_precios.precio_unitario)} c/u · Importe{' '}
@@ -51,7 +55,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
             Prendas con nombre: {p.lista_personalizacion.length} de {p.cantidad_total_piezas}
           </summary>
-          <ListaNombres lista={p.lista_personalizacion} />
+          <ListaNombres lista={nombresAlDia(p)} />
         </details>
       )}
       <div className="flex flex-wrap gap-2 empty:hidden">

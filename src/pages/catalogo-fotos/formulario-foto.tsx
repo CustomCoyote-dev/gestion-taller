@@ -6,6 +6,7 @@ import { Campo } from '@/components/campo'
 import { FotoLocal } from '@/components/foto-local'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -98,9 +99,7 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
             <Campo etiqueta="Tipo de producto">
               {(a) => (
                 <NativeSelect {...a} required className="h-11" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-                  <NativeSelectOption value="" disabled>
-                    Elige un tipo
-                  </NativeSelectOption>
+                  {!tipo && <OpcionTitulo>Elige un tipo</OpcionTitulo>}
                   {TIPOS_PRODUCTO.map((t) => (
                     <NativeSelectOption key={t} value={t}>
                       {t}

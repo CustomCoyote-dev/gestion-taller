@@ -1,6 +1,6 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { entregaNueva, problemaEntrega, type EntregaBorrador } from '@/lib/entrega'
-import { problemaNombres, type NombresBorrador } from '@/lib/nombres'
+import { gruposDe, problemaNombres, type NombresBorrador } from '@/lib/nombres'
 import { enMayusculas } from '@/lib/texto'
 import type {
   Cliente,
@@ -145,7 +145,8 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   origen: OrigenMercancia
   /** `null`: se usa el sugerido. */
   estadoPiezas: EstadoPiezas | null
-  piezasRecibidas: string
+  /** Qué falta por llegar, si se recibió parcial. */
+  faltante: string
   precio: string
   /** `null`: se usa el sugerido. */
   estadoArte: EstadoArte | null
@@ -186,7 +187,7 @@ export function partidaNueva(): PartidaBorrador {
     fotoCatalogo: null,
     origen: 'inventario_propio',
     estadoPiezas: null,
-    piezasRecibidas: '',
+    faltante: '',
     modo: 'tallas',
     filas: [filaNueva()],
     cantidadUnica: '',
@@ -346,14 +347,7 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
       if (p.tipo === 'Otro' && !p.descripcion.trim()) return `${cual}: describe qué producto es`
       const problema = problemaCantidades(p)
       if (problema) return `${cual}: ${problema}`
-      const total = totalPiezas(p)
-      if (estadoPiezasDe(p) === 'recibido_parcial') {
-        const recibidas = aNumero(p.piezasRecibidas)
-        if (!esEntero(p.piezasRecibidas) || recibidas < 1 || recibidas >= total) {
-          return `${cual}: las piezas recibidas deben ser entre 1 y ${total - 1}`
-        }
-      }
-      const nombres = problemaNombres(p)
+      const nombres = problemaNombres(p, gruposDe(matrizDe(p)), totalPiezas(p))
       if (nombres) return `${cual}: ${nombres}`
       if (!esMonto(p.precio)) return `${cual}: revisa el precio unitario`
     }

@@ -27,7 +27,7 @@ import {
 } from '@/hooks/use-pizarron'
 import { esImagen } from '@/lib/archivos'
 import { exigeTodoTerminado, SIGUIENTE_ESTADO } from '@/lib/cola'
-import { ErrorUsuario, mensajeError } from '@/lib/errores'
+import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ARTE, ETIQUETA_ESTACION, ETIQUETA_ESTADO, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { plural, textoONulo } from '@/lib/texto'
 import { BotonHojaProduccion } from '@/pages/documentos/botones'
@@ -151,18 +151,15 @@ export function PanelPedido({
   )
 }
 
-type CambiosSemaforo = { arte?: EstadoArte; piezas?: EstadoPiezas; recibidas?: string; notas?: string }
+type CambiosSemaforo = { arte?: EstadoArte; piezas?: EstadoPiezas; notas?: string }
 
 function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: PartidaPizarron }) {
   const yo = usePerfil()
   const refrescar = useRefrescarPedido()
   // Solo lo que se tocó: lo demás sigue al día con lo que cambien otros.
   const [cambios, setCambios] = useState<CambiosSemaforo>({})
-  const total = p.cantidad_total_piezas
   const arte = cambios.arte ?? p.estado_arte
   const piezas = cambios.piezas ?? p.estado_piezas
-  const recibidas =
-    cambios.recibidas ?? (p.estado_piezas === 'recibido_parcial' ? String(p.cantidad_piezas_recibidas) : '')
   const notas = cambios.notas ?? p.notas_recepcion ?? ''
   const parcial = piezas === 'recibido_parcial'
   const sinArchivo = p.ubicaciones_partida.filter((u) => !u.disenos_boveda?.vigentes[0]?.archivo_produccion_path)
@@ -170,21 +167,13 @@ function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: Pa
 
   const guardar = useMutation({
     mutationFn: () => {
-      const cantidad = piezas === 'completo_en_taller' ? total : parcial ? Number(recibidas) : 0
-      if (parcial && !(Number.isInteger(cantidad) && cantidad >= 1 && cantidad < total)) {
-        throw new ErrorUsuario(
-          total > 1
-            ? `Las piezas recibidas deben ser entre 1 y ${total - 1}. Si ya llegaron todas, elige “${ETIQUETA_PIEZAS.completo_en_taller}”`
-            : `Es una sola pieza: si ya llegó, elige “${ETIQUETA_PIEZAS.completo_en_taller}”`,
-        )
-      }
       return actualizarSemaforos(
         pedido,
         p.id,
         {
           estado_arte: arte,
           estado_piezas: piezas,
-          cantidad_piezas_recibidas: cantidad,
+          cantidad_piezas_recibidas: piezas === 'completo_en_taller' ? p.cantidad_total_piezas : 0,
           notas_recepcion: textoONulo(notas),
         },
         yo.id,
@@ -241,32 +230,17 @@ function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: Pa
               </NativeSelect>
             )}
           </Campo>
-          {parcial && (
-            <Campo etiqueta={`Recibidas (de ${total})`}>
-              {(a) => (
-                <Input
-                  {...a}
-                  type="number"
-                  inputMode="numeric"
-                  step={1}
-                  className="h-11"
-                  value={recibidas}
-                  onChange={(e) => cambiar({ recibidas: e.target.value })}
-                />
-              )}
-            </Campo>
-          )}
         </div>
         {cambios.arte === 'listo' && sinArchivo.length > 0 && (
           <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Sin archivo para descargar en: {sinArchivo.map((u) => u.ubicacion).join(', ')}.
           </p>
         )}
-        <details open={p.notas_recepcion !== null || undefined} className="rounded-md border px-3">
+        <details open={p.notas_recepcion !== null || parcial || undefined} className="rounded-md border px-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Nota de recepción</summary>
           <Textarea
             aria-label="Nota de recepción"
-            placeholder="Daños, manchas o faltantes"
+            placeholder={parcial ? 'Qué falta por llegar. Ej. 1 playera talla S' : 'Daños, manchas o faltantes'}
             className="mb-3"
             value={notas}
             onChange={(e) => cambiar({ notas: e.target.value })}

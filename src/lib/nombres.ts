@@ -1,11 +1,11 @@
 import { enMayusculas } from '@/lib/texto'
-import type { MatrizTallasColores, NombreLista } from '@/types/database'
+import type { EstadoPiezas, MatrizTallasColores, NombreLista } from '@/types/database'
 
 /** Un renglón en pantalla. Vacío es texto vacío, no `null`. */
-export type FilaNombre = { id: string; texto: string; talla: string; color: string }
+export type FilaNombre = { id: string; texto: string; talla: string; color: string; falta: boolean }
 
 export function filaNombre(n?: Partial<NombreLista>): FilaNombre {
-  return { id: crypto.randomUUID(), texto: n?.texto ?? '', talla: n?.talla ?? '', color: n?.color ?? '' }
+  return { id: crypto.randomUUID(), texto: n?.texto ?? '', talla: n?.talla ?? '', color: n?.color ?? '', falta: n?.falta ?? false }
 }
 
 /** Una persona por renglón: "Nombre, talla, color", o tres columnas copiadas de Excel. */
@@ -46,11 +46,18 @@ export type GrupoPiezas = { talla: string; color: string; piezas: number }
 /** Vacío si el producto se capturó como cantidad única. */
 export function gruposDe(matriz: MatrizTallasColores | null): GrupoPiezas[] {
   if (!Array.isArray(matriz)) return []
-  return matriz.flatMap(({ color, ...tallas }) =>
-    Object.entries(tallas)
-      .filter(([, n]) => Number(n) > 0)
-      .map(([talla, n]) => ({ talla, color: enMayusculas(String(color ?? '')), piezas: Number(n) })),
-  )
+  const grupos: GrupoPiezas[] = []
+  for (const { color: texto, ...tallas } of matriz) {
+    const color = enMayusculas(String(texto ?? ''))
+    for (const [talla, n] of Object.entries(tallas)) {
+      if (!(Number(n) > 0)) continue
+      // El mismo color en dos renglones es un solo grupo de piezas.
+      const igual = grupos.find((g) => g.talla === talla && g.color === color)
+      if (igual) igual.piezas += Number(n)
+      else grupos.push({ talla, color, piezas: Number(n) })
+    }
+  }
+  return grupos
 }
 
 export const esDelGrupo = (f: FilaNombre, g: GrupoPiezas) => enMayusculas(f.talla) === g.talla && enMayusculas(f.color) === g.color
@@ -64,17 +71,25 @@ export function completarColor(filas: FilaNombre[], grupos: GrupoPiezas[]): Fila
   })
 }
 
-/** Lo que conviene revisar antes de guardar. No impide hacerlo. */
-export function avisosNombres(filas: FilaNombre[], grupos: GrupoPiezas[], piezas: number): string[] {
+const libresDe = (g: GrupoPiezas, filas: FilaNombre[]) => g.piezas - filas.filter((f) => esDelGrupo(f, g)).length
+
+/** Renglón nuevo. Si solo queda una talla con piezas libres, ya viene elegida. */
+export function filaSiguiente(grupos: GrupoPiezas[], filas: FilaNombre[]): FilaNombre {
+  const libres = grupos.filter((g) => libresDe(g, filas) > 0)
+  return filaNombre(libres.length === 1 ? { talla: libres[0].talla, color: libres[0].color } : undefined)
+}
+
+/** Cada nombre debe corresponder a una pieza capturada en el pedido. */
+export function problemasPiezas(filas: FilaNombre[], grupos: GrupoPiezas[], piezas: number): string[] {
   const usadas = filasUsadas(filas)
-  const avisos: string[] = []
-  if (usadas.length > piezas) avisos.push('Hay más nombres que piezas. Revisa la lista o la cantidad del producto.')
-  if (grupos.length === 0) return avisos
-  const excedidos = grupos.filter((g) => usadas.filter((f) => esDelGrupo(f, g)).length > g.piezas)
-  if (excedidos.length > 0) avisos.push(`Más nombres que piezas en: ${excedidos.map((g) => textoGrupo(g, grupos)).join(', ')}.`)
+  const problemas: string[] = []
+  if (usadas.length > piezas) problemas.push(`hay ${usadas.length} nombres y solo ${piezas} piezas. Quita nombres o agrega piezas`)
+  if (grupos.length === 0) return problemas
+  const excedidos = grupos.filter((g) => libresDe(g, usadas) < 0)
+  if (excedidos.length > 0) problemas.push(`hay más nombres que piezas en ${excedidos.map((g) => textoGrupo(g, grupos)).join(', ')}`)
   const sinTalla = usadas.filter((f) => !grupos.some((g) => esDelGrupo(f, g))).length
-  if (sinTalla > 0) avisos.push(`${sinTalla === 1 ? 'Falta elegir la talla de 1 nombre' : `Falta elegir la talla de ${sinTalla} nombres`}.`)
-  return avisos
+  if (sinTalla > 0) problemas.push(sinTalla === 1 ? 'falta elegir la talla de 1 nombre' : `falta elegir la talla de ${sinTalla} nombres`)
+  return problemas
 }
 
 /** El color solo se menciona si hay más de uno. */
@@ -88,24 +103,34 @@ export function listaNombres(filas: FilaNombre[]): NombreLista[] {
     texto: f.texto.trim(),
     talla: enMayusculas(f.talla) || null,
     color: enMayusculas(f.color) || null,
+    ...(f.falta && { falta: true as const }),
   }))
 }
 
-/** Los renglones totalmente vacíos no cuentan. */
+/** Los renglones sin nombre no cuentan. */
 export function filasUsadas(filas: FilaNombre[]) {
-  return filas.filter((f) => f.texto.trim() || f.talla.trim() || f.color.trim())
+  // La talla puede venir elegida sola: sin nombre, el renglón sigue vacío.
+  return filas.filter((f) => f.texto.trim())
 }
 
-export function problemaNombres(b: NombresBorrador): string | null {
+export function problemaNombres(b: NombresBorrador, grupos: GrupoPiezas[], piezas: number): string | null {
   if (!b.conNombres) return null
   if (b.nombresPegados.trim()) return 'todavía no agregas la lista que pegaste. Presiona “Agregar a la lista” o bórrala'
   const usadas = filasUsadas(b.nombres)
   if (usadas.length === 0) return 'escribe al menos un nombre, o desmarca la casilla'
-  if (usadas.some((f) => !f.texto.trim())) return 'hay un renglón con talla o color, pero sin nombre'
   if (usadas.some((f) => f.texto.length > 80 || f.talla.length > 20 || f.color.length > 40)) {
     return 'hay un renglón demasiado largo (nombre: 80 letras, talla: 20, color: 40)'
   }
-  return usadas.length > 2000 ? 'la lista admite hasta 2000 nombres' : null
+  if (usadas.length > 2000) return 'la lista admite hasta 2000 nombres'
+  return problemasPiezas(b.nombres, grupos, piezas)[0] ?? null
+}
+
+export const NOTA_FALTA = '* Esta prenda todavía no llega.'
+
+/** La marca deja de verse sola en cuanto las piezas pasan a "Completo en taller". */
+export function nombresAlDia(p: { lista_personalizacion: NombreLista[] | null; estado_piezas: EstadoPiezas }): NombreLista[] {
+  const lista = p.lista_personalizacion ?? []
+  return p.estado_piezas === 'recibido_parcial' ? lista : lista.map((n) => ({ texto: n.texto, talla: n.talla, color: n.color }))
 }
 
 /** Encabezados y renglones, sin las columnas que nadie llenó. */
@@ -116,7 +141,7 @@ export function tablaNombres(lista: NombreLista[]) {
     columnas: ['#', 'Nombre o texto', ...(conTalla ? ['Talla'] : []), ...(conColor ? ['Color'] : [])],
     filas: lista.map((n, i) => [
       String(i + 1),
-      n.texto,
+      n.falta ? `${n.texto} *` : n.texto,
       ...(conTalla ? [n.talla ?? '—'] : []),
       ...(conColor ? [n.color ?? '—'] : []),
     ]),

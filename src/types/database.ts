@@ -52,7 +52,13 @@ export type HiloSecuencia = {
   nombre_color: string
 }
 /** Un nombre o texto individual para personalizar una pieza. */
-export type NombreLista = { texto: string; talla: string | null; color: string | null }
+export type NombreLista = {
+  texto: string
+  talla: string | null
+  color: string | null
+  /** La prenda todavía no llega. Solo cuenta mientras las piezas estén en "Recibido parcial". */
+  falta?: true
+}
 /** Un renglón por color con cantidades por talla, o una cantidad única. */
 export type MatrizTallasColores = { [colorOTalla: string]: string | number }[] | { cantidad_unica: number }
 
@@ -238,6 +244,7 @@ export type PartidaPedido = {
   estado_arte: EstadoArte
   origen_mercancia: OrigenMercancia
   estado_piezas: EstadoPiezas
+  /** Solo se llena al recibir todo: lo que falta va en `notas_recepcion` y en la lista de nombres. */
   cantidad_piezas_recibidas: number
   notas_recepcion: string | null
   operario_asignado_id: string | null

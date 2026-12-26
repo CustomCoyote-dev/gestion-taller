@@ -14,9 +14,10 @@ import { usePerfil } from '@/contexts/auth-context'
 import { edicionDe, especificacionDe, useEditarPartida } from '@/hooks/use-editar-partida'
 import type { PartidaDetalle, PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
-import { problemaNombres, seguirColor } from '@/lib/nombres'
+import { gruposDe, problemaNombres, seguirColor } from '@/lib/nombres'
 import {
   admiteSolicitudes,
+  matrizDe,
   problemaCantidades,
   problemaUbicaciones,
   puedeEditarPartida,
@@ -78,7 +79,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   }
 
   function enviar() {
-    const problema = problemaCantidades(edicion) ?? problemaNombres(edicion) ?? problemaUbicaciones(edicion.ubicaciones)
+    const problema = problemaCantidades(edicion) ?? problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) ?? problemaUbicaciones(edicion.ubicaciones)
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
     if (!problema) guardar.mutate({ antes, nombresAntes, edicion, solicitudes: capturadas }, { onSuccess: onCerrar })
   }
@@ -109,7 +110,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
               valor={edicion}
               onCambiar={(c) => cambiar({ ...c, nombres: seguirColor(edicion.nombres, edicion.filas, c.filas) })}
             />
-            <SeccionNombres valor={edicion} onCambiar={cambiar} />
+            <SeccionNombres valor={edicion} parcial={partida.estado_piezas === 'recibido_parcial'} onCambiar={cambiar} />
 
             <section className="space-y-3">
               <h3 className="text-sm font-medium">Ubicaciones</h3>

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { MensajeError } from '@/components/mensaje-error'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -160,9 +161,7 @@ export function FormularioUsuario({ usuario, onCerrar }: { usuario: PerfilUsuari
                 value={rol}
                 onChange={(e) => setRol(e.target.value as Rol)}
               >
-                <NativeSelectOption value="" disabled>
-                  Elige un rol
-                </NativeSelectOption>
+                {!rol && <OpcionTitulo>Elige un rol</OpcionTitulo>}
                 {Object.entries(ETIQUETA_ROL).map(([valor, texto]) => (
                   <NativeSelectOption key={valor} value={valor}>
                     {texto}
@@ -199,9 +198,7 @@ export function FormularioUsuario({ usuario, onCerrar }: { usuario: PerfilUsuari
                   value={sucursalElegida}
                   onChange={(e) => setSucursalElegida(e.target.value)}
                 >
-                  <NativeSelectOption value="" disabled>
-                    Elige una sucursal
-                  </NativeSelectOption>
+                  {!sucursalElegida && <OpcionTitulo>Elige una sucursal</OpcionTitulo>}
                   {opcionesSucursal.map((s) => (
                     <NativeSelectOption key={s.id} value={s.id}>
                       {s.activa ? s.nombre : `${s.nombre} (inactiva)`}

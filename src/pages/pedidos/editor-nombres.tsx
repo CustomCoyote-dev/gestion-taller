@@ -1,16 +1,17 @@
 import { ListPlus, Plus, Trash2 } from 'lucide-react'
 import { Campo } from '@/components/campo'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  avisosNombres,
   completarColor,
   esDelGrupo,
-  filaNombre,
+  filaSiguiente,
   filasUsadas,
   leerPegado,
+  problemasPiezas,
   textoGrupo,
   type FilaNombre,
   type GrupoPiezas,
@@ -21,6 +22,7 @@ export function EditorNombres({
   filas,
   grupos,
   piezas,
+  parcial,
   pegado,
   onCambiar,
 }: {
@@ -28,6 +30,7 @@ export function EditorNombres({
   /** Vacío: cantidad única, no hay talla que elegir. */
   grupos: GrupoPiezas[]
   piezas: number
+  parcial: boolean
   /** Lo pegado que todavía no se agrega. */
   pegado: string
   /** Un solo aviso por acción: dos seguidos partirían del mismo borrador y se perdería el primero. */
@@ -41,7 +44,7 @@ export function EditorNombres({
     <div className="space-y-3">
       <ul className="space-y-2">
         {filas.map((f, i) => (
-          <li key={f.id} className="flex items-center gap-2">
+          <li key={f.id} className="flex flex-wrap items-center gap-x-2">
             <span className="w-5 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{i + 1}</span>
             <Input
               aria-label={`Nombre ${i + 1}`}
@@ -51,7 +54,7 @@ export function EditorNombres({
               value={f.texto}
               onChange={(e) => cambiarFila(f.id, { texto: e.target.value })}
             />
-            {(grupos.length > 0 || f.talla || f.color) && (
+            {grupos.length > 0 && (
               <div className="w-24 shrink-0 sm:w-44">
                 <SelectorGrupo fila={f} numero={i + 1} filas={filas} grupos={grupos} onCambiar={(c) => cambiarFila(f.id, c)} />
               </div>
@@ -65,10 +68,28 @@ export function EditorNombres({
             >
               <Trash2 aria-hidden />
             </Button>
+            {parcial && (
+              <label className="ml-7 flex min-h-11 basis-full cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  aria-label={`La prenda del nombre ${i + 1} todavía no llega`}
+                  className="size-5 accent-primary"
+                  checked={f.falta}
+                  onChange={(e) => cambiarFila(f.id, { falta: e.target.checked })}
+                />
+                Todavía no llega{f.falta && ' *'}
+              </label>
+            )}
           </li>
         ))}
       </ul>
-      <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar({ filas: [...filas, filaNombre()] })}>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11"
+        disabled={filas.length >= piezas}
+        onClick={() => onCambiar({ filas: [...filas, filaSiguiente(grupos, filas)] })}
+      >
         <Plus aria-hidden />
         Agregar otro nombre
       </Button>
@@ -108,9 +129,9 @@ export function EditorNombres({
       <p className="font-medium" aria-live="polite">
         {nombres} con nombre · {Math.max(piezas - nombres, 0)} sin nombre
       </p>
-      {avisosNombres(filas, grupos, piezas).map((aviso) => (
+      {problemasPiezas(filas, grupos, piezas).map((aviso) => (
         <p key={aviso} className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          {aviso}
+          {aviso[0].toUpperCase() + aviso.slice(1)}.
         </p>
       ))}
     </div>
@@ -136,15 +157,20 @@ function SelectorGrupo({
   return (
     <NativeSelect
       aria-label={`Talla del nombre ${numero}`}
+      aria-invalid={(f.texto.trim() !== '' && elegido < 0) || undefined}
       className="h-11"
       value={elegido >= 0 ? String(elegido) : ajena ? 'ajena' : ''}
       onChange={(e) => {
         const g = grupos[Number(e.target.value)]
-        onCambiar(e.target.value !== '' && g ? { talla: g.talla, color: g.color } : { talla: '', color: '' })
+        if (g) onCambiar({ talla: g.talla, color: g.color })
       }}
     >
-      <NativeSelectOption value="">Talla</NativeSelectOption>
-      {ajena && <NativeSelectOption value="ajena">{ajena} (no está en el pedido)</NativeSelectOption>}
+      {elegido < 0 && !ajena && <OpcionTitulo>Talla</OpcionTitulo>}
+      {ajena && (
+        <NativeSelectOption value="ajena" disabled>
+          {ajena} (no está en el pedido)
+        </NativeSelectOption>
+      )}
       {grupos.map((g, i) => {
         const libres = g.piezas - filas.filter((x) => esDelGrupo(x, g)).length
         return (

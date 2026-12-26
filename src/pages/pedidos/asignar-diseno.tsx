@@ -4,6 +4,7 @@ import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -123,9 +124,7 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
                   value={disenoId}
                   onChange={(e) => setDisenoId(e.target.value)}
                 >
-                  <NativeSelectOption value="" disabled>
-                    Elige un diseño
-                  </NativeSelectOption>
+                  {!disenoId && <OpcionTitulo>Elige un diseño</OpcionTitulo>}
                   {disenoId && !diseno && (
                     <NativeSelectOption value={disenoId} disabled>
                       {disenos.isFetching ? 'Cargando diseño…' : 'Diseño eliminado de la bóveda'}

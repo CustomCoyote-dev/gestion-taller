@@ -5,6 +5,7 @@ import { Campo } from '@/components/campo'
 import { CampoArchivo } from '@/components/campo-archivo'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -115,9 +116,7 @@ export function FormularioDiseno({
                 value={clienteId}
                 onChange={(e) => setClienteId(e.target.value)}
               >
-                <NativeSelectOption value="" disabled>
-                  {clientes.data ? 'Elige un cliente' : 'Cargando clientes…'}
-                </NativeSelectOption>
+                {!clienteId && <OpcionTitulo>{clientes.data ? 'Elige un cliente' : 'Cargando clientes…'}</OpcionTitulo>}
                 {clientes.data?.map((c) => (
                   <NativeSelectOption key={c.id} value={c.id}>
                     {nombreCliente(c)}
@@ -155,9 +154,7 @@ export function FormularioDiseno({
                 value={servicio}
                 onChange={(e) => setServicio(e.target.value as Servicio)}
               >
-                <NativeSelectOption value="" disabled>
-                  Elige un servicio
-                </NativeSelectOption>
+                {!servicio && <OpcionTitulo>Elige un servicio</OpcionTitulo>}
                 {Object.entries(ETIQUETA_SERVICIO).map(([valor, texto]) => (
                   <NativeSelectOption key={valor} value={valor}>
                     {texto}

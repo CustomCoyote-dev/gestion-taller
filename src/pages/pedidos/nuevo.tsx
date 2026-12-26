@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileText, Hourglass, RefreshCw, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ClipboardCheck, FileText, Hourglass, RefreshCw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -13,14 +13,14 @@ import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
-import { cn } from '@/lib/utils'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
+import { IndicadorPasos } from '@/pages/pedidos/indicador-pasos'
 import { PasoArte } from '@/pages/pedidos/paso-arte'
 import { PasoCliente } from '@/pages/pedidos/paso-cliente'
 import { PasoProductos } from '@/pages/pedidos/paso-productos'
 import { PasoResumen } from '@/pages/pedidos/paso-resumen'
 
-const PASOS = ['Cliente', 'Productos', 'Diseño y ubicaciones', 'Resumen y entrega']
+const PASOS = ['Cliente', 'Productos', 'Diseño', 'Entrega']
 const CLAVE = ['borrador-pedido']
 
 export type PropsPaso = { b: Borrador; cambiar: (cambios: Partial<Borrador>) => void }
@@ -56,7 +56,7 @@ export default function PaginaNuevoPedido() {
   const disenos = useDisenos()
   const { b, cambiar, descartar, recuperado } = useBorrador(yo.sucursal_id)
   const [error, setError] = useState<string | null>(null)
-  const [confirmarDescartar, setConfirmarDescartar] = useState(false)
+  const [confirmarAbortar, setConfirmarAbortar] = useState(false)
   // Existe desde que se intentó crear el pedido: ya solo se puede reintentar.
   const [plan, setPlan] = useState<PlanPedido | null>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
@@ -156,46 +156,24 @@ export default function PaginaNuevoPedido() {
           {capturando && !bloqueado && (
             <Button
               variant="outline"
-              className="h-11 gap-1 bg-card has-[>svg]:px-1.5 sm:has-[>svg]:px-3"
-              onClick={() => setConfirmarDescartar(true)}
+              className="h-11 gap-1 bg-card text-destructive has-[>svg]:px-1.5 sm:has-[>svg]:px-3"
+              onClick={() => setConfirmarAbortar(true)}
             >
-              <RotateCcw aria-hidden />
-              Empezar de nuevo
+              <X aria-hidden />
+              Abortar pedido
             </Button>
           )}
         </div>
-        <p ref={titulo} tabIndex={-1} className="text-muted-foreground outline-none" aria-live="polite">
-          Paso {b.paso} de 4: {PASOS[b.paso - 1]}
+        <p ref={titulo} tabIndex={-1} className="sr-only" aria-live="polite">
+          Paso {b.paso} de {PASOS.length}: {PASOS[b.paso - 1]}
         </p>
       </div>
 
-      <ol className="grid grid-cols-4 gap-2" aria-label="Pasos">
-        {PASOS.map((nombre, i) => {
-          const numero = i + 1
-          return (
-            <li key={nombre}>
-              <button
-                type="button"
-                // Solo hacia atrás: avanzar valida cada paso.
-                disabled={numero >= b.paso || bloqueado}
-                aria-current={numero === b.paso ? 'step' : undefined}
-                onClick={() => irA(numero)}
-                className={cn(
-                  'min-h-11 w-full rounded-t-sm border-t-4 pt-2 text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                  numero <= b.paso ? 'border-primary' : 'border-slate-300 text-muted-foreground',
-                )}
-              >
-                {numero}
-                <span className="sr-only sm:not-sr-only">. {nombre}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+      <IndicadorPasos pasos={PASOS} actual={b.paso} bloqueado={bloqueado} onIr={irA} />
 
       {recuperado && !bloqueado && (
         <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
-          Recuperamos el pedido que estabas capturando. Si es otro, usa “Empezar de nuevo”.
+          Recuperamos el pedido que estabas capturando. Si es otro, usa “Abortar pedido” y levanta uno nuevo.
         </p>
       )}
 
@@ -268,16 +246,16 @@ export default function PaginaNuevoPedido() {
       )}
 
       <ConfirmarAccion
-        abierto={confirmarDescartar}
-        titulo="¿Empezar de nuevo?"
-        descripcion="Se borrará todo lo que capturaste en este pedido."
-        textoConfirmar="Borrar y empezar"
+        abierto={confirmarAbortar}
+        titulo="¿Seguro que quieres abortar el pedido?"
+        descripcion="Se borrará todo lo que capturaste y volverás a la página de pedidos."
+        textoConfirmar="Sí, abortar"
+        textoVolver="Seguir capturando"
         onConfirmar={() => {
           descartar()
-          setError(null)
-          guardar.reset()
+          void navigate('/pedidos', { replace: true })
         }}
-        onCerrar={() => setConfirmarDescartar(false)}
+        onCerrar={() => setConfirmarAbortar(false)}
       />
     </div>
   )

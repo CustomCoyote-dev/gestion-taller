@@ -7,6 +7,7 @@ import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/compon
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { ListaNombres } from '@/components/lista-nombres'
 import { MenuUsuario } from '@/components/menu-usuario'
+import { nombresAlDia } from '@/lib/nombres'
 import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -142,7 +143,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         {t.lista_personalizacion && t.lista_personalizacion.length > 0 && (
           <div className="space-y-1">
             <h3 className="text-lg font-semibold">Nombres ({t.lista_personalizacion.length})</h3>
-            <ListaNombres lista={t.lista_personalizacion} className="text-lg" />
+            <ListaNombres lista={nombresAlDia(t)} className="text-lg" />
           </div>
         )}
         {t.notas_recepcion && (

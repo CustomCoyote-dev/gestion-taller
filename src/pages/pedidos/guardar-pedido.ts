@@ -89,11 +89,13 @@ export async function prepararPedido(
         foto_producto_path: fotos[i],
         matriz_tallas_colores: matrizDe(p),
         cantidad_total_piezas: piezas,
-        lista_personalizacion: p.conNombres ? listaNombres(p.nombres) : null,
+        lista_personalizacion: p.conNombres
+          ? listaNombres(p.nombres.map((n) => ({ ...n, falta: n.falta && estadoPiezas === 'recibido_parcial' })))
+          : null,
         origen_mercancia: p.origen,
         estado_piezas: estadoPiezas,
-        cantidad_piezas_recibidas:
-          estadoPiezas === 'completo_en_taller' ? piezas : estadoPiezas === 'recibido_parcial' ? aNumero(p.piezasRecibidas) : 0,
+        cantidad_piezas_recibidas: estadoPiezas === 'completo_en_taller' ? piezas : 0,
+        notas_recepcion: estadoPiezas === 'recibido_parcial' ? textoONulo(p.faltante) : null,
         estado_arte: estadoArteDe(p, disenos),
       }
     }),

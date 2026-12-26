@@ -1,7 +1,7 @@
 import { Font, Image, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { ReactNode } from 'react'
 import { tonoDe } from '@/lib/colores'
-import { tablaNombres } from '@/lib/nombres'
+import { NOTA_FALTA, tablaNombres } from '@/lib/nombres'
 import type { Desglose } from '@/pages/documentos/datos'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
 import type { NombreLista } from '@/types/database'
@@ -139,6 +139,7 @@ export function TablaNombres({ nombres, tamano }: { nombres: NombreLista[]; tama
         Lista de nombres ({nombres.length})
       </Text>
       <Tabla tamano={tamano} columnas={columnas} anchos={[0.6, 5, 1.5, 2.5].slice(0, columnas.length)} filas={filas} />
+      {nombres.some((n) => n.falta) && <Text style={e.negrita}>{NOTA_FALTA}</Text>}
     </View>
   )
 }

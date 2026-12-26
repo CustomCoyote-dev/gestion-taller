@@ -1,6 +1,7 @@
 import { Store, Truck } from 'lucide-react'
 import { useEffect } from 'react'
 import { Campo } from '@/components/campo'
+import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -71,7 +72,7 @@ export function CamposEntrega({
                 value={e.sucursalId}
                 onChange={(ev) => onCambiar({ sucursalId: ev.target.value })}
               >
-                <NativeSelectOption value="">Elige una sucursal</NativeSelectOption>
+                {!e.sucursalId && <OpcionTitulo>Elige una sucursal</OpcionTitulo>}
                 {opciones.map((s) => (
                   <NativeSelectOption key={s.id} value={s.id}>
                     {s.nombre}

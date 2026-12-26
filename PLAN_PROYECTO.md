@@ -34,6 +34,7 @@
 - [x] **Ajuste 2F (Pruebas en celular real):** Encabezado móvil sin barra fija, acciones del pedido agrupadas en una fila + menú `⋯`, `+ Cliente` y "Clientes recientes", medidas sin candado, "Fecha de entrega" en app y PDFs, y dirección del QR visible en `/diagnostico` y en la Hoja de Producción — **PENDIENTE DE REVISIÓN**
 - [x] **Ajuste 2G (Revisión de Nelson en cuaderno):** Entrega en tienda o por envío en cada pedido, ubicación en lista con "Otra", "Diseño" en lugar de "Arte", IVA 16% u 8% y prendas con nombre al levantar el pedido. Migración `009` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura. Migración `010` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
+- [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable. Migración `011` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -183,3 +184,21 @@
 2. Un color escrito que no se conoce se muestra sin muestra, en lugar de aproximar el tono.
 3. `aprobado_por_nombre` ahora guarda a alguien del equipo. En el PDF del cliente, un pedido aprobado dice "Aprobación", ya no "Aprobación del cliente".
 4. La fecha de entrega es obligatoria al aprobar y no puede haber pasado.
+
+---
+
+## Entrega del Ajuste 2I — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
+
+- **Recibido parcial:** ya no pide "Piezas recibidas", ni al capturar ni en el Pizarrón. Se anota qué falta (`notas_recepcion`) y cada prenda con nombre se puede marcar "Todavía no llega". Se ve con asterisco en el pedido, Modo Taller y la hoja de producción; no en el PDF del cliente.
+- **Abortar pedido:** sustituye a "Empezar de nuevo". Pide confirmación, borra el borrador y regresa a `/pedidos`.
+- **Indicador de pasos:** círculos numerados unidos por una línea, con palomita en los terminados. Se puede tocar un paso terminado para regresar.
+- **Nombres:** la sección aparece al capturar cantidades. No se puede avanzar con nombres sin talla ni con más nombres que piezas, en total o por talla y color.
+- **Listas desplegables:** el título ("Elige una sucursal") ya no aparece entre las opciones (`src/components/opcion-titulo.tsx`). Se conservan las opciones reales: "Todos", "Sin asignar", "Sin diseño todavía".
+- **Migración `011_prendas_por_llegar.sql`:** `guardar_lista_nombres` conserva `falta: true`. No cambia tablas, permisos ni datos.
+- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida. Chromium a 360, 390 y 1280 px con datos simulados, incluidas las rutas por rol sin desbordes.
+
+### Decisiones por validar (2I)
+
+1. `cantidad_piezas_recibidas` se conserva en la base, pero en "Recibido parcial" ahora vale 0; solo se llena al recibir todo.
+2. Al pasar las piezas a "Completo en taller", los asteriscos dejan de mostrarse sin tener que quitarlos uno por uno.
+3. Un pedido anterior con nombres sin talla pedirá completarlos la próxima vez que se edite ese producto.

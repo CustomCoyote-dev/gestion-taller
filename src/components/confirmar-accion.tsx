@@ -14,6 +14,7 @@ export function ConfirmarAccion({
   titulo,
   descripcion,
   textoConfirmar,
+  textoVolver = 'Volver',
   destructiva = true,
   onConfirmar,
   onCerrar,
@@ -22,6 +23,7 @@ export function ConfirmarAccion({
   titulo: string
   descripcion: string
   textoConfirmar: string
+  textoVolver?: string
   /** Botón rojo. `false` para confirmar un avance normal. */
   destructiva?: boolean
   onConfirmar: () => void
@@ -35,7 +37,7 @@ export function ConfirmarAccion({
           <AlertDialogDescription>{descripcion}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-12">Volver</AlertDialogCancel>
+          <AlertDialogCancel className="h-12">{textoVolver}</AlertDialogCancel>
           <AlertDialogAction variant={destructiva ? 'destructive' : 'default'} className="h-12" onClick={onConfirmar}>
             {textoConfirmar}
           </AlertDialogAction>

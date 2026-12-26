@@ -6,6 +6,7 @@ import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
+import { nombresAlDia } from '@/lib/nombres'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import { leerParametros } from '@/pages/boveda/parametros'
@@ -48,7 +49,6 @@ type Fila = Pick<
     | 'lista_personalizacion'
     | 'origen_mercancia'
     | 'estado_piezas'
-    | 'cantidad_piezas_recibidas'
     | 'notas_recepcion'
   > & {
     operario: { nombre_completo: string } | null
@@ -87,7 +87,7 @@ async function leer(pedidoId: string): Promise<Fila> {
        clientes(nombre_contacto, nombre_empresa),
        solicitudes_cambio(id, descripcion_cambio, revisado_en),
        partidas_pedido(id, tipo_producto, servicio, descripcion_producto, foto_producto_path, matriz_tallas_colores,
-         cantidad_total_piezas, lista_personalizacion, origen_mercancia, estado_piezas, cantidad_piezas_recibidas, notas_recepcion,
+         cantidad_total_piezas, lista_personalizacion, origen_mercancia, estado_piezas, notas_recepcion,
          operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
          ubicaciones_partida(*,
            disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
@@ -154,14 +154,10 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
         foto: await imagen(p.foto_producto_path),
         piezas: p.cantidad_total_piezas,
         desglose: desglosar(p.matriz_tallas_colores),
-        nombres: p.lista_personalizacion ?? [],
+        nombres: nombresAlDia(p),
         operario: p.operario?.nombre_completo ?? null,
         origen: ETIQUETA_ORIGEN[p.origen_mercancia],
-        recepcion:
-          ETIQUETA_PIEZAS[p.estado_piezas] +
-          (p.estado_piezas === 'recibido_parcial'
-            ? ` (${p.cantidad_piezas_recibidas} de ${p.cantidad_total_piezas})`
-            : ''),
+        recepcion: ETIQUETA_PIEZAS[p.estado_piezas],
         notasRecepcion: p.notas_recepcion,
         ubicaciones: await Promise.all(
           p.ubicaciones_partida.map(async (u) => {
