@@ -31,12 +31,12 @@
 - [x] **Hito 2C:** Ficha para ponchador externo, alertas de retraso, verificación obligatoria de primera pieza, listas de nombres + correos y cambio de acceso en panel de usuarios (`82bddd6`, `007`, Edge Function `cambiar-acceso`) — **APROBADO**
 - [x] **Ajuste 2D (Bloque A — Datos y Operación):** Servicio `vinil` (Corte de vinil, sin espejo), Bóveda en solo lectura + descarga vigente para `operario`, Catálogo de fotos de productos + botón directo de cámara, Medidas proporcionales y Mayúsculas automáticas (excepto nombres personalizados) (`834e004`, `008`, `crear-usuario`) — **APROBADO**
 - [x] **Ajuste 2E (Bloque B — Rediseño UX TDAH-friendly y Navegación):** Buscador + Filtros estilo Mercado Libre, Pizarrón con tarjetas limpias (máx. 1 nivel de profundidad) + Lista por fecha / Vista Calendario, quitar descripciones largas y badge "En línea" constante, botones claros con íconos, y barra inferior sin menú "Más" (agrupando Admin en `/ajustes`) (`094a93b`) — **APROBADO**
-- [x] **Ajuste 2F (Pruebas en celular real):** Encabezado móvil sin barra fija, acciones del pedido agrupadas en una fila + menú `⋯`, `+ Cliente` y "Clientes recientes", medidas sin candado, "Fecha de entrega" en app y PDFs, y dirección del QR visible en `/diagnostico` y en la Hoja de Producción — **PENDIENTE DE REVISIÓN**
-- [x] **Ajuste 2G (Revisión de Nelson en cuaderno):** Entrega en tienda o por envío en cada pedido, ubicación en lista con "Otra", "Diseño" en lugar de "Arte", IVA 16% u 8% y prendas con nombre al levantar el pedido. Migración `009` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
-- [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura. Migración `010` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
-- [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable. Migración `011` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
-- [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca, elegida de una lista que administra el admin o escrita con `Otra…`. Migración `012` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
-- [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente y el precio se suma al final: prenda, bordados, nombre y ponchado. Migración `013` aplicada en `taller-pruebas`. *(PENDIENTE DE REVISIÓN DE ANTIGRAVITY)*
+- [x] **Ajuste 2F (Pruebas en celular real):** Encabezado móvil sin barra fija, acciones del pedido agrupadas en una fila + menú `⋯`, `+ Cliente` y "Clientes recientes", medidas sin candado, "Fecha de entrega" en app y PDFs, y dirección del QR visible en `/diagnostico` y en la Hoja de Producción — **APROBADO**
+- [x] **Ajuste 2G (Revisión de Nelson en cuaderno):** Entrega en tienda o por envío (`pedidos_entrega`), ubicación en lista con "Otra", "Diseño" en lugar de "Arte", IVA 16% u 8% y prendas con nombre al levantar el pedido (`009`) — **APROBADO**
+- [x] **Ajuste 2H (Segunda revisión de Nelson en cuaderno):** Paleta de colores con muestra, pedidos en espera de anticipo sin fecha de entrega, aprobador elegido de la lista de usuarios, referencia de pago explicada y nombres solo dentro de la captura (`010`) — **APROBADO**
+- [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable (`011`) — **APROBADO**
+- [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca administrable (`/admin/marcas`) o escrita con `Otra…` (`012`) — **APROBADO**
+- [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente (`trg_candado_nombres`) y el precio se suma por partes (`ubicaciones_precios`, `guardar_precios`, `013`) — **APROBADO**; correcciones de la revisión en `014` (candado de estado en `guardar_precios` y texto proporcional en `texto_ubicaciones`), aplicadas en `taller-pruebas` *(pendientes de revisión de Antigravity)*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -123,122 +123,16 @@
   2. **Separar producción (`taller-produccion` en Supabase + rama `pruebas` + plan/alojamiento comercial)** antes de cargar clientes reales y operar ~2 semanas en producción.
   3. **Fase 3** (3A CFDI 4.0 → 3B Métricas → 3C Multi-Sucursal) después de estabilizar producción.
 
----
+### Revisión de Ajustes 2F a 2K (`009`–`013`) — APROBADOS (con 2 correcciones menores en `014`)
 
-## Entrega del Ajuste 2F — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
-
-100% frontend: sin migraciones SQL ni cambios de Fase 3.
-
-- **Encabezado móvil:** sin la barra "Gestión Taller". Franja roja solo sin conexión; el operario conserva su menú de usuario junto al título. `encabezado-detalle.tsx` da la cabecera de una fila a `/pedidos/:id` y `/taller/:id`.
-- **`/pedidos/:id`:** `Aprobar`, `Enviar / Cliente` (WhatsApp, Correo, PDF Cliente; solo `admin` y `tienda`) y `Hoja PDF` en una fila. `Cancelar` y `Eliminar` en `⋯`.
-- **Taller y Pizarrón:** `Iniciar`/`Terminar` junto a `Problema`; `Hoja PDF` y `Ver pedido` en una fila.
-- **Clientes:** `+ Cliente` en `/pedidos` y "Clientes recientes" (8) en el Paso 1, por último pedido o fecha de alta.
-- **Medidas:** tres campos sin candado; el lado vacío se guarda como `null`.
-- **"Fecha de entrega"** en toda la app, ambos PDF y el mensaje al cliente. La columna SQL no cambió.
-- **QR:** renglón "Dirección para QR" en `/diagnostico` y host impreso bajo el código.
-- **Pruebas:** `npm run build` sin errores; Chromium a 360, 390 y 1280 px con los cuatro roles y datos simulados (sin tocar Supabase), sin desbordes horizontales.
-
-### Decisiones por validar (2F)
-
-1. "Clientes recientes" se ve desde que abre el Paso 1, no solo al tocar el buscador: ahorra un toque.
-2. En una cotización, a menos de 640 px el botón dice solo `Enviar`, para que los tres quepan en una fila.
-3. La medida sugerida (`Prop. (~6.7)`) se muestra desde 640 px; en celular no cabe y dice `Prop.`.
-4. En Modo Taller, `Terminar` aparece hasta que el trabajo está en proceso; antes se veía deshabilitado.
-5. La prioridad "Normal" ya no se muestra en el detalle del pedido ni del trabajo, igual que en las tarjetas.
-
----
-
-## Entrega del Ajuste 2G — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
-
-- **Entrega:** se quitó "Dirección de entrega" del cliente. En el Paso 4 se elige `En tienda` (con su sucursal) o `Envío` (quién recibe, teléfono, dirección e indicaciones; solo la dirección es obligatoria). Se corrige en `/pedidos/:id` hasta que el pedido se entrega o se cancela, y queda en la bitácora. También sale en el PDF y en el mensaje del cliente.
-- **Ubicación:** lista desplegable según el producto, con `Otra…` para escribirla.
-- **"Diseño" en lugar de "Arte"** en toda la app. La columna SQL `estado_arte` no cambió.
-- **IVA:** `Sin IVA`, `16%` u `8%` en el asistente y en `Editar precios`. El PDF muestra la tasa.
-- **Prendas con nombre:** casilla "Algunas prendas llevan nombre" bajo las tallas del Paso 2. Cada nombre elige su talla entre las capturadas, con conteo "2 con nombre · 3 sin nombre". El botón del pedido dice `Prendas con nombre` o `Con nombre: 2 de 5` y abre el mismo editor.
-- **Productos nuevos:** Playera, Playera polo y Chaleco.
-- **Migración `009_entrega_e_iva.sql`:** tabla `pedidos_entrega` (1:1, con RLS), `pedido_abierto()`, `tasa_iva()` y `editar_partida()` con la tasa del pedido. No cambia ni borra datos.
-- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, con los cuatro roles y `anon`. Chromium a 360, 390 y 1280 px con datos simulados: 81 combinaciones de rol, ruta y ancho sin desbordes.
-
-### Decisiones por validar (2G)
-
-1. La entrega va en su propia tabla y no en `pedidos`: el operario puede leer sus pedidos, y así no recibe domicilios ni teléfonos.
-2. `tienda` puede corregir la entrega aunque el pedido esté en producción: no cambia lo que se fabrica ni la versión de la orden.
-3. La tasa de IVA se deduce de los importes guardados. Los pedidos anteriores no necesitan conversión.
-4. Las direcciones ya guardadas en clientes se conservan: se proponen al elegir `Envío`, y el PDF de un pedido anterior la sigue usando.
-5. Si hay más nombres que piezas, o falta una talla, se avisa pero se permite guardar.
-6. Las sucursales de tipo "Taller" no aparecen para recoger, salvo que no haya otra.
-
----
-
-## Entrega del Ajuste 2H — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
-
-- **Color:** paleta de 24 colores comunes (`src/lib/colores.ts`) u `Otro color…` para escribirlo. El nombre y su muestra se ven en el pedido, Modo Taller y ambos PDF.
-- **Espera de anticipo:** si falta anticipo, el Paso 4 ofrece `Guardar en espera de anticipo`, con fecha de entrega opcional. El pedido lleva la insignia "Espera anticipo", con filtro propio en `/pedidos`. El botón `Anticipo` registra el pago y, si lo cubre, abre la aprobación con la fecha.
-- **¿Quién aprobó?:** lista de usuarios activos; propone al de la sesión.
-- **Referencia del pago:** el campo cambia según el método (clave de rastreo, últimos 4 dígitos, número de cheque) y no aparece en efectivo.
-- **Prendas con nombre:** sin botón propio en el pedido. Se capturan en el Paso 2 y se corrigen dentro de `Editar`.
-- **Migración `010_espera_de_anticipo.sql`:** `fecha_compromiso` acepta `NULL` solo en cotización o cancelado (CHECK), y RPC `editar_producto` que une `editar_partida` y `guardar_lista_nombres` en una transacción. No cambia ni borra datos.
-- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, como tienda, encargado y operario. Chromium a 360, 390 y 1280 px con datos simulados: 81 combinaciones de rol, ruta y ancho sin desbordes.
-
-### Decisiones por validar (2H)
-
-1. "Espera anticipo" no es un estado nuevo: es una cotización con anticipo sin cubrir. El candado 4.1 no cambió.
-2. Un color escrito que no se conoce se muestra sin muestra, en lugar de aproximar el tono.
-3. `aprobado_por_nombre` ahora guarda a alguien del equipo. En el PDF del cliente, un pedido aprobado dice "Aprobación", ya no "Aprobación del cliente".
-4. La fecha de entrega es obligatoria al aprobar y no puede haber pasado.
-
----
-
-## Entrega del Ajuste 2I — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
-
-- **Recibido parcial:** ya no pide "Piezas recibidas", ni al capturar ni en el Pizarrón. Se anota qué falta (`notas_recepcion`) y cada prenda con nombre se puede marcar "Todavía no llega". Se ve con asterisco en el pedido, Modo Taller y la hoja de producción; no en el PDF del cliente.
-- **Abortar pedido:** sustituye a "Empezar de nuevo". Pide confirmación, borra el borrador y regresa a `/pedidos`.
-- **Indicador de pasos:** círculos numerados unidos por una línea, con palomita en los terminados. Se puede tocar un paso terminado para regresar.
-- **Nombres:** la sección aparece al capturar cantidades. No se puede avanzar con nombres sin talla ni con más nombres que piezas, en total o por talla y color.
-- **Listas desplegables:** el título ("Elige una sucursal") ya no aparece entre las opciones (`src/components/opcion-titulo.tsx`). Se conservan las opciones reales: "Todos", "Sin asignar", "Sin diseño todavía".
-- **Migración `011_prendas_por_llegar.sql`:** `guardar_lista_nombres` conserva `falta: true`. No cambia tablas, permisos ni datos.
-- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida. Chromium a 360, 390 y 1280 px con datos simulados, incluidas las rutas por rol sin desbordes.
-
-### Decisiones por validar (2I)
-
-1. `cantidad_piezas_recibidas` se conserva en la base, pero en "Recibido parcial" ahora vale 0; solo se llena al recibir todo.
-2. Al pasar las piezas a "Completo en taller", los asteriscos dejan de mostrarse sin tener que quitarlos uno por uno.
-3. Un pedido anterior con nombres sin talla pedirá completarlos la próxima vez que se edite ese producto.
-
----
-
-## Entrega del Ajuste 2J — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
-
-- **Color en gorras:** al elegir `Gorra`, las cantidades se capturan por color, con el mismo selector de las prendas y sin tallas. En la matriz se guarda como `{"color": "NEGRO", "UNITALLA": 10}`. Los nombres se asignan por color.
-- **Marca:** lista desplegable con las marcas activas, `Otra…` (abre un campo para escribirla) y `Sin marca`. Es obligatorio elegir una opción. Se ve en el pedido, el resumen, Modo Taller, la ficha para ponchador y ambos PDF.
-- **`/admin/marcas`:** el administrador agrega, renombra, activa y desactiva marcas. Está en Ajustes.
-- **Editar:** la marca se corrige junto con cantidades, nombres y ubicaciones; queda en la bitácora y sube la versión de la orden si ya está en producción.
-- **Migración `012_marcas_de_gorra.sql`:** tabla `marcas` (lectura para usuarios activos, escritura solo admin) con Kamel y Yupoong; columna `partidas_pedido.marca`; RPC `guardar_marca`; `editar_producto` acepta la marca y sigue sirviendo a equipos con la versión anterior.
-- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, como admin, tienda, encargado y operario. Chromium a 360, 390 y 1280 px con datos simulados: 84 combinaciones de rol, ruta y ancho sin desbordes.
-
-### Decisiones por validar (2J)
-
-1. Una marca por producto (decisión de Nelson): dos marcas en un pedido son dos productos, cada uno con su precio.
-2. La marca se guarda como texto: renombrarla en la lista no cambia pedidos anteriores, y lo escrito en `Otra…` no se agrega a la lista.
-3. Las gorras ya no ofrecen tallas ni cantidad única. Las capturadas antes conservan su forma y se pueden pasar a "Por color" desde `Editar`.
-4. Cada producto nuevo del asistente empieza en `Gorra` (decisión de Nelson).
-
----
-
-## Entrega del Ajuste 2K — PENDIENTE DE REVISIÓN DE ANTIGRAVITY
-
-- **Nombres (Paso 3):** cada ubicación es de `Diseño` o de `Nombres` (una de nombres por producto), con medida, letra e hilo y la lista adentro. En un caso especial, un nombre puede ir en otra ubicación.
-- **Lista pendiente:** con "El cliente manda la lista después" se captura cuántas piezas llevarán nombre. El pedido avanza y avisa "Faltan N nombres" en pedido, Pizarrón, Modo Taller y ambos PDF, pero la base no deja terminar el producto.
-- **Precio (Paso 4):** prenda + cada bordado = precio por pieza. Aparte, cargo por nombre (opcional) y ponchado (una vez por producto; vacío no aplica, 0 es cortesía). `Editar precios` usa la misma lista.
-- **PDF del cliente:** precio por pieza, nombres y ponchado. El costo de cada bordado no se consulta ni se imprime.
-- **Migración `013_nombres_y_precios.sql`:** `ubicaciones_partida.tipo`, `partidas_pedido.nombres_esperados`, tabla `ubicaciones_precios` (mismas políticas que `partidas_precios`), columnas nuevas en `partidas_precios`, RPC `guardar_precios` y cálculo único en `recalcular_importes`. No cambia pedidos existentes.
-- **Pruebas:** ensayo en `taller-pruebas` dentro de una transacción revertida, como tienda, encargado y operario. Chromium a 360, 390 y 1280 px con datos simulados: 84 combinaciones de rol, ruta y ancho sin desbordes; el operario no solicita precios.
-
-### Decisiones por validar (2K)
-
-1. Con la lista pendiente se cobran los nombres que se esperan, no solo los recibidos.
-2. Un bordado sin precio avisa, pero no impide guardar.
-3. Los pedidos anteriores conservan su precio único: al abrir `Editar precios` aparece completo en la prenda. Si tienen nombres, se pide su ubicación al editar el producto.
-4. El ponchado solo aparece en productos de bordado y se cobra por producto, no por pedido.
-5. El precio de una gorra del taller incluye un bordado al frente (decisión de Nelson): `Frente` aparece como "Incluido en la gorra", no pide precio y admite un cargo extra. Si la gorra la trae el cliente, se cobra. No requirió migración.
-6. Un solo botón, `Agregar otra ubicación`: ahí se elige `Diseño` o `Nombres` (decisión de Nelson).
+* **Seguridad y privacidad verificada en las 5 migraciones (`009`–`013`):**
+  * `009_entrega_e_iva.sql`: Gran acierto separar `pedidos_entrega` en tabla 1:1 para que `operario` nunca reciba domicilios ni teléfonos. `tasa_iva()` deduce 0%/8%/16% sin romper pedidos previos.
+  * `010_espera_de_anticipo.sql`: `CHECK (fecha_compromiso IS NOT NULL OR estado_general IN ('cotizacion', 'cancelado'))` garantiza que nunca llegue un pedido sin fecha al taller.
+  * `011_prendas_por_llegar.sql`: Flag `falta: true` limpio y retrocompatible.
+  * `012_marcas_de_gorra.sql`: Catálogo `marcas` con índice único `lower(nombre)`, escritura exclusiva `admin` y `marca` integrada al trigger de `version_orden`.
+  * `013_nombres_y_precios.sql`: `ubicaciones_precios` correctamente separada de `ubicaciones_partida` (operario sigue sin acceso a precios), índice único `idx_ubicaciones_una_de_nombres` y candado `trg_candado_nombres` impidiendo terminar con lista pendiente.
+* **Todas las 27 decisiones de 2F (5), 2G (6), 2H (4), 2I (3), 2J (4) y 2K (6) quedan VALIDADAS Y APROBADAS.**
+* **2 hallazgos detectados en `013_nombres_y_precios.sql` — CORREGIDOS en `014_correcciones_2k.sql`, aplicada en `taller-pruebas` y verificada en transacción revertida:**
+  1. **Seguridad (recomendado antes de producción):** `guardar_precios()` es `SECURITY DEFINER`, pero hoy no valida `estado_general NOT IN ('entregado', 'cancelado')` ni `pedido_editable_por_tienda(p_pedido_id)` para `tienda`. Una llamada directa a la API permitiría a `tienda` alterar precios de un pedido en producción o cerrado.
+  2. **Regresión menor en bitácora:** `texto_ubicaciones()` en `013` volvió a escribir `10 × — cm` en lugar de conservar el formato proporcional de la `008` (`10 cm de ancho × proporcional`).
+* **Nota para separar producción:** Al crear `taller-produccion`, aplicar en orden las migraciones `001` a `014` + desplegar `crear-usuario` y `cambiar-acceso`.
