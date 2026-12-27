@@ -499,6 +499,56 @@ export function DiagramaProducto({
   )
 }
 
+/** Solo la vista donde va una ubicación, en grande. `null` si no está en el dibujo. */
+export function VistaUbicacion({
+  tipo,
+  ubicacion,
+  numero,
+  clase,
+  className,
+}: {
+  tipo: string
+  ubicacion: string
+  numero: number
+  clase: TipoUbicacion
+  className?: string
+}) {
+  const dibujo = DIBUJOS[tipo]
+  const vista = dibujo?.vistas.find((v) => v.zonas.some((z) => igual(z.nombre, ubicacion)))
+  const zona = vista?.zonas.find((z) => igual(z.nombre, ubicacion))
+  if (!dibujo || !vista || !zona) return null
+  const abajo = Math.min(dibujo.alto, ...dibujo.vistas.map((v) => v.y).filter((y) => y > vista.y))
+  const tono = tonoUbicacion(numero)
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={`0 0 ${vista.ancho} ${abajo - vista.y}`}
+      fontFamily="Arial, Helvetica, sans-serif"
+      role="img"
+      aria-label={`${tipo}, vista ${vista.titulo.toLowerCase()}: va en ${ubicacion}`}
+      className={className}
+    >
+      <text x={vista.ancho / 2} y={14} textAnchor="middle" fontSize={12} fontWeight={700} fill={TINTA}>
+        {vista.titulo}
+      </text>
+      <g transform="translate(0 18)">
+        <g fill="#ffffff" stroke={TINTA} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
+          {vista.dibujo}
+        </g>
+        {vista.pies?.map(([x, texto]) => (
+          <text key={texto} x={x} y={vista.pieY} textAnchor="middle" fontSize={10.5} fill={TINTA}>
+            {texto}
+          </text>
+        ))}
+        <path d={zona.d} fill={tono.suave} fillOpacity={0.75} stroke={tono.fuerte} strokeWidth={2.5} strokeLinejoin="round" />
+        <g transform={`translate(${zona.x} ${zona.y})`}>
+          <Numero tipo={clase}>{numero}</Numero>
+        </g>
+      </g>
+    </svg>
+  )
+}
+
 /** Para elegir ubicaciones tocando el dibujo. Escribe el mismo valor que la lista desplegable. */
 export function DiagramaInteractivo({
   tipo,

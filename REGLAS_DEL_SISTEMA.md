@@ -181,6 +181,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
   * `estado_produccion` (TEXT NOT NULL DEFAULT `'en_espera'` CHECK: `en_espera` | `en_proceso` | `pausado_con_problema` | `terminado`)
   * `primera_pieza_verificada` (BOOLEAN DEFAULT false)
   * `merma_piezas` (INT DEFAULT 0), `notas_merma` (TEXT)
+  * `avance_taller` (JSONB): conteo de piezas, bordados y nombres hechos; solo se escribe con `contar_piezas_taller` y `guardar_avance_taller`
 * `creado_en`, `eliminado_en`
 
 ### 3.11 `partidas_precios` (Precios por partida 1:1 con `partidas_pedido` — tabla separada)

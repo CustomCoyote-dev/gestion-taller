@@ -5,7 +5,7 @@ import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
-import type { Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
+import type { AvanceTaller, ClaveAvance, Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
 
 // PRIVACIDAD: el Modo Taller nunca consulta clientes, clientes_fiscales,
 // pedidos_financiero, partidas_precios ni pagos_pedido, sea cual sea el rol.
@@ -185,6 +185,52 @@ export function useAvance(partidaId: string) {
       if (error) throw error
     },
     onSuccess: (_, { aviso }) => toast.success(aviso),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: refrescar,
+  })
+}
+
+/** Marca o desmarca bordados y nombres. Se ve al instante: los nombres se marcan muy seguido. */
+export function useMarcarAvance(partidaId: string) {
+  const queryClient = useQueryClient()
+  const refrescar = useRefrescarTrabajo()
+  const clave = ['taller', 'trabajo', partidaId]
+  const mutationKey = ['avance-taller', partidaId]
+  return useMutation({
+    mutationKey,
+    // En fila: marcar y desmarcar el mismo renglón llega en ese orden.
+    scope: { id: `avance-${partidaId}` },
+    mutationFn: async (cambios: Record<string, true | null>) => {
+      const { error } = await supabase.rpc('guardar_avance_taller', { p_partida_id: partidaId, p_cambios: cambios })
+      if (error) throw error
+    },
+    onMutate: async (cambios) => {
+      await queryClient.cancelQueries({ queryKey: clave })
+      queryClient.setQueryData<Trabajo | null>(clave, (t) => {
+        if (!t) return t
+        const avance: AvanceTaller = { ...t.avance_taller }
+        for (const [clave, valor] of Object.entries(cambios) as [ClaveAvance, true | null][]) {
+          if (valor) avance[clave] = valor
+          else delete avance[clave]
+        }
+        return { ...t, avance_taller: avance }
+      })
+    },
+    onError: (error) => toast.error(mensajeError(error)),
+    // Solo tras el último toque: si no, la respuesta de uno borraría por un momento el siguiente.
+    onSettled: () => (queryClient.isMutating({ mutationKey }) === 1 ? refrescar() : undefined),
+  })
+}
+
+export function useContarPiezas(partidaId: string) {
+  const refrescar = useRefrescarTrabajo()
+  return useMutation({
+    mutationFn: async (faltan: Record<string, number>) => {
+      const { error } = await supabase.rpc('contar_piezas_taller', { p_partida_id: partidaId, p_faltan: faltan })
+      if (error) throw error
+    },
+    onSuccess: (_, faltan) =>
+      toast.success(Object.keys(faltan).length > 0 ? 'Se guardó lo que falta. El encargado ya puede verlo' : 'Piezas completas'),
     onError: (error) => toast.error(mensajeError(error)),
     onSettled: refrescar,
   })

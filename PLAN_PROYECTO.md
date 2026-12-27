@@ -41,6 +41,7 @@
 - [x] **Ajuste 2M (Bóveda Pro, `mm`, Madeira y Catálogo en Lote):** Migración `016` (`mm` predeterminado + borrado lógico en `versiones_diseno`), mini-galería en cuadrícula por cliente, fix `"Elegir archivo"`, lectura `.DST` (exacta) / `.EMB` (mejor esfuerzo), hilos Madeira (4 dígitos + paleta de 24 colores) y subida múltiple en `/catalogo-fotos` — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2P (Guía del operario por bordado):** contar piezas, un bordado a la vez con imagen, lugar y archivo juntos, nombres uno por uno — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -191,3 +192,20 @@
   2. Los pasos son una guía, no un candado: se puede abrir cualquiera. Solo `Marcar terminado` exige la primera pieza y los nombres completos.
   3. `Sin asignar` va en negritas y no en rojo, para no llenar la lista de rojo.
   4. El calendario no carga los entregados de forma normal; aparecen en verde con el filtro `Entregados`.
+
+### Entrega del Ajuste 2P (Claude, 2026-12-26) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** en 2O el archivo quedaba dentro de un paso “Preparar diseños” separado de su ubicación. El operario no veía qué bordar en cada lugar. Sustituye los cuatro pasos de `/taller/:id`.
+* **Migración `017_avance_por_bordado.sql`** (aplicada en `taller-pruebas`): columna `partidas_pedido.avance_taller` y RPC `contar_piezas_taller` y `guardar_avance_taller`. El operario solo puede usarlas en sus trabajos y sigue sin poder cambiar directamente el semáforo de piezas.
+* **1. Contar:** `Están las 12` o `Falta alguna`, por color y talla. Lo que falta pone las piezas en “Recibido parcial”, se ve en rojo en Pedidos y Pizarrón y queda en la bitácora. El trabajo pasa solo a “En proceso”.
+* **2. Un bordado a la vez:** cada tarjeta junta la imagen, el dibujo de esa vista, en cuáles piezas va, medidas, hilos y `Descargar diseño`. Primero lo que llevan todas las piezas y al final los nombres. La marcada con `Haz este` es la que sigue; se puede elegir otra.
+* **3. Primera pieza:** se pide una vez, en el primer bordado.
+* **4. Nombres uno por uno**, con el color y la talla de su prenda.
+* **5. `Terminar trabajo`** aparece cuando ya está todo marcado. El avance vive en la base: se puede cambiar de equipo.
+* **Si llegan piezas que faltaban,** los bordados ya marcados vuelven a quedar pendientes, porque no se hicieron en ellas.
+* **Verificado:** `npm run build` sin errores. En Chromium, un pedido de 12 gorras (6 verdes con nombre y 6 amarillas) de principio a fin como operario a 360 y 1280 px; la pantalla con operario, encargado y admin a 360, 390 y 1280 px sin desbordes. Permisos de las RPC probados por la API. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. Las tarjetas conservan el número del diagrama y la hoja impresa, aunque aquí salgan en otro orden (1, 3, 2).
+  2. `Terminar trabajo` avisa si faltan piezas por llegar, pero lo permite.
+* **Límite actual:** un diseño siempre va en todas las piezas del producto. Solo los nombres distinguen color. Para un logo que va nada más en las verdes hay que capturar las verdes como otro producto.
+* **Nota para separar producción:** aplicar las migraciones `001` a `017`.

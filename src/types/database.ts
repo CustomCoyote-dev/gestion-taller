@@ -235,6 +235,13 @@ export type PagoPedido = {
   creado_en: string
 }
 
+/** Lo que marca el operario. `u:` es un bordado y `n:` un nombre (ver `lib/avance-taller.ts`). */
+export type ClaveAvance = `u:${string}` | `n:${string}`
+export type AvanceTaller = {
+  piezas?: { total: number; faltan: Record<string, number> }
+  [clave: ClaveAvance]: true | undefined
+}
+
 export type PartidaPedido = {
   id: string
   pedido_id: string
@@ -262,6 +269,8 @@ export type PartidaPedido = {
   primera_pieza_verificada: boolean
   merma_piezas: number
   notas_merma: string | null
+  /** Solo se cambia con `contar_piezas_taller` y `guardar_avance_taller`. */
+  avance_taller: AvanceTaller
   creado_en: string
   eliminado_en: string | null
 }
@@ -478,6 +487,10 @@ export type Database = {
       /** admin y encargado. Cuenta también las eliminadas, que conservan su número. */
       siguiente_version_diseno: { Args: { p_diseno_id: string }; Returns: number }
       /** Pausa la partida y registra la alerta. El operario solo puede con las suyas. */
+      /** Cuenta las piezas: mueve el semáforo, lo anota en la bitácora y empieza el trabajo. */
+      contar_piezas_taller: { Args: { p_partida_id: string; p_faltan: Record<string, number> }; Returns: undefined }
+      /** `true` marca y `null` desmarca un bordado o un nombre. */
+      guardar_avance_taller: { Args: { p_partida_id: string; p_cambios: Record<string, true | null> }; Returns: undefined }
       reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
       /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */
       solicitar_cambio: { Args: { p_pedido_id: string; p_descripcion: string }; Returns: string }
