@@ -117,6 +117,9 @@ export default function PaginaClientes() {
                       <span className="min-w-0 break-words whitespace-pre-line">{c.notas_generales}</span>
                     </p>
                   )}
+                  {c.es_taller && (
+                    <p className="text-sm text-muted-foreground">Sus diseños se pueden usar en el pedido de cualquier cliente.</p>
+                  )}
                   {(c.requiere_factura || (esAdmin && c.credito_autorizado)) && (
                     <div className="flex flex-wrap gap-2">
                       {c.requiere_factura && <Badge variant="secondary">Requiere factura</Badge>}
@@ -137,7 +140,7 @@ export default function PaginaClientes() {
                       Editar
                     </Button>
                   )}
-                  {esAdmin && (
+                  {esAdmin && !c.es_taller && (
                     <Button
                       variant="outline"
                       className="h-11 text-destructive"

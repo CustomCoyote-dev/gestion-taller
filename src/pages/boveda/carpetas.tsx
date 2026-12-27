@@ -6,13 +6,13 @@ import { useMostrarMas } from '@/components/mostrar-mas'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { plural } from '@/lib/texto'
 
-export type Carpeta = { clave: string; nombre: string; a: string; disenos: DisenoConDetalle[] }
+export type Carpeta = { clave: string; nombre: string; a: string; disenos: DisenoConDetalle[]; primero?: boolean }
 
 const ultimo = (c: Carpeta) => c.disenos.reduce((max, d) => (d.creado_en > max ? d.creado_en : max), '')
 const porNombre = (a: Carpeta, b: Carpeta) => a.nombre.localeCompare(b.nombre, 'es')
 
 export const ordenarCarpetas = (carpetas: Carpeta[], recientes: boolean) =>
-  carpetas.sort((a, b) => (recientes && ultimo(b).localeCompare(ultimo(a))) || porNombre(a, b))
+  carpetas.sort((a, b) => Number(!!b.primero) - Number(!!a.primero) || (recientes && ultimo(b).localeCompare(ultimo(a))) || porNombre(a, b))
 
 /** Una por cliente o por tag, con la imagen de su diseño más nuevo. */
 export function Carpetas({ carpetas, deTags = false }: { carpetas: Carpeta[]; deTags?: boolean }) {

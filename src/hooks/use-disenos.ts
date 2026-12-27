@@ -20,7 +20,7 @@ type VersionResumen = Pick<
 >
 
 export type DisenoConDetalle = DisenoBoveda & {
-  clientes: Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa'>
+  clientes: Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa' | 'es_taller'>
   versiones_diseno: VersionResumen[]
 }
 
@@ -28,7 +28,7 @@ export type VersionConAutor = VersionDiseno & { perfiles_usuarios: { nombre_comp
 
 const VERSIONES =
   'versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path, ancho_valor, alto_valor)' as const
-const DETALLE = `*, clientes!inner(id, nombre_contacto, nombre_empresa), ${VERSIONES}` as const
+const DETALLE = `*, clientes!inner(id, nombre_contacto, nombre_empresa, es_taller), ${VERSIONES}` as const
 
 /**
  * PRIVACIDAD: el operario no consulta la tabla `clientes`, ni siquiera anidada.

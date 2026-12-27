@@ -51,7 +51,7 @@ export function useClientesRecientes(clientes: Cliente[] | undefined) {
   }
 }
 
-export type ClienteBoveda = Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa'>
+export type ClienteBoveda = Pick<Cliente, 'id' | 'nombre_contacto' | 'nombre_empresa' | 'es_taller'>
 
 export async function clientesDeBoveda(signal: AbortSignal): Promise<ClienteBoveda[]> {
   const { data, error } = await supabase.rpc('clientes_de_boveda').abortSignal(signal)

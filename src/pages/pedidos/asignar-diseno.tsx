@@ -1,6 +1,6 @@
 import { ImagePlus, Replace } from 'lucide-react'
 import { useState } from 'react'
-import { GaleriaDisenos } from '@/components/galeria-disenos'
+import { DisenosParaPedido, sirveParaPedido } from '@/components/disenos-para-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
@@ -58,7 +58,7 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
   const [creando, setCreando] = useState(false)
 
   const opciones = (disenos.data ?? []).filter(
-    (d) => d.cliente_id === pedido.cliente_id && d.tipo_servicio === partida.servicio,
+    (d) => sirveParaPedido(d, pedido.cliente_id) && d.tipo_servicio === partida.servicio,
   )
   const diseno = opciones.find((d) => d.id === disenoId)
   const vigente = diseno?.versiones_diseno.find((v) => v.es_vigente)
@@ -107,7 +107,13 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
               </p>
             )}
             {opciones.length > 0 ? (
-              <GaleriaDisenos disenos={opciones} elegido={disenoId} deshabilitada={guardar.isPending} onElegir={setDisenoId} />
+              <DisenosParaPedido
+                disenos={opciones}
+                clienteId={pedido.cliente_id}
+                elegido={disenoId}
+                deshabilitada={guardar.isPending}
+                onElegir={setDisenoId}
+              />
             ) : (
               <p className="text-sm text-muted-foreground">
                 Este cliente no tiene diseños de {servicio}. Crea uno para asignarlo.
@@ -134,7 +140,7 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
             {cambio && admiteSolicitudes(pedido.estado_general) && (
               <Aviso>
                 El pedido ya está en producción. La orden subirá de versión: imprime de nuevo la Hoja de Producción y avisa
-                al operario.
+                al taller.
               </Aviso>
             )}
             <MensajeError mensaje={guardar.error && mensajeError(guardar.error)} />

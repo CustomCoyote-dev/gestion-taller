@@ -2,7 +2,8 @@ import { ImagePlus, Images, X } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { DiagramaInteractivo } from '@/components/diagrama-producto'
-import { GaleriaDisenos, imagenDe } from '@/components/galeria-disenos'
+import { DisenosParaPedido, sirveParaPedido } from '@/components/disenos-para-pedido'
+import { imagenDe } from '@/components/galeria-disenos'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
@@ -65,7 +66,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
   return (
     <>
       {b.partidas.map((p, i) => {
-        const delCliente = disenos.data.filter((d) => d.cliente_id === b.cliente?.id && d.tipo_servicio === p.servicio)
+        const disponibles = disenos.data.filter((d) => sirveParaPedido(d, b.cliente?.id) && d.tipo_servicio === p.servicio)
         return (
           <Card key={p.id} className="gap-4 p-4" role="group" aria-label={`Diseño del producto ${i + 1}`}>
             <div>
@@ -92,7 +93,8 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
                 ubicacion={u}
                 numero={j + 1}
                 partida={p}
-                disenos={delCliente}
+                disenos={disponibles}
+                clienteId={b.cliente?.id}
                 onCambiar={(cambios) => cambiarUbicacion(p, u.id, cambios)}
                 onPartida={(cambios) => cambiarPartida(p.id, cambios)}
                 onActivar={() => activar(p.id, u.id)}
@@ -163,6 +165,7 @@ function EditorUbicacion({
   numero,
   partida,
   disenos,
+  clienteId,
   onCambiar,
   onPartida,
   onActivar,
@@ -173,6 +176,7 @@ function EditorUbicacion({
   numero: number
   partida: PartidaBorrador
   disenos: DisenoConDetalle[]
+  clienteId: string | undefined
   onCambiar: (cambios: Partial<UbicacionBorrador>) => void
   onPartida: (cambios: Partial<PartidaBorrador>) => void
   onActivar: () => void
@@ -216,6 +220,7 @@ function EditorUbicacion({
               />
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-medium break-words">{diseno?.nombre_diseno ?? 'Cargando diseño…'}</p>
+                {diseno && diseno.cliente_id !== clienteId && <p>Diseño del taller</p>}
                 {diseno && <p className="text-muted-foreground">{textoVigente(vigente)}</p>}
               </div>
             </div>
@@ -246,8 +251,9 @@ function EditorUbicacion({
             </Button>
           </div>
           {eligiendo && (
-            <GaleriaDisenos
+            <DisenosParaPedido
               disenos={disenos}
+              clienteId={clienteId}
               elegido={u.disenoId}
               onElegir={(disenoId) => {
                 onCambiar({ disenoId })

@@ -44,6 +44,7 @@
 - [x] **Ajuste 2P (Guía del operario por bordado):** contar piezas, un bordado a la vez con imagen, lugar y archivo juntos, nombres uno por uno — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2Q (Diseños solo en algunos colores):** elegir en qué piezas va cada diseño o etiqueta, cobrarlo solo en esas y verlo en pedido, taller y PDF — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2R (Taller compartido y bóveda por carpetas):** los pedidos llegan completos al taller y cada quien toma el suyo; pedidos sin fecha; bóveda por cliente y tags — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2S (Diseños del taller en cualquier pedido):** carpeta propia del taller y sus diseños disponibles para todos los clientes — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -237,5 +238,12 @@
 * **Decisiones por validar:**
   1. Un operario puede avanzar un pedido aunque no lo haya tomado; queda anotado como participante.
   2. Quien ya tenía avance en un pedido quedó como participante. Lo asignado sin empezar quedó libre.
-  3. Cada diseño sigue necesitando un cliente. Para los propios del taller conviene crear un cliente “Taller”.
-* **Nota para separar producción:** aplicar las migraciones `001` a `020`.
+  3. Cada diseño sigue necesitando un cliente. Los propios del taller: ver 2S.
+
+### Entrega del Ajuste 2S (Claude, 2026-12-27) — PENDIENTE DE REVISIÓN
+
+* **Migración `021_disenos_del_taller.sql`** (aplicada en `taller-pruebas`): columna `clientes.es_taller`, uno solo, y el cliente `Taller` ya creado. Se reconoce por la marca, así que se le puede cambiar el nombre; no se puede eliminar.
+* **Bóveda:** la carpeta `Taller` va primero y se ve aunque esté vacía.
+* **Pedidos:** al elegir diseño, en el asistente y en un pedido ya creado, se separa `Del cliente` y `Del taller`. Los de otros clientes siguen sin aparecer. Se puede buscar por nombre o tag.
+* **Verificado:** `npm run build` sin errores. En Chromium: crear un diseño del taller, usarlo en un pedido nuevo y en uno existente, y verlo como operario. Datos temporales borrados.
+* **Nota para separar producción:** aplicar las migraciones `001` a `021`.

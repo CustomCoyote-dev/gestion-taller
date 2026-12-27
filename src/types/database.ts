@@ -120,6 +120,8 @@ export type Cliente = {
   requiere_factura: boolean
   /** Solo admin puede modificarlo. */
   credito_autorizado: boolean
+  /** El propio taller, uno solo: sus diseños sirven para el pedido de cualquier cliente. */
+  es_taller: boolean
   creado_en: string
   eliminado_en: string | null
 }
@@ -574,7 +576,7 @@ export type Database = {
       /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
       clientes_de_boveda: {
         Args: never
-        Returns: { id: string; nombre_contacto: string; nombre_empresa: string | null }[]
+        Returns: { id: string; nombre_contacto: string; nombre_empresa: string | null; es_taller: boolean }[]
       }
       /** Nombre y empresa de los pedidos asignados al operario. */
       clientes_de_mis_partidas: {

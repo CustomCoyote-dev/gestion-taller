@@ -43,8 +43,8 @@ export function GaleriaDisenos({
       {buscador && disenos.length > MUCHOS && (
         <Input
           type="search"
-          aria-label="Buscar diseño por nombre"
-          placeholder="Buscar por nombre"
+          aria-label="Buscar diseño por nombre o tag"
+          placeholder="Buscar por nombre o tag"
           className="h-11"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}

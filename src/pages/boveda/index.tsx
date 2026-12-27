@@ -112,18 +112,26 @@ export default function PaginaBoveda() {
     .sort(COMPARAR[orden])
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
+  // Siempre a la vista, aunque esté vacía: es donde se guardan los diseños propios.
+  const taller = clientes.data?.find((c) => c.es_taller)
   // Carpetas de clientes o de tags, con los diseños que pasan los filtros.
   const enCarpetas = !enCarpeta && ver !== 'todos'
   const carpetas = enCarpetas
     ? ordenarCarpetas(
-        [...new Set(ver === 'tags' ? tags : filtrados.map((d) => d.cliente_id))]
+        [...new Set(ver === 'tags' ? tags : [...(taller ? [taller.id] : []), ...filtrados.map((d) => d.cliente_id)])]
           .map((clave): Carpeta => {
             const suyos = filtrados.filter((d) => (ver === 'tags' ? d.tags.includes(clave) : d.cliente_id === clave))
             return ver === 'tags'
               ? { clave, nombre: clave, a: `/boveda?${new URLSearchParams({ tag: clave })}`, disenos: suyos }
-              : { clave, nombre: nombreCliente(suyos[0].clientes), a: `/boveda?cliente=${clave}`, disenos: suyos }
+              : {
+                  clave,
+                  nombre: nombreCliente(suyos[0]?.clientes ?? taller!),
+                  a: `/boveda?cliente=${clave}`,
+                  disenos: suyos,
+                  primero: clave === taller?.id,
+                }
           })
-          .filter((c) => c.disenos.length > 0 && sinAcentos(c.nombre).includes(buscado)),
+          .filter((c) => (c.disenos.length > 0 || (c.primero && !filtros.servicio && !filtros.tag)) && sinAcentos(c.nombre).includes(buscado)),
         orden === 'recientes',
       )
     : []
@@ -158,10 +166,16 @@ export default function PaginaBoveda() {
     lista = (
       <PantallaMensaje
         icono={Palette}
-        titulo={disenos.data.length === 0 ? 'La bóveda está vacía' : 'Este cliente todavía no tiene diseños'}
+        titulo={
+          disenos.data.length === 0
+            ? 'La bóveda está vacía'
+            : cliente?.es_taller
+              ? 'El taller todavía no tiene diseños propios'
+              : 'Este cliente todavía no tiene diseños'
+        }
         acciones={botonNuevo}
       >
-        {soloConsulta ? 'Tienda o el encargado suben los logos.' : 'Guarda un logo para tener sus versiones siempre a la mano.'}
+        {soloConsulta ? 'Tienda o el encargado suben los logos.' : cliente?.es_taller ? 'Los que guardes aquí se podrán usar en el pedido de cualquier cliente.' : 'Guarda un logo para tener sus versiones siempre a la mano.'}
       </PantallaMensaje>
     )
   } else if (enCarpetas && ver === 'tags' && tags.length === 0) {

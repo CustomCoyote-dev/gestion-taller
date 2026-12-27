@@ -74,6 +74,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `direccion_entrega` (TEXT), `notas_generales` (TEXT)
 * `requiere_factura` (BOOLEAN DEFAULT false)
 * `credito_autorizado` (BOOLEAN DEFAULT false — configurable solo por `admin` para exentar anticipo obligatorio en Release Gate)
+* `es_taller` (BOOLEAN — el propio taller, uno solo; sus diseños sirven para el pedido de cualquier cliente)
 * `creado_en`, `eliminado_en`
 
 ### 3.4 `clientes_fiscales` (Bloque Fiscal CFDI 4.0 — tabla separada 1:1 con `clientes`)

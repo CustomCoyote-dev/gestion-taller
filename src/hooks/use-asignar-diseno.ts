@@ -48,15 +48,14 @@ async function asignarDiseno(pedidoId: string, ubicacionId: string, disenoId: st
 
   const { data: diseno, error: errorDiseno } = await supabase
     .from('disenos_boveda')
-    .select('nombre_diseno, vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version)')
+    .select('nombre_diseno, cliente_id, clientes!inner(es_taller), vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version)')
     .eq('id', disenoId)
-    .eq('cliente_id', clienteId)
     .eq('tipo_servicio', partida.servicio)
     .is('eliminado_en', null)
     .eq('vigentes.es_vigente', true)
     .maybeSingle()
   if (errorDiseno) throw errorDiseno
-  if (!diseno) throw new ErrorUsuario('Ese diseño ya no está disponible para este cliente y servicio. Elige otro')
+  if (!diseno || (diseno.cliente_id !== clienteId && !diseno.clientes.es_taller)) throw new ErrorUsuario('Ese diseño ya no está disponible para este cliente y servicio. Elige otro')
   const vigente = diseno.vigentes.at(0)
 
   const { data: guardada, error: errorGuardar } = await supabase
