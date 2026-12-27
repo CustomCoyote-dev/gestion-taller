@@ -45,6 +45,7 @@
 - [x] **Ajuste 2Q (Diseños solo en algunos colores):** elegir en qué piezas va cada diseño o etiqueta, cobrarlo solo en esas y verlo en pedido, taller y PDF — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2R (Taller compartido y bóveda por carpetas):** los pedidos llegan completos al taller y cada quien toma el suyo; pedidos sin fecha; bóveda por cliente y tags — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2S (Diseños del taller en cualquier pedido):** carpeta propia del taller y sus diseños disponibles para todos los clientes — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2T (Elegir cliente):** lista completa en orden alfabético al tocar la búsqueda, sin clientes recientes — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -247,3 +248,9 @@
 * **Pedidos:** al elegir diseño, en el asistente y en un pedido ya creado, se separa `Del cliente` y `Del taller`. Los de otros clientes siguen sin aparecer. Se puede buscar por nombre o tag.
 * **Verificado:** `npm run build` sin errores. En Chromium: crear un diseño del taller, usarlo en un pedido nuevo y en uno existente, y verlo como operario. Datos temporales borrados.
 * **Nota para separar producción:** aplicar las migraciones `001` a `021`.
+
+### Entrega del Ajuste 2T (Claude, 2026-12-27) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** un cliente suele tardar en volver a pedir, así que los recientes no ayudaban. Sustituye a “Clientes recientes” de 2F.
+* **Paso Cliente:** la lista está cerrada hasta tocar `Buscar cliente`; entonces muestra a todos de la A a la Z y se filtra al escribir. Al final de la barra, un botón cuadrado cambia el orden: A–Z, Z–A o registrados más recientes.
+* **Verificado:** `npm run build` sin errores y Chromium a 360 y 1280 px. Sin migraciones. Datos temporales borrados.
