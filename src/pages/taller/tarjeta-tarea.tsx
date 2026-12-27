@@ -7,7 +7,7 @@ import { NombreColor } from '@/components/muestra-color'
 import { Button } from '@/components/ui/button'
 import type { Trabajo } from '@/hooks/use-taller'
 import { nombreProduccion } from '@/lib/archivos'
-import { piezasFaltantes, type NombrePorHacer, type Tarea } from '@/lib/avance-taller'
+import type { NombrePorHacer, Tarea } from '@/lib/avance-taller'
 import { tonoUbicacion } from '@/lib/colores-ubicacion'
 import { textoMedidas } from '@/lib/medidas'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
@@ -45,7 +45,6 @@ export function TarjetaTarea({
   const parametros = leerParametros(t.servicio, vigente?.perfil_material_parametros ?? null)
   const faltan = tarea.tipo === 'nombres' ? nombresFaltantes(t) : 0
   const nombresHechos = tarea.nombres.filter((n) => t.avance_taller[n.clave]).length
-  const sinLlegar = piezasFaltantes(t)
   const terminado = t.estado_produccion === 'terminado'
 
   return (
@@ -91,6 +90,11 @@ export function TarjetaTarea({
 
         <div className="min-w-0 space-y-2 text-lg">
           <Piezas tarea={tarea} total={t.cantidad_total_piezas} />
+          {tarea.sinLlegar > 0 && !tarea.hecha && (
+            <p className="font-medium text-red-800">
+              {tarea.sinLlegar === tarea.piezas ? 'Todavía no llegan' : `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`}
+            </p>
+          )}
           {tarea.tipo === 'diseno' && <p className="break-words">{diseno?.nombre_diseno ?? 'Sin diseño'}</p>}
           {tarea.tipo === 'etiqueta' && <InsigniaEtiqueta className="px-3 py-1 text-base" />}
           {medidas && <p className="font-semibold">{medidas}</p>}
@@ -200,7 +204,7 @@ export function TarjetaTarea({
           {actual && onMarcar && tarea.tipo !== 'nombres' && (
             <Button className="h-14 w-full bg-emerald-700 text-lg hover:bg-emerald-800" onClick={() => onMarcar({ [tarea.clave]: true })}>
               <Check aria-hidden />
-              {tarea.titulo}: listo en {sinLlegar > 0 ? `las ${t.cantidad_total_piezas - sinLlegar} que hay` : 'todas'}
+              {tarea.titulo}: {textoListo(tarea)}
             </Button>
           )}
         </>
@@ -233,8 +237,29 @@ export function TarjetaTarea({
   )
 }
 
+function textoListo({ piezas, sinLlegar, ubicacion }: Tarea): string {
+  if (sinLlegar === piezas) return 'listo'
+  if (sinLlegar > 0) return `listo en las ${piezas - sinLlegar} que hay`
+  return ubicacion?.colores ? `listo en las ${piezas}` : 'listo en todas'
+}
+
 /** En cuáles piezas va. Los nombres dicen de qué color es la prenda; lo demás va en todas. */
 function Piezas({ tarea, total }: { tarea: Tarea; total: number }) {
+  const colores = tarea.ubicacion?.colores
+  if (colores) {
+    return (
+      <div>
+        <p className="text-xl font-bold">Solo en {plural(tarea.piezas, 'pieza')}</p>
+        <ul className="flex flex-wrap gap-x-4 font-medium">
+          {colores.map((c) => (
+            <li key={c}>
+              <NombreColor color={c} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
   if (tarea.tipo !== 'nombres') {
     return <p className="text-xl font-bold">{total === 1 ? 'En la única pieza' : `En las ${total} piezas`}</p>
   }

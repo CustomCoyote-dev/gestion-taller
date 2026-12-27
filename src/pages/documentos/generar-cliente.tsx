@@ -4,6 +4,7 @@ import { ErrorUsuario } from '@/lib/errores'
 import { nombresFaltantes, totalNombres } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { tasaIvaDe } from '@/lib/pedidos'
+import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import type { DocumentoCliente } from '@/pages/documentos/botones'
@@ -29,6 +30,7 @@ type Fila = Pedido & {
   partidas_pedido: (PartidaPedido & {
     partidas_precios: Omit<PartidaPrecio, 'partida_id' | 'precio_prenda'> | null
     ubicaciones_partida: (UbicacionPartida & {
+      ubicaciones_precios: { precio: number } | null
       disenos_boveda: {
         nombre_diseno: string
         imagen_referencia_path: string | null
@@ -40,7 +42,7 @@ type Fila = Pedido & {
 
 /**
  * Lee el pedido en el momento: el documento nunca sale de datos viejos en pantalla.
- * No pide el costo de cada bordado: el cliente solo ve el precio por pieza.
+ * El cliente ve el precio por pieza y no el de cada bordado, salvo los que van solo en algunas.
  */
 async function leer(pedidoId: string): Promise<Fila> {
   const { data, error } = await supabase
@@ -53,7 +55,7 @@ async function leer(pedidoId: string): Promise<Fila> {
        pedidos_financiero(*),
        partidas_pedido(*,
          partidas_precios(precio_unitario, precio_nombre, precio_ponchado, subtotal_partida),
-         ubicaciones_partida(*,
+         ubicaciones_partida(*, ubicaciones_precios(precio),
            disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
              vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(vista_previa_path))))`,
     )
@@ -130,6 +132,17 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
             p.partidas_precios.precio_nombre && totalNombres(p) > 0
               ? { precio: p.partidas_precios.precio_nombre, cantidad: totalNombres(p) }
               : null,
+          parciales: p.ubicaciones_partida.flatMap((u) =>
+            u.colores && u.ubicaciones_precios?.precio
+              ? [
+                  {
+                    etiqueta: `${u.ubicacion}, solo ${u.colores.join(', ')}`,
+                    precio: u.ubicaciones_precios.precio,
+                    piezas: piezasEn(p, u.colores),
+                  },
+                ]
+              : [],
+          ),
           ponchado: p.partidas_precios.precio_ponchado,
           importe: p.partidas_precios.subtotal_partida,
         },
@@ -139,6 +152,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
             ubicacion: u.ubicacion,
             medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
             ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),
+            soloEn: textoSoloEn(p, u.colores),
             instrucciones: u.instrucciones_especificas,
             diseno: u.disenos_boveda?.nombre_diseno ?? null,
             imagen: await imagen(

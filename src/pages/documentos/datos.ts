@@ -28,6 +28,8 @@ export type Ubicacion = {
   medidas: string | null
   /** " (ancho × alto)", o vacío si solo hay un lado. */
   ordenMedidas: string
+  /** "Solo en VERDE (6 piezas)". `null`: va en todas. */
+  soloEn: string | null
   instrucciones: string | null
   diseno: string | null
   imagen: ImagenPdf
@@ -98,6 +100,8 @@ type PrecioCliente = {
   unitario: number
   /** `null`: no se cobra aparte. */
   nombre: { precio: number; cantidad: number } | null
+  /** Lo que va solo en algunas piezas: sin este renglón, la suma no cuadraría. */
+  parciales: { etiqueta: string; precio: number; piezas: number }[]
   /** 0: cortesía. `null`: no aplica. */
   ponchado: number | null
   importe: number

@@ -1,6 +1,7 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { entregaNueva, problemaEntrega, type EntregaBorrador } from '@/lib/entrega'
 import { esperadosDe, filasUsadas, filaSiguiente, gruposDe, problemaNombres, type NombresBorrador } from '@/lib/nombres'
+import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
 import { TALLAS, UNITALLA, type Talla } from '@/lib/tallas'
 import { enMayusculas } from '@/lib/texto'
 import type {
@@ -138,6 +139,8 @@ export type UbicacionBorrador = {
   alto: string
   unidad: UnidadMedida
   instrucciones: string
+  /** Ids de los renglones de color donde va: si se corrige un color, lo sigue. `null`: en todas. */
+  colores: string[] | null
 }
 
 /** Precios por partes. Vacío no es lo mismo que cero: en el ponchado, cero es cortesía. */
@@ -197,7 +200,7 @@ export function filaNueva(): FilaColor {
 }
 
 export function ubicacionNueva(tipo: TipoUbicacion = 'diseno'): UbicacionBorrador {
-  return { id: crypto.randomUUID(), tipo, ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'mm', instrucciones: '' }
+  return { id: crypto.randomUUID(), tipo, ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'mm', instrucciones: '', colores: null }
 }
 
 /**
@@ -287,6 +290,30 @@ export function matrizDe(p: CantidadesBorrador): MatrizTallasColores {
     }))
 }
 
+// --- En qué colores va cada ubicación -------------------------------------------------
+/** Colores capturados con piezas, sin repetir. `ids`: sus renglones. */
+export function coloresConPiezas(p: CantidadesBorrador): { color: string; ids: string[]; piezas: number }[] {
+  if (p.modo === 'unica') return []
+  const grupos = new Map<string, { color: string; ids: string[]; piezas: number }>()
+  for (const f of p.filas) {
+    const piezas = piezasFila(f, p.modo)
+    const color = enMayusculas(f.color)
+    if (piezas <= 0 || !color) continue
+    const previo = grupos.get(color)
+    grupos.set(color, { color, ids: [...(previo?.ids ?? []), f.id], piezas: piezas + (previo?.piezas ?? 0) })
+  }
+  return [...grupos.values()]
+}
+
+/** Como se guarda. `null`: en todas las piezas. Vacío: se quitó el color que tenía y falta elegir otro. */
+export function coloresDe(p: CantidadesBorrador, u: UbicacionBorrador): string[] | null {
+  if (u.tipo === 'nombres' || !u.colores || p.modo === 'unica') return null
+  const elegidos = u.colores
+  const grupos = coloresConPiezas(p)
+  const suyos = grupos.filter((g) => g.ids.some((id) => elegidos.includes(id)))
+  return suyos.length === grupos.length ? null : suyos.map((g) => g.color)
+}
+
 // --- Ubicaciones de nombres --------------------------------------------------------
 type ConNombres = CantidadesBorrador & NombresBorrador & { ubicaciones: UbicacionBorrador[] }
 
@@ -319,6 +346,8 @@ export type ConceptoUbicacion = {
   corta: string
   /** Aclaración junto al precio. */
   ayuda?: string
+  /** Solo si no va en todas: cuántas se cobran. */
+  piezas?: number
 }
 
 /** Lo que se cotiza de un producto. */
@@ -353,7 +382,12 @@ export function cotizableDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): Co
     bordados: conceptosDe(
       p.tipo,
       p.origen,
-      p.ubicaciones.map((u) => ({ ...u, diseno: disenos.find((d) => d.id === u.disenoId)?.nombre_diseno })),
+      p.ubicaciones.map((u) => ({
+        ...u,
+        colores: coloresDe(p, u),
+        diseno: disenos.find((d) => d.id === u.disenoId)?.nombre_diseno,
+      })),
+      { matriz_tallas_colores: matrizDe(p), cantidad_total_piezas: totalPiezas(p) },
     ),
   }
 }
@@ -362,7 +396,8 @@ export function cotizableDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): Co
 export function conceptosDe(
   tipo: string,
   origen: OrigenMercancia,
-  ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string; diseno?: string }[],
+  ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string; diseno?: string; colores: string[] | null }[],
+  cantidades: { matriz_tallas_colores: MatrizTallasColores | null; cantidad_total_piezas: number },
 ): ConceptoUbicacion[] {
   const incluido = bordadoIncluido(tipo, origen, ubicaciones)
   const cobrables = ubicaciones.map((u, i) => ({ ...u, numero: i + 1 })).filter((u) => u.tipo !== 'nombres')
@@ -377,11 +412,15 @@ export function conceptosDe(
       // Dos en el mismo lugar, o dos etiquetas: con su número para distinguirlas.
       corta: cobrables.filter((x) => cortaDe(x) === corta).length > 1 ? `${corta} (ubicación ${u.numero})` : corta,
       ayuda:
-        u.tipo === 'etiqueta'
-          ? 'Por pieza.'
-          : u.id === incluido
+        [
+          u.id === incluido
             ? 'Incluido en la gorra. Escribe solo si cobras algo extra.'
-            : undefined,
+            : u.tipo === 'etiqueta' && !u.colores && 'Por pieza.',
+          u.colores && `${textoSoloEn(cantidades, u.colores)}. El precio es por cada una.`,
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
+      piezas: u.colores ? piezasEn(cantidades, u.colores) : undefined,
     }
   })
 }
@@ -390,18 +429,20 @@ const montoONulo = (texto: string | undefined) => (texto ? redondear(aNumero(tex
 
 /** Precios como se guardan. Los importes, igual que `recalcular_importes` en la base. */
 export function importePartida(c: Cotizable, p: PreciosBorrador) {
-  const bordados = c.bordados.map(({ id }) => ({ id, precio: montoONulo(p.bordados[id]) }))
+  const bordados = c.bordados.map(({ id, piezas }) => ({ id, piezas, precio: montoONulo(p.bordados[id]) }))
   const prenda = montoONulo(p.prenda)
   const nombre = c.nombres > 0 ? montoONulo(p.nombre) : null
   const ponchado = c.servicio === 'bordado' ? montoONulo(p.ponchado) : null
-  const unitario = redondear(bordados.reduce((suma, b) => suma + (b.precio ?? 0), prenda ?? 0))
+  // El precio por pieza solo suma lo que llevan todas.
+  const unitario = redondear(bordados.reduce((suma, b) => suma + (b.piezas === undefined ? (b.precio ?? 0) : 0), prenda ?? 0))
+  const parciales = bordados.reduce((suma, b) => suma + (b.precio ?? 0) * (b.piezas ?? 0), 0)
   return {
     prenda,
     bordados,
     nombre,
     ponchado,
     unitario,
-    importe: redondear(unitario * c.piezas + (nombre ?? 0) * c.nombres + (ponchado ?? 0)),
+    importe: redondear(unitario * c.piezas + parciales + (nombre ?? 0) * c.nombres + (ponchado ?? 0)),
   }
 }
 
@@ -499,7 +540,7 @@ export function problemaCantidades(p: CantidadesBorrador): string | null {
   return null
 }
 
-export function problemaUbicaciones(ubicaciones: UbicacionBorrador[]): string | null {
+export function problemaUbicaciones(ubicaciones: UbicacionBorrador[], cantidades: CantidadesBorrador): string | null {
   if (ubicaciones.length === 0) return 'agrega al menos una ubicación'
   const sinLugar = ubicaciones.find((u) => !u.ubicacion.trim())
   if (sinLugar) {
@@ -512,6 +553,8 @@ export function problemaUbicaciones(ubicaciones: UbicacionBorrador[]): string | 
   if (ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
     return 'las medidas deben ser mayores que cero'
   }
+  const sinColor = ubicaciones.find((u) => coloresDe(cantidades, u)?.length === 0)
+  if (sinColor) return `elige en qué colores va “${sinColor.ubicacion.trim()}”`
   return null
 }
 
@@ -535,7 +578,7 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
     for (const [i, p] of b.partidas.entries()) {
       const cual = `Producto ${i + 1} (${p.tipo})`
       const problema =
-        problemaUbicaciones(p.ubicaciones) ??
+        problemaUbicaciones(p.ubicaciones, p) ??
         (ubicacionNombres(p.ubicaciones) ? problemaNombres(p, gruposDe(matrizDe(p)), totalPiezas(p)) : null)
       if (problema) return `${cual}: ${problema}`
     }

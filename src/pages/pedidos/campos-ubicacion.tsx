@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Campo } from '@/components/campo'
 import { CamposMedidas } from '@/components/campos-medidas'
 import { NumeroUbicacion } from '@/components/diagrama-producto'
+import { NombreColor } from '@/components/muestra-color'
 import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +12,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { useDisenos } from '@/hooks/use-disenos'
 import { useProporcionDiseno } from '@/hooks/use-proporcion'
 import { ETIQUETA_UBICACION } from '@/lib/etiquetas'
-import { admiteEtiqueta, ubicacionesSugeridas, type UbicacionBorrador } from '@/lib/pedidos'
+import {
+  admiteEtiqueta,
+  coloresConPiezas,
+  coloresDe,
+  ubicacionesSugeridas,
+  type CantidadesBorrador,
+  type UbicacionBorrador,
+} from '@/lib/pedidos'
 import type { Servicio, TipoUbicacion } from '@/types/database'
 
 /** Valor interno de la opción “Otra”; nunca se guarda. */
@@ -167,6 +175,56 @@ export function BotonAgregarUbicacion({ onAgregar }: { onAgregar: () => void }) 
       <Plus aria-hidden />
       Agregar otra ubicación
     </Button>
+  )
+}
+
+/** Todas las piezas, o solo las de algunos colores. No se ve si hay un solo color. */
+export function ColoresUbicacion({
+  ubicacion: u,
+  numero,
+  cantidades,
+  onCambiar,
+}: Props & { numero: number; cantidades: CantidadesBorrador }) {
+  const grupos = coloresConPiezas(cantidades)
+  if (u.tipo === 'nombres' || (grupos.length < 2 && !u.colores)) return null
+  const elegidos = u.colores
+  const lleva = (g: (typeof grupos)[number]) => !!elegidos && g.ids.some((id) => elegidos.includes(id))
+  const alternar = (g: (typeof grupos)[number]) => {
+    const suyos = grupos.filter((x) => (x === g ? !lleva(x) : lleva(x)))
+    // Todos, o ninguno, es lo mismo que "todas": nunca queda sin piezas.
+    onCambiar({ colores: suyos.length === 0 || suyos.length === grupos.length ? null : suyos.flatMap((x) => x.ids) })
+  }
+  return (
+    <div role="group" aria-label={`En qué piezas va la ubicación ${numero}`} className="space-y-2">
+      <p className="text-sm font-medium">¿En qué piezas va?</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant={elegidos ? 'outline' : 'default'}
+          aria-pressed={!elegidos}
+          className="h-11"
+          onClick={() => onCambiar({ colores: null })}
+        >
+          En todas
+        </Button>
+        {grupos.map((g) => (
+          <Button
+            type="button"
+            key={g.color}
+            variant={lleva(g) ? 'default' : 'outline'}
+            aria-pressed={lleva(g)}
+            className="h-auto min-h-11 max-w-full whitespace-normal"
+            onClick={() => alternar(g)}
+          >
+            <NombreColor color={g.color} />
+            <span className="tabular-nums">({g.piezas})</span>
+          </Button>
+        ))}
+      </div>
+      {coloresDe(cantidades, u)?.length === 0 && (
+        <p className="text-sm font-medium text-red-800">El color que tenía ya no está. Elige en cuáles va.</p>
+      )}
+    </div>
   )
 }
 

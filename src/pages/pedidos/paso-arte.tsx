@@ -27,6 +27,7 @@ import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import {
   BotonAgregarUbicacion,
   CampoUbicacion,
+  ColoresUbicacion,
   MedidasUbicacion,
   SelectorTipoUbicacion,
 } from '@/pages/pedidos/campos-ubicacion'
@@ -257,6 +258,7 @@ function EditorUbicacion({
         </div>
       )}
 
+      <ColoresUbicacion ubicacion={u} numero={numero} cantidades={partida} onCambiar={onCambiar} />
       <MedidasUbicacion ubicacion={u} onCambiar={onCambiar} />
       {u.tipo === 'nombres' && (
         <SeccionNombres

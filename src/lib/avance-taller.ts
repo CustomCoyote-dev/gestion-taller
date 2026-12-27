@@ -1,5 +1,6 @@
 import type { Trabajo, UbicacionTrabajo } from '@/hooks/use-taller'
 import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
+import { piezasEn } from '@/lib/piezas-ubicacion'
 import { TALLAS, UNITALLA } from '@/lib/tallas'
 import type { ClaveAvance, MatrizTallasColores, NombreLista } from '@/types/database'
 
@@ -36,9 +37,13 @@ export type Tarea = {
   clave: ClaveAvance
   nombres: NombrePorHacer[]
   hecha: boolean
+  /** En cuántas va, y cuántas de esas no han llegado. */
+  piezas: number
+  sinLlegar: number
 }
 
-const ORDEN = { diseno: 0, etiqueta: 1, nombres: 2 } as const
+const ORDEN = { diseno: 0, etiqueta: 2, nombres: 3 } as const
+const ordenDe = (x: Tarea) => ORDEN[x.tipo] + (x.tipo === 'diseno' && x.ubicacion?.colores ? 1 : 0)
 
 /** Cada bordado es una tarea. Primero lo que llevan todas las piezas y al final los nombres, uno por uno. */
 export function tareasDe(t: Trabajo): Tarea[] {
@@ -51,8 +56,8 @@ export function tareasDe(t: Trabajo): Tarea[] {
 
   const tareas = t.ubicaciones_partida.map((u, i): Tarea => {
     const suyos = u.tipo === 'nombres' ? nombres.filter((n) => lugarDe(n) === u) : []
-    // Si se cambia el diseño, el bordado vuelve a quedar por hacer.
-    const clave = `u:${u.id}:${u.diseno_id ?? ''}` as const
+    // Si se cambia el diseño o en qué piezas va, el bordado vuelve a quedar por hacer.
+    const clave = `u:${u.id}:${[u.diseno_id ?? '', ...(u.colores ?? [])].join(':').slice(0, 340)}` as const
     return {
       id: u.id,
       tipo: u.tipo,
@@ -64,6 +69,8 @@ export function tareasDe(t: Trabajo): Tarea[] {
       hecha:
         terminado ||
         (u.tipo === 'nombres' ? nombresFaltantes(t) === 0 && suyos.every((n) => hecho(n.clave)) : hecho(clave)),
+      piezas: u.tipo === 'nombres' ? suyos.length : piezasEn(t, u.colores),
+      sinLlegar: u.tipo === 'nombres' ? 0 : faltantesEn(t.avance_taller.piezas?.faltan, u.colores),
     }
   })
   if (nombres.length > 0 && deNombres.length === 0) {
@@ -76,9 +83,11 @@ export function tareasDe(t: Trabajo): Tarea[] {
       clave: 'u:nombres',
       nombres,
       hecha: terminado || nombres.every((n) => hecho(n.clave)),
+      piezas: nombres.length,
+      sinLlegar: 0,
     })
   }
-  return tareas.sort((a, b) => ORDEN[a.tipo] - ORDEN[b.tipo] || a.numero - b.numero)
+  return tareas.sort((a, b) => ordenDe(a) - ordenDe(b) || a.numero - b.numero)
 }
 
 /** Por lo que dice y no por su lugar en la lista: corregir uno no desmarca a los demás. */
@@ -90,6 +99,20 @@ function conClave(lista: NombreLista[]): NombrePorHacer[] {
     vistos.set(base, vez)
     return { ...n, clave: vez === 1 ? base : `${base}#${vez}` as const }
   })
+}
+
+/** De las que faltan, las de esos colores. Las claves son las de `renglonesPiezas`. */
+function faltantesEn(faltan: Record<string, number> = {}, colores: string[] | null): number {
+  return Object.entries(faltan)
+    .filter(([clave]) => !colores || colores.some((c) => clave === c || clave.startsWith(`${c} talla `)))
+    .reduce((suma, [, n]) => suma + n, 0)
+}
+
+/** Bordados marcados que hay que hacer en las piezas que llegaron. Igual que `contar_piezas_taller` en la base. */
+export const seReabren = (t: Trabajo, faltan: Record<string, number>) => {
+  const antes = t.avance_taller.piezas?.faltan ?? {}
+  const llegaron = Object.fromEntries(Object.entries(antes).filter(([clave, n]) => n > (faltan[clave] ?? 0)))
+  return tareasDe(t).some((x) => x.tipo !== 'nombres' && x.hecha && faltantesEn(llegaron, x.ubicacion?.colores ?? null) > 0)
 }
 
 /** Las que el conteo del taller dejó anotadas como faltantes. */

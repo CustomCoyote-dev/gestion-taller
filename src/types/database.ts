@@ -312,6 +312,8 @@ export type UbicacionPartida = {
   alto_solicitado: number | null
   unidad_medida: UnidadMedida | null
   instrucciones_especificas: string | null
+  /** Solo en las piezas de estos colores. `null`: en todas. Los nombres no lo usan. */
+  colores: string[] | null
 }
 
 export type BitacoraActividad = {
@@ -363,6 +365,8 @@ export type Especificacion = {
     alto: number | null
     unidad: UnidadMedida | null
     instrucciones: string | null
+    /** Falta cuando va en todas las piezas. */
+    colores?: string[]
   }[]
 }
 

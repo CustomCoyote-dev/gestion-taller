@@ -12,6 +12,7 @@ import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { nombresAlDia, totalNombres } from '@/lib/nombres'
 import { ubicacionNombres } from '@/lib/pedidos'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
+import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
 import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
@@ -54,6 +55,12 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
           {precios && (
             <p className="text-sm">
               {pesos(precios.precio_unitario)} por pieza
+              {p.ubicaciones_partida.map(
+                (u) =>
+                  u.colores &&
+                  !!u.ubicaciones_precios?.precio &&
+                  ` · ${u.ubicacion}: ${pesos(u.ubicaciones_precios.precio)} en ${plural(piezasEn(p, u.colores), 'pieza')}`,
+              )}
               {!!precios.precio_nombre && totalNombres(p) > 0 && ` · ${pesos(precios.precio_nombre)} por nombre`}
               {precios.precio_ponchado !== null &&
                 ` · Ponchado ${precios.precio_ponchado > 0 ? pesos(precios.precio_ponchado) : 'de cortesía'}`}
@@ -175,6 +182,7 @@ function Ubicacion({
           </span>
         </h4>
         {u.tipo === 'etiqueta' && <InsigniaEtiqueta />}
+        {u.colores && <p className="font-semibold break-words">{textoSoloEn(partida, u.colores)}</p>}
         {(u.ancho_solicitado !== null || u.alto_solicitado !== null) && (
           <p>
             {textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida)}

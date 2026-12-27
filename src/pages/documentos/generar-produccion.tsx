@@ -6,6 +6,7 @@ import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
+import { textoSoloEn } from '@/lib/piezas-ubicacion'
 import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
@@ -175,6 +176,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
               ubicacion: u.ubicacion,
               medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
               ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),
+            soloEn: textoSoloEn(p, u.colores),
               instrucciones: u.instrucciones_especificas,
               diseno: diseno?.nombre_diseno ?? null,
               imagen: await imagen(v?.vista_previa_path ?? diseno?.imagen_referencia_path),

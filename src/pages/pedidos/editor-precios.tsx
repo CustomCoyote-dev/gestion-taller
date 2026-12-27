@@ -30,15 +30,19 @@ export function EditorPrecios({
   const { unitario, importe } = importePartida(c, valor)
   const cambiar = (cambios: Partial<PreciosBorrador>) => onCambiar({ ...valor, ...cambios })
 
-  const porPieza: Cargo[] = c.bordados.map((b) => ({
+  const cargos = c.bordados.map((b) => ({
+    enTodas: b.piezas === undefined,
     clave: b.id,
     corta: b.corta,
     etiqueta: b.etiqueta,
     ayuda: b.ayuda,
     valor: valor.bordados[b.id] ?? '',
-    poner: (precio) => ({ bordados: { ...valor.bordados, [b.id]: precio } }),
+    poner: (precio: string) => ({ bordados: { ...valor.bordados, [b.id]: precio } }),
   }))
+  const porPieza: Cargo[] = cargos.filter((x) => x.enTodas)
+  const enAlgunas: Cargo[] = cargos.filter((x) => !x.enTodas)
   const aparte: Cargo[] = [
+    ...enAlgunas,
     c.nombres > 0 && {
       clave: 'nombre',
       corta: 'Nombres',

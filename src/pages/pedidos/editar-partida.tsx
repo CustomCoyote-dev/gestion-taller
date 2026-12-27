@@ -20,6 +20,7 @@ import {
   admiteSolicitudes,
   bordadoIncluido,
   cambiarTipoUbicacion,
+  coloresDe,
   llevaMarca,
   matrizDe,
   problemaCantidades,
@@ -35,6 +36,7 @@ import { plural } from '@/lib/texto'
 import {
   BotonAgregarUbicacion,
   CampoUbicacion,
+  ColoresUbicacion,
   MedidasUbicacion,
   SelectorTipoUbicacion,
 } from '@/pages/pedidos/campos-ubicacion'
@@ -96,6 +98,11 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
     (x) => x.diseno_id && !edicion.ubicaciones.some((u) => u.id === x.id && u.tipo === 'diseno'),
   )
 
+  const cambiaCobro = partida.ubicaciones_partida.some((x) => {
+    const u = edicion.ubicaciones.find((y) => y.id === x.id)
+    return !!x.ubicaciones_precios?.precio && !!u && String(coloresDe(edicion, u)) !== String(x.colores)
+  })
+
   function cambiar(cambios: Partial<typeof edicion>) {
     setError(null)
     setEdicion((actual) => ({ ...actual, ...cambios }))
@@ -108,7 +115,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
     const problema =
       problemaMarca(partida.tipo_producto, edicion.marca) ??
       problemaCantidades(edicion) ??
-      problemaUbicaciones(edicion.ubicaciones) ??
+      problemaUbicaciones(edicion.ubicaciones, edicion) ??
       (conNombres ? problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) : null)
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
     if (problema) return
@@ -182,6 +189,12 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                     hayNombres={!!conNombres}
                     onCambiar={(tipo) => cambiar(cambiarTipoUbicacion(edicion, u.id, tipo))}
                   />
+                  <ColoresUbicacion
+                    ubicacion={u}
+                    numero={i + 1}
+                    cantidades={edicion}
+                    onCambiar={(cambios) => cambiarUbicacion(u.id, cambios)}
+                  />
                   <MedidasUbicacion ubicacion={u} onCambiar={(cambios) => cambiarUbicacion(u.id, cambios)} />
                   {u.tipo === 'nombres' && (
                     <SeccionNombres
@@ -216,6 +229,9 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                   total > partida.cantidad_total_piezas &&
                   ' El semáforo de piezas dice “Completo”: actualízalo en el Pizarrón si faltan por llegar.'}
               </Aviso>
+            )}
+            {!cambiaTotal && cambiaCobro && (
+              <Aviso>Cambió en qué piezas va algo que se cobra: el importe y el total del pedido se recalculan.</Aviso>
             )}
             {sinDiseno.length > 0 && (
               <Aviso>

@@ -9,6 +9,7 @@ import {
   estadoArteDe,
   estadoPiezasDe,
   fechaCompromisoIso,
+  coloresDe,
   importePartida,
   llevaMarca,
   matrizDe,
@@ -131,6 +132,7 @@ export async function prepararPedido(
           alto_solicitado: u.alto ? aNumero(u.alto) : null,
           unidad_medida: u.unidad,
           instrucciones_especificas: textoONulo(u.instrucciones),
+          colores: coloresDe(p, u),
         }
       }),
     ),

@@ -84,6 +84,11 @@ export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCli
                   <Dato nombre="Precio por pieza">
                     {pesos(p.precio.unitario)} × {p.piezas}
                   </Dato>
+                  {p.precio.parciales.map((x, i) => (
+                    <Dato key={i} nombre={x.etiqueta}>
+                      {pesos(x.precio)} × {x.piezas}
+                    </Dato>
+                  ))}
                   {p.precio.nombre && (
                     <Dato nombre="Nombres">
                       {pesos(p.precio.nombre.precio)} × {p.precio.nombre.cantidad}
@@ -174,6 +179,7 @@ function UbicacionCliente({ ubicacion: u, numero, partida: p }: { ubicacion: Ubi
           {u.tipo === 'nombres' && ': nombres'}
         </TituloUbicacion>
         {u.tipo === 'etiqueta' && <DistintivoEtiqueta />}
+        {u.soloEn && <Text style={e.negrita}>{u.soloEn}</Text>}
         <Dato nombre="Medidas">{u.medidas ? u.medidas + u.ordenMedidas : 'Por definir'}</Dato>
         {u.tipo === 'diseno' && <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>}
         {u.instrucciones && <Dato nombre={u.tipo === 'nombres' ? 'Letra e hilo' : 'Indicaciones'}>{u.instrucciones}</Dato>}

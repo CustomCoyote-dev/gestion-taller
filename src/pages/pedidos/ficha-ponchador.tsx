@@ -22,6 +22,7 @@ import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { crearUrlFirmada } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
+import { piezasEn } from '@/lib/piezas-ubicacion'
 import { DIAS_PONCHADOR, diasConPonchador, type EnvioPonchador } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { fecha, plural } from '@/lib/texto'
@@ -34,11 +35,11 @@ type Props = {
   pedido: Pick<Pedido, 'id' | 'folio' | 'estado_general'>
   partida: Pick<
     PartidaPedido,
-    'tipo_producto' | 'servicio' | 'marca' | 'descripcion_producto' | 'cantidad_total_piezas' | 'estado_arte'
+    'tipo_producto' | 'servicio' | 'marca' | 'descripcion_producto' | 'cantidad_total_piezas' | 'matriz_tallas_colores' | 'estado_arte'
   >
   ubicacion: Pick<
     UbicacionPartida,
-    'id' | 'ubicacion' | 'ancho_solicitado' | 'alto_solicitado' | 'unidad_medida' | 'instrucciones_especificas'
+    'id' | 'colores' | 'ubicacion' | 'ancho_solicitado' | 'alto_solicitado' | 'unidad_medida' | 'instrucciones_especificas'
   > & {
     disenos_boveda: {
       nombre_diseno: string
@@ -131,7 +132,7 @@ function DialogoFicha({
   const ficha = [
     'FICHA PARA PONCHADOR',
     `Folio: ${pedido.folio}`,
-    `Prenda: ${partida.tipo_producto} (${plural(partida.cantidad_total_piezas, 'pieza')})`,
+    `Prenda: ${partida.tipo_producto} (${plural(piezasEn(partida, u.colores), 'pieza')})`,
     partida.marca && `Marca: ${partida.marca}`,
     partida.descripcion_producto && `Descripción: ${partida.descripcion_producto}`,
     `Tela: ${tela.trim()}`,

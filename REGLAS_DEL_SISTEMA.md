@@ -197,6 +197,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `version_diseno_id` (UUID, FK → `versiones_diseno.id` — versión vigente al levantar el pedido, si existía)
 * `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `mm` | `cm` | `in`)
 * `instrucciones_especificas` (TEXT — estabilizador/backing, rotación, distancia desde cuello)
+* `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.

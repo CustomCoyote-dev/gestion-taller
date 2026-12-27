@@ -4,6 +4,7 @@ import { useRefrescarPedido, type PartidaDetalle } from '@/hooks/use-pedidos'
 import { esperadosDe, filaNombre, listaNombres, nombresFaltantes, totalNombres, type NombresBorrador } from '@/lib/nombres'
 import {
   aNumero,
+  coloresDe,
   filaNueva,
   matrizDe,
   ubicacionNombres,
@@ -32,6 +33,7 @@ export function especificacionDe(p: PartidaDetalle): Especificacion {
         alto: u.alto_solicitado,
         unidad: u.unidad_medida,
         instrucciones: u.instrucciones_especificas,
+        ...(u.colores && { colores: u.colores }),
       })),
   }
 }
@@ -42,6 +44,13 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
   // Sin una sola talla: gorras contadas por color.
   const soloColor = porTallas && matriz.every((fila) => TALLAS.every((t) => !Number(fila[t])))
   const nombres = (p.lista_personalizacion ?? []).map(filaNombre)
+  const filas = porTallas
+    ? matriz.map((fila) => {
+        const nueva = filaNueva()
+        for (const t of TALLAS) if (Number(fila[t]) > 0) nueva.tallas[t] = String(fila[t])
+        return { ...nueva, color: String(fila.color ?? ''), piezas: soloColor ? String(fila[UNITALLA] ?? '') : '' }
+      })
+    : [filaNueva()]
   return {
     marca: p.marca ?? '',
     nombres,
@@ -50,13 +59,7 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
     nombresEsperados: nombresFaltantes(p) > 0 ? String(totalNombres(p)) : '',
     modo: soloColor ? 'colores' : porTallas ? 'tallas' : 'unica',
     cantidadUnica: porTallas ? '' : String(p.cantidad_total_piezas || ''),
-    filas: porTallas
-      ? matriz.map((fila) => {
-          const nueva = filaNueva()
-          for (const t of TALLAS) if (Number(fila[t]) > 0) nueva.tallas[t] = String(fila[t])
-          return { ...nueva, color: String(fila.color ?? ''), piezas: soloColor ? String(fila[UNITALLA] ?? '') : '' }
-        })
-      : [filaNueva()],
+    filas,
     ubicaciones: [
       ...p.ubicaciones_partida.map((u) => ({
         id: u.id,
@@ -68,6 +71,7 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
         // Con medidas y sin unidad: se capturó cuando la única era cm.
         unidad: u.unidad_medida ?? (u.ancho_solicitado !== null || u.alto_solicitado !== null ? 'cm' : 'mm'),
         instrucciones: u.instrucciones_especificas ?? '',
+        colores: u.colores && filas.filter((f) => u.colores!.includes(f.color)).map((f) => f.id),
       })),
       // Pedidos de antes: tienen nombres, pero no dónde van. Se pide al editar.
       ...(nombres.length > 0 && !ubicacionNombres(p.ubicaciones_partida) ? [ubicacionSiguiente(p.ubicaciones_partida, 'nombres')] : []),
@@ -106,6 +110,7 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
           alto: u.alto ? aNumero(u.alto) : null,
           unidad: u.unidad,
           instrucciones: textoONulo(u.instrucciones),
+          colores: coloresDe(edicion, u) ?? undefined,
         })),
         p_nombres_antes: nombresAntes,
         p_nombres: conNombres ? listaNombres(edicion.nombres, conNombres.ubicacion) : [],

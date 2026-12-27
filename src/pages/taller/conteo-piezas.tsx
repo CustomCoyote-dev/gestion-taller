@@ -5,7 +5,7 @@ import { Miniatura } from '@/components/miniatura'
 import { NombreColor } from '@/components/muestra-color'
 import { Button } from '@/components/ui/button'
 import { useContarPiezas, type Trabajo } from '@/hooks/use-taller'
-import { piezasContadas, piezasFaltantes, renglonesPiezas } from '@/lib/avance-taller'
+import { piezasContadas, piezasFaltantes, renglonesPiezas, seReabren } from '@/lib/avance-taller'
 import { ETIQUETA_PIEZAS } from '@/lib/etiquetas'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -23,15 +23,17 @@ export function ConteoPiezas({ trabajo: t, editable }: { trabajo: Trabajo; edita
   const pendiente = !contadas && editable
   const antes = piezasFaltantes(t)
   const llegaron = pendiente && antes > 0
-  const guardar = (nuevos: Record<string, number>) =>
+  const guardar = (nuevos: Record<string, number>) => {
+    const reabre = seReabren(t, nuevos)
     contar.mutate(nuevos, {
       onSuccess: () => {
         setFaltan(null)
-        if (suma < antes && Object.keys(t.avance_taller).some((c) => c.startsWith('u:'))) {
+        if (reabre) {
           toast.warning('Haz en las piezas que llegaron los bordados que ya habías marcado', { duration: 10_000 })
         }
       },
     })
+  }
   const conDetalle = Object.keys(guardadas).length > 0
 
   return (

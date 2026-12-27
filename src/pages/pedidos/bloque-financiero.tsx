@@ -298,6 +298,7 @@ function cotizableGuardado(p: PartidaDetalle): Cotizable {
       p.tipo_producto,
       p.origen_mercancia,
       p.ubicaciones_partida.map((u) => ({ ...u, diseno: u.disenos_boveda?.nombre_diseno })),
+      p,
     ),
   }
 }

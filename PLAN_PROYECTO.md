@@ -42,6 +42,7 @@
 - [x] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2P (Guía del operario por bordado):** contar piezas, un bordado a la vez con imagen, lugar y archivo juntos, nombres uno por uno — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2Q (Diseños solo en algunos colores):** elegir en qué piezas va cada diseño o etiqueta, cobrarlo solo en esas y verlo en pedido, taller y PDF — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -207,5 +208,17 @@
 * **Decisiones por validar:**
   1. Las tarjetas conservan el número del diagrama y la hoja impresa, aunque aquí salgan en otro orden (1, 3, 2).
   2. `Terminar trabajo` avisa si faltan piezas por llegar, pero lo permite.
-* **Límite actual:** un diseño siempre va en todas las piezas del producto. Solo los nombres distinguen color. Para un logo que va nada más en las verdes hay que capturar las verdes como otro producto.
-* **Nota para separar producción:** aplicar las migraciones `001` a `017`.
+* **Límite resuelto en 2Q:** un diseño ya puede ir solo en algunos colores.
+
+### Entrega del Ajuste 2Q (Claude, 2026-12-27) — PENDIENTE DE REVISIÓN
+
+* **Migración `018_colores_por_ubicacion.sql`** (aplicada en `taller-pruebas`): columna `ubicaciones_partida.colores`. `NULL` = va en todas las piezas, como hasta ahora. Los nombres no la usan: cada uno ya dice de qué color es su prenda.
+* **Pedido:** con dos colores o más, cada diseño o etiqueta pregunta `¿En qué piezas va?`: `En todas` o los colores. Está en el paso 3 y en el editor del producto. Si se corrige el nombre de un color, el diseño lo sigue; si se quita, pide elegir otro antes de guardar.
+* **Cobro:** lo que va en algunas piezas se cobra solo en esas. “Precio por pieza” suma nada más lo que llevan todas; lo demás sale en su propio renglón (`Trasera, solo VERDE: $35.00 × 6`), también en el PDF del cliente. Si se cambia en qué piezas va algo con precio, el editor avisa y el total se recalcula.
+* **Taller:** la tarjeta dice `Solo en 6 piezas` con sus colores. Van primero los diseños que llevan todas, luego los de algunas, las etiquetas y al final los nombres. Si llegan piezas que faltaban, solo se reabren los bordados de ese color.
+* **También** en la hoja de producción, la ficha del ponchador y la bitácora (“Trasera solo en VERDE”). El cambio sube la versión de la orden.
+* **Verificado:** `npm run build` sin errores. Los 18 productos existentes conservan su importe al recalcularlos (ensayo revertido). En Chromium: asistente, editor, taller y ambos PDF, con el mismo importe en pantalla y en la base; sin desbordes a 360, 390 y 1280 px. Se repitieron las pruebas de 2N y 2P. El operario no consulta tablas de clientes ni precios. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. El cliente ve en su PDF el precio de un bordado solo cuando va en algunas piezas; sin ese renglón la suma no cuadraría.
+  2. Se elige por color, no por talla.
+* **Nota para separar producción:** aplicar las migraciones `001` a `018`.

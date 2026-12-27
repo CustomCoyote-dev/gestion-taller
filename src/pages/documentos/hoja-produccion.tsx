@@ -194,6 +194,7 @@ function UbicacionEtiqueta({ ubicacion: u, numero }: PropsUbicacion) {
           {u.ubicacion}
         </TituloUbicacion>
         <DistintivoEtiqueta tamano={13} />
+        {u.soloEn && <Text style={[e.negrita, { fontSize: 13 }]}>{u.soloEn}</Text>}
         <Text>
           <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
           {u.ordenMedidas}
@@ -248,6 +249,7 @@ function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servic
             <Text style={[e.negrita, { fontSize: 16 }]}>{u.medidas ?? 'Sin medidas'}</Text>
             {u.ordenMedidas}
           </Text>
+          {u.soloEn && <Text style={[e.negrita, { fontSize: 13 }]}>{u.soloEn}</Text>}
           <Dato nombre="Diseño">{u.diseno ?? 'Sin diseño'}</Dato>
           {u.archivo ? (
             <>
