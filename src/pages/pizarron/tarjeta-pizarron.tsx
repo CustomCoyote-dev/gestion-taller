@@ -1,10 +1,11 @@
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, SemaforoPedido } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaPrioridad, SemaforoPedido } from '@/components/insignias-pedido'
 import { Badge } from '@/components/ui/badge'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { conProblema, type PedidoPizarron } from '@/hooks/use-pizarron'
+import { nombresFaltantes } from '@/lib/nombres'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
@@ -31,6 +32,7 @@ export function TarjetaPizarron({
           <span className="text-2xl font-bold">{p.folio}</span>
           {problema && <Badge variant="destructive">PROBLEMA</Badge>}
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+          {(p.prioridad === 'urgente' || p.prioridad === 'alta') && <InsigniaPrioridad prioridad={p.prioridad} />}
         </span>
         <span className="block font-medium break-words">
           {p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}
@@ -42,6 +44,11 @@ export function TarjetaPizarron({
           ))}
           <span className="text-sm font-medium">{plural(piezas, 'pieza')}</span>
           <SemaforoPedido partidas={p.partidas_pedido} />
+          {p.partidas_pedido.some((x) => nombresFaltantes(x) > 0) && (
+            <Badge variant="outline" className="border-red-300 bg-red-50 text-red-800">
+              Faltan nombres
+            </Badge>
+          )}
         </span>
       </span>
       <ChevronRight className="size-7 shrink-0 text-muted-foreground" aria-hidden />

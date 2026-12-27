@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2, Check, Clock, Tag, X, type LucideIcon } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, Tag, X, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   ETIQUETA_ARTE,
@@ -20,41 +20,30 @@ const AMARILLO = 'border-amber-300 bg-amber-50 text-amber-900'
 const VERDE = 'border-emerald-300 bg-emerald-50 text-emerald-800'
 const ROJO = 'border-red-300 bg-red-50 text-red-800'
 
+// El rojo se reserva para lo pendiente, urgente o con problema: un estado del pedido nunca lo usa.
 const COLOR_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: GRIS,
-  en_preparacion: AMARILLO,
+  en_preparacion: AZUL,
   listo_para_producir: VERDE,
   en_produccion: AZUL,
   control_calidad: AZUL,
   listo_entrega: VERDE,
   entregado: GRIS,
-  cancelado: ROJO,
+  cancelado: GRIS,
 }
 
 const COLOR_PRIORIDAD: Record<Prioridad, string> = { baja: GRIS, normal: GRIS, alta: AMARILLO, urgente: ROJO }
 
-type Luz = 'rojo' | 'amarillo' | 'verde'
+/** Rojo mientras falte algo, aunque ya venga en camino: el texto dice en qué va. */
+type Luz = 'rojo' | 'verde'
 
 const ESTILO_LUZ: Record<Luz, { caja: string; punto: string }> = {
   rojo: { caja: ROJO, punto: 'bg-red-600' },
-  amarillo: { caja: AMARILLO, punto: 'bg-amber-500' },
   verde: { caja: VERDE, punto: 'bg-emerald-600' },
 }
 
-const LUZ_ARTE: Record<EstadoArte, Luz> = {
-  pendiente: 'rojo',
-  en_ponchador: 'amarillo',
-  por_revisar: 'amarillo',
-  listo: 'verde',
-}
-
-const LUZ_PIEZAS: Record<EstadoPiezas, Luz> = {
-  por_pedir: 'rojo',
-  pedido_en_camino: 'rojo',
-  esperando_cliente: 'rojo',
-  recibido_parcial: 'amarillo',
-  completo_en_taller: 'verde',
-}
+const luzArte = (estado: EstadoArte): Luz => (estado === 'listo' ? 'verde' : 'rojo')
+const luzPiezas = (estado: EstadoPiezas): Luz => (estado === 'completo_en_taller' ? 'verde' : 'rojo')
 
 const COLOR_PRODUCCION: Record<EstadoProduccion, string> = {
   en_espera: GRIS,
@@ -73,7 +62,7 @@ export function InsigniaEstado({
 }) {
   if (esperaAnticipo) {
     return (
-      <Badge variant="outline" className={AMARILLO}>
+      <Badge variant="outline" className={ROJO}>
         Espera anticipo
       </Badge>
     )
@@ -106,31 +95,51 @@ export function InsigniaNombres({ partida }: { partida: Parameters<typeof nombre
   const faltan = nombresFaltantes(partida)
   if (faltan <= 0) return null
   return (
-    <Badge variant="outline" className={ESTILO_LUZ.amarillo.caja}>
+    <Badge variant="outline" className={ROJO}>
       {textoFaltantes(faltan)}
     </Badge>
+  )
+}
+
+type Pendiente = { estado_arte: EstadoArte; estado_piezas: EstadoPiezas; nombres_esperados: number | null }
+
+/** Lo que falta, en rojo. Si no falta nada, no ocupa lugar. */
+export function InsigniasPendientes({ partidas }: { partidas: Pendiente[] }) {
+  const pendientes = [
+    partidas.some((p) => p.estado_arte !== 'listo') && 'Falta diseño',
+    partidas.some((p) => p.estado_piezas !== 'completo_en_taller') && 'Faltan piezas',
+    partidas.some((p) => p.nombres_esperados !== null) && 'Faltan nombres',
+  ].filter((x) => x !== false)
+  if (pendientes.length === 0) return null
+  return (
+    <span className="flex flex-wrap gap-2">
+      {pendientes.map((texto) => (
+        <Badge key={texto} variant="outline" className={ROJO}>
+          {texto}
+        </Badge>
+      ))}
+    </span>
   )
 }
 
 export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: EstadoPiezas }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <InsigniaLuz luz={LUZ_ARTE[arte]} texto={`Diseño: ${ETIQUETA_ARTE[arte]}`} />
-      <InsigniaLuz luz={LUZ_PIEZAS[piezas]} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
+      <InsigniaLuz luz={luzArte(arte)} texto={`Diseño: ${ETIQUETA_ARTE[arte]}`} />
+      <InsigniaLuz luz={luzPiezas(piezas)} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
     </div>
   )
 }
 
-const ICONO_LUZ: Record<Luz, LucideIcon> = { rojo: X, amarillo: Clock, verde: Check }
-const PEOR: Luz[] = ['rojo', 'amarillo', 'verde']
+const ICONO_LUZ: Record<Luz, LucideIcon> = { rojo: X, verde: Check }
 
 /** Todo el pedido en dos luces: manda el producto más atrasado. El ícono evita depender solo del color. */
 export function SemaforoPedido({ partidas }: { partidas: { estado_arte: EstadoArte; estado_piezas: EstadoPiezas }[] }) {
   if (partidas.length === 0) return null
-  const peor = (luces: Luz[]) => PEOR.find((l) => luces.includes(l))!
+  const peor = (luces: Luz[]): Luz => (luces.includes('rojo') ? 'rojo' : 'verde')
   const luces = [
-    { nombre: 'Diseño', luz: peor(partidas.map((p) => LUZ_ARTE[p.estado_arte])) },
-    { nombre: 'Piezas', luz: peor(partidas.map((p) => LUZ_PIEZAS[p.estado_piezas])) },
+    { nombre: 'Diseño', luz: peor(partidas.map((p) => luzArte(p.estado_arte))) },
+    { nombre: 'Piezas', luz: peor(partidas.map((p) => luzPiezas(p.estado_piezas))) },
   ]
   return (
     <span className="flex flex-wrap gap-2">
@@ -142,7 +151,7 @@ export function SemaforoPedido({ partidas }: { partidas: { estado_arte: EstadoAr
               <Icono className="size-3" strokeWidth={3} aria-hidden />
             </span>
             {nombre}
-            <span className="sr-only">: {luz === 'verde' ? 'listo' : luz === 'amarillo' ? 'en camino' : 'falta'}</span>
+            <span className="sr-only">: {luz === 'verde' ? 'listo' : 'falta'}</span>
           </Badge>
         )
       })}
@@ -210,7 +219,7 @@ export function FechaCompromiso({
 /** Que no se olvide: no lleva diseño ni archivo que la recuerde. */
 export function InsigniaEtiqueta({ className }: { className?: string }) {
   return (
-    <Badge variant="outline" className={cn('border-amber-500 bg-amber-100 font-bold text-amber-950', className)}>
+    <Badge variant="outline" className={cn('border-slate-800 bg-slate-800 font-bold text-white', className)}>
       <Tag aria-hidden />
       ETIQUETA COSIDA
     </Badge>

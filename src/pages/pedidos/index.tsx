@@ -2,7 +2,7 @@ import { ChevronRight, ClipboardList, Package, Plus, SearchX } from 'lucide-reac
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BarraFiltros, opcionesDe, type Filtro } from '@/components/barra-filtros'
-import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad, InsigniasPendientes } from '@/components/insignias-pedido'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -16,6 +16,7 @@ import { anticipoEnEspera } from '@/lib/pedidos'
 import { sinPrisa } from '@/lib/retraso'
 import { pesos, plural, sinAcentos } from '@/lib/texto'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
+import type { EstadoGeneral } from '@/types/database'
 
 /** No es un estado de la base: son las cotizaciones a las que les falta el anticipo. */
 const ESPERA = 'espera_anticipo'
@@ -24,6 +25,8 @@ const FILTROS: Filtro<'estado' | 'prioridad'>[] = [
   { clave: 'estado', etiqueta: 'Estado', opciones: [{ valor: ESPERA, texto: 'Espera anticipo' }, ...opcionesDe(ETIQUETA_ESTADO)] },
   { clave: 'prioridad', etiqueta: 'Prioridad', opciones: opcionesDe(ETIQUETA_PRIORIDAD) },
 ]
+const EN_PROCESO: EstadoGeneral[] = ['en_preparacion', 'listo_para_producir', 'en_produccion']
+
 const SIN_FILTROS = { estado: '', prioridad: '' }
 
 export default function PaginaPedidos() {
@@ -150,9 +153,14 @@ function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
             {/* La prioridad normal es lo común: solo se señala lo que se sale de ahí. */}
             {p.prioridad !== 'normal' && <InsigniaPrioridad prioridad={p.prioridad} />}
             {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+            {p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema') && (
+              <Badge variant="destructive">PROBLEMA</Badge>
+            )}
           </div>
           <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
           <FechaCompromiso corta iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
+          {/* Antes de aprobarse, lo pendiente es el anticipo; ya terminado, no falta nada. */}
+          {EN_PROCESO.includes(p.estado_general) && <InsigniasPendientes partidas={p.partidas_pedido} />}
           <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
             <Package className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span className="min-w-0 break-words">

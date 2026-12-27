@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaEstado, InsigniaEtiqueta, InsigniaNombres, InsigniaProduccion } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaEtiqueta, InsigniaNombres, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
@@ -59,6 +59,7 @@ export function PanelPedido({
           <div className="flex flex-wrap items-center gap-2 pr-10">
             <DialogTitle className="px-0 text-2xl font-bold">{pedido.folio}</DialogTitle>
             <InsigniaEstado estado={pedido.estado_general} />
+            {pedido.prioridad === 'urgente' && <InsigniaPrioridad prioridad="urgente" />}
             {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           </div>
           <DialogDescription className="text-base font-medium break-words text-foreground">
@@ -123,13 +124,18 @@ export function PanelPedido({
                           <span className="font-medium">{u.ubicacion}</span>: {u.disenos_boveda.nombre_diseno} ·{' '}
                           {u.disenos_boveda.vigentes[0]
                             ? `v${u.disenos_boveda.vigentes[0].numero_version}`
-                            : 'sin versión'}
+                            : <span className="font-medium text-red-800">sin versión</span>}
                         </span>
                         <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                       </button>
                     ) : (
                       <p className="text-sm text-muted-foreground">
-                        {u.ubicacion}: {u.tipo === 'nombres' ? 'nombres' : u.diseno_id ? 'diseño eliminado' : 'sin diseño'}
+                        {u.ubicacion}:{' '}
+                        {u.tipo === 'nombres' ? (
+                          'nombres'
+                        ) : (
+                          <span className="font-medium text-red-800">{u.diseno_id ? 'diseño eliminado' : 'sin diseño'}</span>
+                        )}
                       </p>
                     )}
                     {u.tipo === 'diseno' && <EsperaPonchador partida={p} ubicacion={u} />}
@@ -239,7 +245,7 @@ function Semaforos({ pedido, partida: p }: { pedido: PedidoPizarron; partida: Pa
           </Campo>
         </div>
         {cambios.arte === 'listo' && sinArchivo.length > 0 && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
             Sin archivo para descargar en: {sinArchivo.map((u) => u.ubicacion).join(', ')}.
           </p>
         )}
@@ -408,12 +414,12 @@ function GestionPedido({ pedido, onEntregado }: { pedido: PedidoPizarron; onEntr
       {siguiente ? (
         <>
           {faltaResolver && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
               Resuelve primero la solicitud de cambio.
             </p>
           )}
           {faltaTerminar && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
               Para pasar a “{ETIQUETA_ESTADO[siguiente]}”, {sinTerminar.length === 1 ? 'falta' : 'faltan'} por terminar:{' '}
               {sinTerminar.map((p) => p.tipo_producto).join(', ')}.
             </p>

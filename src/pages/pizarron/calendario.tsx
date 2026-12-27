@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { conProblema, vencido, type PedidoPizarron } from '@/hooks/use-pizarron'
+import { conPendientes, conProblema, vencido, type PedidoPizarron } from '@/hooks/use-pizarron'
 import { cuadriculaMes, nombreDia, nombreMes, sumarMeses } from '@/lib/agenda'
 import { diaLocal, hoy } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
@@ -9,19 +9,22 @@ import { cn } from '@/lib/utils'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
-const PUNTOS = [
-  { clave: 'rojo', color: 'bg-red-600', texto: 'Urgente, con problema o vencido' },
-  { clave: 'azul', color: 'bg-sky-600', texto: 'En el taller' },
-  { clave: 'verde', color: 'bg-emerald-600', texto: 'Listo para entregar' },
+/** De lo más a lo menos urgente: el día toma el primero que tenga alguno de sus pedidos. Texto y fondo cumplen AA. */
+const TONOS = [
+  { clave: 'rojo', color: 'bg-red-600 text-white hover:bg-red-700', texto: 'Urgente, vencido, modificado o con problema' },
+  { clave: 'ambar', color: 'bg-amber-400 text-amber-950 hover:bg-amber-500', texto: 'Prioridad alta, o falta diseño, piezas o nombres' },
+  { clave: 'azul', color: 'bg-sky-700 text-white hover:bg-sky-800', texto: 'En el taller, sin pendientes' },
+  { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Todo listo para entregar o entregado' },
 ] as const
 
-function puntoDe(p: PedidoPizarron): (typeof PUNTOS)[number]['clave'] {
+function tonoDe(p: PedidoPizarron): (typeof TONOS)[number]['clave'] {
   if (p.estado_general === 'entregado') return 'verde'
   if (p.prioridad === 'urgente' || p.tiene_cambios_pendientes || conProblema(p) || vencido(p)) return 'rojo'
-  return p.estado_general === 'listo_entrega' ? 'verde' : 'azul'
+  if (p.estado_general === 'listo_entrega') return 'verde'
+  return p.prioridad === 'alta' || conPendientes(p) ? 'ambar' : 'azul'
 }
 
-/** Mes con puntos por día. Al tocar un día, sus pedidos aparecen debajo. */
+/** Mes con cada día del color de su pedido más urgente. Al tocar un día, sus pedidos aparecen debajo. */
 export function Calendario({
   pedidos,
   tarjetas,
@@ -92,40 +95,39 @@ export function Calendario({
             </span>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-1.5">
           {cuadriculaMes(mes).map((dia, i) => {
             if (!dia) return <span key={`hueco-${i}`} />
             const delDia = porDia.get(dia) ?? []
-            const colores = new Set(delDia.map(puntoDe))
+            const claves = delDia.map(tonoDe)
+            const tono = TONOS.find((t) => claves.includes(t.clave))
             return (
               <button
                 key={dia}
                 type="button"
-                aria-label={`${nombreDia(dia)}: ${delDia.length === 0 ? 'sin pedidos' : plural(delDia.length, 'pedido')}${colores.has('rojo') ? ', con atención' : ''}`}
+                aria-label={`${nombreDia(dia)}: ${tono ? `${plural(delDia.length, 'pedido')}. ${tono.texto}` : 'sin pedidos'}`}
                 aria-pressed={dia === seleccion}
                 aria-current={dia === actual ? 'date' : undefined}
                 className={cn(
-                  'flex min-h-12 flex-col items-center justify-center gap-1 rounded-md border border-transparent text-sm tabular-nums outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                  dia === actual && 'border-primary font-bold',
-                  dia === seleccion && 'bg-secondary font-bold text-primary',
+                  'relative flex min-h-12 items-center justify-center rounded-md text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-14',
+                  tono ? cn('font-semibold', tono.color) : 'hover:bg-accent',
+                  dia === actual && 'font-bold underline decoration-2 underline-offset-4',
+                  // Por fuera, para no tapar el color del día.
+                  dia === seleccion && 'outline-2 outline-offset-1 outline-primary',
                 )}
                 onClick={() => setElegido(dia)}
               >
                 {Number(dia.slice(8))}
-                <span className="flex h-2 gap-1">
-                  {PUNTOS.filter((p) => colores.has(p.clave)).map((p) => (
-                    <span key={p.clave} className={cn('size-2 rounded-full', p.color)} />
-                  ))}
-                </span>
+                {delDia.length > 1 && <span className="absolute right-1 bottom-0.5 text-xs font-medium no-underline">×{delDia.length}</span>}
               </button>
             )
           })}
         </div>
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t px-1 pt-3 text-xs text-muted-foreground">
-          {PUNTOS.map((p) => (
-            <li key={p.clave} className="flex items-center gap-1.5">
-              <span className={cn('size-2 rounded-full', p.color)} aria-hidden />
-              {p.texto}
+        <ul aria-label="Colores" className="mt-3 grid gap-x-4 gap-y-1.5 border-t px-1 pt-3 text-sm sm:grid-cols-2">
+          {TONOS.map((t) => (
+            <li key={t.clave} className="flex items-center gap-2">
+              <span className={cn('size-5 shrink-0 rounded', t.color)} aria-hidden />
+              {t.texto}
             </li>
           ))}
         </ul>

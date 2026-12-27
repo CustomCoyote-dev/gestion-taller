@@ -1,4 +1,4 @@
-import { CircleCheckBig, Scissors } from 'lucide-react'
+import { CircleCheckBig, Scissors, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
@@ -9,17 +9,27 @@ import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { useOperarios } from '@/hooks/use-operarios'
 import { useClientesDeMisPartidas, useTrabajos } from '@/hooks/use-taller'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TarjetaTrabajo } from '@/pages/taller/tarjeta-trabajo'
+
+const SIN_ASIGNAR = 'sin_asignar'
 
 export default function PaginaTaller() {
   const yo = usePerfil()
   const esOperario = yo.rol === 'operario'
   const [terminados, setTerminados] = useState(false)
   const [operarioId, setOperarioId] = useState('')
-  const trabajos = useTrabajos(terminados, esOperario ? yo.id : operarioId)
+  const [estacion, setEstacion] = useState('')
+  const trabajos = useTrabajos(terminados, esOperario ? yo.id : null)
   const clientes = useClientesDeMisPartidas()
   const operarios = useOperarios(!esOperario)
-  const { mostrados, boton: botonMas } = useMostrarMas(trabajos.data ?? [])
+  const visibles = (trabajos.data ?? []).filter(
+    (t) =>
+      (operarioId === '' || (t.operario_asignado_id ?? SIN_ASIGNAR) === operarioId) &&
+      (estacion === '' || t.estacion_asignada === estacion),
+  )
+  const sinAsignar = (trabajos.data ?? []).filter((t) => !t.operario_asignado_id).length
+  const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   let lista
   if (trabajos.data === undefined) {
@@ -35,8 +45,27 @@ export default function PaginaTaller() {
       <PantallaMensaje icono={Scissors} titulo="No hay trabajos pendientes">
         {esOperario
           ? 'Cuando el encargado te asigne uno, aparecerá aquí.'
-          : 'Asigna un operario a cada producto desde el Pizarrón.'}
+          : 'Aparecerán aquí al aprobarse su cotización.'}
       </PantallaMensaje>
+    )
+  } else if (visibles.length === 0) {
+    lista = (
+      <PantallaMensaje
+        icono={SearchX}
+        titulo="Ningún trabajo coincide"
+        acciones={
+          <Button
+            variant="outline"
+            className="h-12 px-6"
+            onClick={() => {
+              setOperarioId('')
+              setEstacion('')
+            }}
+          >
+            Quitar filtros
+          </Button>
+        }
+      />
     )
   } else {
     lista = (
@@ -44,13 +73,16 @@ export default function PaginaTaller() {
         <ul className="grid gap-4 md:grid-cols-2">
           {mostrados.map((t) => {
             const cliente = clientes.data?.[t.pedidos.id]
-            const operario = operarios.data?.find((o) => o.id === t.operario_asignado_id)
+            // Un operario desactivado ya no viene en la lista, pero el trabajo sigue siendo suyo.
+            const operario = t.operario_asignado_id
+              ? (operarios.data?.find((o) => o.id === t.operario_asignado_id)?.nombre_completo ?? 'No disponible')
+              : null
             return (
               <li key={t.id} className="min-w-0">
                 <TarjetaTrabajo
                   trabajo={t}
                   cliente={cliente && nombreCliente(cliente)}
-                  operario={operario?.nombre_completo}
+                  operario={esOperario ? undefined : operario}
                 />
               </li>
             )
@@ -82,14 +114,25 @@ export default function PaginaTaller() {
           ))}
         </div>
         {!esOperario && (
-          <NativeSelect aria-label="Operario" className="h-12" value={operarioId} onChange={(e) => setOperarioId(e.target.value)}>
-            <NativeSelectOption value="">Todos los operarios</NativeSelectOption>
-            {operarios.data?.map((o) => (
-              <NativeSelectOption key={o.id} value={o.id}>
-                {o.nombre_completo}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <div className="grid grid-cols-2 gap-3">
+            <NativeSelect aria-label="Operario" className="h-12" value={operarioId} onChange={(e) => setOperarioId(e.target.value)}>
+              <NativeSelectOption value="">Operarios</NativeSelectOption>
+              <NativeSelectOption value={SIN_ASIGNAR}>Sin asignar{sinAsignar > 0 && ` (${sinAsignar})`}</NativeSelectOption>
+              {operarios.data?.map((o) => (
+                <NativeSelectOption key={o.id} value={o.id}>
+                  {o.nombre_completo}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <NativeSelect aria-label="Estación" className="h-12" value={estacion} onChange={(e) => setEstacion(e.target.value)}>
+              <NativeSelectOption value="">Estaciones</NativeSelectOption>
+              {Object.entries(ETIQUETA_SERVICIO).map(([valor, texto]) => (
+                <NativeSelectOption key={valor} value={valor}>
+                  {texto}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
         )}
       </div>
       {lista}

@@ -4,6 +4,7 @@ import { SOLICITUD, type SolicitudConAutores } from '@/hooks/use-solicitudes'
 import { compararCola, ESTADOS_OPERATIVOS, exigeTodoTerminado } from '@/lib/cola'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { nombresFaltantes } from '@/lib/nombres'
 import { DIAS_PONCHADOR, diasConPonchador, diasDesde, sinPrisa, type EnvioPonchador } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { plural } from '@/lib/texto'
@@ -107,6 +108,9 @@ const enVerde = (p: PartidaPedido) => p.estado_arte === 'listo' && p.estado_piez
 
 export const conProblema = (p: PedidoPizarron) =>
   p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema')
+
+/** Todavía falta diseño (o el ponchador no termina), piezas o nombres en algún producto. */
+export const conPendientes = (p: PedidoPizarron) => p.partidas_pedido.some((x) => !enVerde(x) || nombresFaltantes(x) > 0)
 
 /** Pasó su fecha de entrega y sigue pendiente. */
 export const vencido = (p: PedidoPizarron) =>

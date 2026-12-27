@@ -22,7 +22,10 @@ import type {
 export type PedidoResumen = Pedido & {
   /** `null` si el cliente fue eliminado y el usuario no es admin (RLS). */
   clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'credito_autorizado'> | null
-  partidas_pedido: Pick<PartidaPedido, 'id' | 'tipo_producto' | 'cantidad_total_piezas'>[]
+  partidas_pedido: Pick<
+    PartidaPedido,
+    'id' | 'tipo_producto' | 'cantidad_total_piezas' | 'estado_arte' | 'estado_piezas' | 'nombres_esperados' | 'estado_produccion'
+  >[]
   pedidos_financiero: Pick<PedidoFinanciero, 'total' | 'saldo_pendiente' | 'anticipo_requerido' | 'anticipo_pagado'> | null
 }
 
@@ -36,7 +39,7 @@ export function usePedidos() {
           .select(
             `*,
              clientes(nombre_contacto, nombre_empresa, credito_autorizado),
-             partidas_pedido(id, tipo_producto, cantidad_total_piezas),
+             partidas_pedido(id, tipo_producto, cantidad_total_piezas, estado_arte, estado_piezas, nombres_esperados, estado_produccion),
              pedidos_financiero(total, saldo_pendiente, anticipo_requerido, anticipo_pagado)`,
           )
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.

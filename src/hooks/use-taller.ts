@@ -28,14 +28,18 @@ export type TrabajoResumen = Pick<
   | 'estado_arte'
   | 'estado_piezas'
   | 'operario_asignado_id'
+  | 'nombres_esperados'
 > & { pedidos: PedidoTaller }
 
 const RESUMEN =
   `id, tipo_producto, estacion_asignada, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas,
-   operario_asignado_id, ${PEDIDO}` as const
+   operario_asignado_id, nombres_esperados, ${PEDIDO}` as const
 
-/** Trabajos asignados. `operarioId` vacío: los de todos (solo admin y encargado; el RLS limita al operario). */
-export function useTrabajos(terminados: boolean, operarioId: string) {
+/**
+ * Con `operarioId`, solo los suyos. Con `null`, todos los que siguen en el taller, también sin
+ * asignar: es para admin y encargado, porque el RLS limita al operario a los que tiene asignados.
+ */
+export function useTrabajos(terminados: boolean, operarioId: string | null) {
   return useQuery({
     queryKey: ['taller', 'lista', terminados, operarioId],
     refetchInterval: 60_000,
@@ -47,9 +51,7 @@ export function useTrabajos(terminados: boolean, operarioId: string) {
           .is('eliminado_en', null)
           .is('pedidos.eliminado_en', null)
           .in('pedidos.estado_general', [...ESTADOS_OPERATIVOS, 'entregado'])
-        consulta = operarioId
-          ? consulta.eq('operario_asignado_id', operarioId)
-          : consulta.not('operario_asignado_id', 'is', null)
+        if (operarioId) consulta = consulta.eq('operario_asignado_id', operarioId)
         consulta = terminados
           ? consulta.eq('estado_produccion', 'terminado')
           : consulta.neq('estado_produccion', 'terminado')

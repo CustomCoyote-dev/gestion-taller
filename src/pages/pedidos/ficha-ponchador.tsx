@@ -57,7 +57,7 @@ export function EsperaPonchador({ partida, ubicacion }: Pick<Props, 'partida' | 
   return (
     <Badge
       variant="outline"
-      className={tarde ? 'border-red-300 bg-red-50 text-red-800' : 'border-amber-300 bg-amber-50 text-amber-900'}
+      className={tarde ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-300 bg-slate-100 text-slate-700'}
     >
       <Clock aria-hidden />
       {dias === 0 ? 'Con el ponchador desde hoy' : `Con el ponchador hace ${plural(dias, 'día')}`}

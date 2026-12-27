@@ -261,7 +261,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
   * **Medidas proporcionales:** al capturar ancho/alto de un logo, ofrecer candado proporcional automático (usando relación de aspecto del diseño) y permitir definir solo un lado mostrando el otro como **"Proporcional"**.
 * **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 5 botones fijos (sin menú "Más")**, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Modo Taller`, `Diagnóstico`) en `/ajustes`.
 * **Accesibilidad:** Contraste mínimo WCAG AA (4.5:1), botones claros con ícono + verbo de acción.
-* **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (amarillo) y *Error* (mensaje claro en español).
+* **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (rojo: sigue pendiente) y *Error* (mensaje claro en español).
 * **Pantallas principales:**
   1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
   2. **Pizarrón Digital (Rol Encargado de Taller):** Vista **Lista agrupada por fecha** (*Vencidos / Hoy / Mañana / Próximos*) + **Vista Calendario** (con aviso fijo de vencidos), tarjetas limpias (folio, cliente, fecha, servicio, 2 semáforos) que abren un solo panel de acciones al tocarlas.

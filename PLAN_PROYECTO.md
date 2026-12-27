@@ -40,7 +40,7 @@
 - [x] **Ajuste 2L (Etiqueta cosida y diagramas técnicos SVG/PNG):** Tercer tipo `etiqueta` (`015`), diagrama interactivo/lectura y conversión PNG en ambos PDFs (`ff6dd8d`) — **APROBADO**
 - [x] **Ajuste 2M (Bóveda Pro, `mm`, Madeira y Catálogo en Lote):** Migración `016` (`mm` predeterminado + borrado lógico en `versiones_diseno`), mini-galería en cuadrícula por cliente, fix `"Elegir archivo"`, lectura `.DST` (exacta) / `.EMB` (mejor esfuerzo), hilos Madeira (4 dígitos + paleta de 24 colores) y subida múltiple en `/catalogo-fotos` — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs — *entregado, pendiente de revisión de Antigravity*
-- [ ] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente
+- [x] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -175,3 +175,19 @@
   1. De la ubicación 7 en adelante el número va en gris, para no repetir un color.
   2. El aviso amarillo “Sin precio” pasó a una línea discreta, “Sin cobro aparte: …”: no cobrar una ubicación ahora es una elección normal.
   3. En la Hoja de Producción, una lista de hasta 10 nombres no se parte: si no cabe, pasa completa a la hoja siguiente.
+
+### Entrega del Ajuste 2O (Claude, 2026-12-26) — PENDIENTE DE REVISIÓN
+
+* **Sin migraciones.** Las columnas `merma_piezas` y `notas_merma` conservan su nombre; en pantalla dicen `Productos dañados`.
+* **`/taller`:** admin y encargado ven todos los trabajos activos, también sin asignar, con filtros de operario (incluye `Sin asignar`) y estación. El operario ve solo los suyos, sin filtros.
+* **`/taller/:id`:** folio, cantidad grande, marca, colores y diagrama; debajo, barra `2 de 4 pasos` y cuatro pasos que se abren de uno en uno (`src/pages/taller/pasos.tsx`). `Productos dañados` y `Reportar problema` quedan siempre a la mano.
+* **Qué se guarda:** los pasos 3 y 4 usan `primera_pieza_verificada` y `estado_produccion`. Los pasos 1 y 2 se recuerdan solo en ese equipo (`localStorage`) y se piden otra vez si cambia la versión de la orden.
+* **Calendario:** la celda completa toma el color de su pedido más urgente (rojo, ámbar, azul o verde), con `×2` si hay más de uno y leyenda debajo. Contraste medido entre 4.77 y 8.71 (AA pide 4.5).
+* **Pendientes en rojo:** diseño, piezas, nombres, anticipo, vencido y problema en `/pedidos`, `/pedidos/:id`, Pizarrón y Modo Taller. El rojo ya no se usa para el estado `Cancelado`; `Etiqueta cosida` pasó de ámbar a gris oscuro.
+* **Verificado:** `npm run build` sin errores. En Chromium a 360, 390 y 1280 px con los 4 roles contra `taller-pruebas`, sin desbordes; recorrido completo del checklist como operario (descarga, daños, problema, reanudar y terminar). Sus pantallas no consultaron ninguna de las 9 tablas privadas y, pidiéndolas directo a la API, recibió 0 renglones. Datos y usuarios temporales borrados.
+* **No probado en pantalla:** el rojo del calendario por `MODIFICADO` o `con problema` (sí por urgente y vencido).
+* **Decisiones por validar:**
+  1. Un diseño con el ponchador o piezas en camino también van en rojo: siguen pendientes. El texto dice en qué van.
+  2. Los pasos son una guía, no un candado: se puede abrir cualquiera. Solo `Marcar terminado` exige la primera pieza y los nombres completos.
+  3. `Sin asignar` va en negritas y no en rojo, para no llenar la lista de rojo.
+  4. El calendario no carga los entregados de forma normal; aparecen en verde con el filtro `Entregados`.

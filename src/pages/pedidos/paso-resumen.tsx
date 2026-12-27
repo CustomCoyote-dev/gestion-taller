@@ -62,7 +62,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
                   <p className="text-sm">
                     {plural(totalNombresDe(p), 'pieza')} con nombre
                     {esperadosDe(p) !== null && (
-                      <span className="font-medium text-amber-900">
+                      <span className="font-medium text-red-800">
                         {' '}
                         · {textoFaltantes(totalNombresDe(p) - filasUsadas(p.nombres).length)}
                       </span>
@@ -183,7 +183,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
             <p className="text-sm font-medium text-amber-900">El abono es mayor que el total del pedido. Revísalo antes de guardar.</p>
           )}
           {falta > 0 && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
               Faltan {pesos(falta)} del anticipo. Puedes guardar el pedido así: queda <strong>en espera de anticipo</strong>. Cuando
               el cliente lo confirme, registra el pago y ponle fecha de entrega.
             </p>

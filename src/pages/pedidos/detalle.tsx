@@ -203,7 +203,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       </Card>
 
       {falta > 0 && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           Faltan {pesos(falta)} del anticipo.{' '}
           {puedeCobrar(yo.rol)
             ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo y ponerle fecha de entrega.'
@@ -346,7 +346,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           </Campo>
           <SelectorAprobador valor={nombre} onCambiar={setNombre} />
           {falta > 0 && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
               Falta cubrir {pesos(falta)} del anticipo requerido.{' '}
               {puedeCobrar(yo.rol)
                 ? 'Regístralo en “Presupuesto y pagos” para poder aprobar.'

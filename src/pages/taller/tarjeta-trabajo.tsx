@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
-import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
 import { Badge } from '@/components/ui/badge'
 import type { TrabajoResumen } from '@/hooks/use-taller'
 import { ETIQUETA_ESTACION } from '@/lib/etiquetas'
@@ -13,7 +13,8 @@ export function TarjetaTrabajo({
 }: {
   trabajo: TrabajoResumen
   cliente?: string
-  operario?: string
+  /** Nombre, o `null` si nadie lo tiene. Sin definir, no se muestra. */
+  operario?: string | null
 }) {
   return (
     <Link
@@ -32,7 +33,12 @@ export function TarjetaTrabajo({
           {t.tipo_producto} · {plural(t.cantidad_total_piezas, 'pieza')}
           <Badge variant="secondary">{ETIQUETA_ESTACION[t.estacion_asignada]}</Badge>
         </p>
-        {operario && <p className="text-sm">Operario: {operario}</p>}
+        {operario !== undefined && (
+          <p className={operario ? 'text-sm' : 'text-sm font-semibold'}>
+            {operario ? `Operario: ${operario}` : 'Sin asignar'}
+          </p>
+        )}
+        {t.estado_produccion !== 'terminado' && <InsigniasPendientes partidas={[t]} />}
         <FechaCompromiso
           iso={t.pedidos.fecha_compromiso}
           cumplido={t.estado_produccion === 'terminado'}
