@@ -78,6 +78,17 @@ export function DetalleDiseno({
           <DialogDescription className="break-words">
             {nombreCliente(diseno.clientes)} · {ETIQUETA_SERVICIO[diseno.tipo_servicio]}
           </DialogDescription>
+          {diseno.tags.length > 0 && (
+            <ul aria-label="Tags" className="flex flex-wrap gap-2">
+              {diseno.tags.map((t) => (
+                <li key={t} className="max-w-full">
+                  <Badge variant="secondary" className="max-w-full whitespace-normal">
+                    {t}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
         </DialogHeader>
 
         {subiendo ? (

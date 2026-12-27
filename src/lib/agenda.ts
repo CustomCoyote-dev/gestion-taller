@@ -1,4 +1,4 @@
-import { diaEntrega, diaLocal, hoy } from '@/lib/pedidos'
+import { diaLocal, hoy } from '@/lib/pedidos'
 
 /** Mediodía: un cambio de horario no mueve el día. */
 const aFecha = (dia: string) => new Date(`${dia}T12:00:00`)
@@ -15,12 +15,15 @@ const TRAMOS = [
   { clave: 'manana', titulo: 'Mañana' },
   { clave: 'semana', titulo: 'Esta semana' },
   { clave: 'proximos', titulo: 'Próximos' },
+  { clave: 'sin_fecha', titulo: 'Sin fecha de entrega' },
 ] as const
 
 export type Tramo = (typeof TRAMOS)[number]['clave']
 
 /** La semana va de domingo a sábado, como en los calendarios de México. */
-function tramoDe(dia: string): Tramo {
+function tramoDe(iso: string | null): Tramo {
+  if (!iso) return 'sin_fecha'
+  const dia = diaLocal(iso)
   const actual = hoy()
   if (dia < actual) return 'vencidos'
   if (dia === actual) return 'hoy'
@@ -32,7 +35,7 @@ function tramoDe(dia: string): Tramo {
 export function porTramos<T extends { fecha_compromiso: string | null }>(elementos: T[]) {
   return TRAMOS.map((t) => ({
     ...t,
-    elementos: elementos.filter((e) => tramoDe(diaEntrega(e.fecha_compromiso)) === t.clave),
+    elementos: elementos.filter((e) => tramoDe(e.fecha_compromiso) === t.clave),
   })).filter((t) => t.elementos.length > 0)
 }
 

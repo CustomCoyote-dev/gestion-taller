@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Participante } from '@/hooks/use-participantes'
 import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
 import type { EnvioPonchador } from '@/lib/retraso'
@@ -87,6 +88,7 @@ export type PedidoDetalle = Pedido & {
   pedidos_entrega: EntregaConSucursal | null
   pedidos_financiero: PedidoFinanciero | null
   partidas_pedido: PartidaDetalle[]
+  participantes_pedido: Participante[]
 }
 
 const ARCHIVOS = 'id, numero_version, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path' as const
@@ -104,6 +106,7 @@ export function usePedido(id: string) {
            clientes(nombre_contacto, nombre_empresa, telefono, direccion_entrega, credito_autorizado),
            pedidos_entrega(*, sucursales(nombre, direccion)),
            pedidos_financiero(*),
+           participantes_pedido(usuario_id, perfiles_usuarios(nombre_completo)),
            partidas_pedido(*,
              partidas_precios(*),
              ubicaciones_partida(*,
@@ -122,6 +125,7 @@ export function usePedido(id: string) {
         .order('creado_en', { referencedTable: 'partidas_pedido' })
         .order('id', { referencedTable: 'partidas_pedido' })
         .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
+        .order('creado_en', { referencedTable: 'participantes_pedido' })
         .abortSignal(signal)
         .maybeSingle()
       if (error) throw error

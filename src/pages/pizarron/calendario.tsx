@@ -36,29 +36,37 @@ export function Calendario({
   const [mes, setMes] = useState(actual.slice(0, 7))
   const [elegido, setElegido] = useState<string>(actual)
   const vencidos = pedidos.filter(vencido)
+  const sinFecha = pedidos.filter((p) => p.fecha_compromiso === null)
   const porDia = new Map<string, PedidoPizarron[]>()
   for (const p of pedidos) {
     if (!p.fecha_compromiso) continue
     const dia = diaLocal(p.fecha_compromiso)
     porDia.set(dia, [...(porDia.get(dia) ?? []), p])
   }
-  // Si el último vencido se resuelve, se vuelve al día de hoy.
-  const seleccion = elegido === 'vencidos' && vencidos.length === 0 ? actual : elegido
-  const visibles = seleccion === 'vencidos' ? vencidos : (porDia.get(seleccion) ?? [])
+  // Si el último de los de arriba se resuelve, se vuelve al día de hoy.
+  const aparte: Record<string, PedidoPizarron[]> = { vencidos, sin_fecha: sinFecha }
+  const seleccion = aparte[elegido]?.length === 0 ? actual : elegido
+  const visibles = aparte[seleccion] ?? porDia.get(seleccion) ?? []
 
   return (
     <div className="space-y-4">
       {vencidos.length > 0 && (
-        <button
-          type="button"
-          aria-pressed={seleccion === 'vencidos'}
-          className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-left font-semibold text-white outline-none hover:bg-destructive/90 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          onClick={() => setElegido('vencidos')}
+        <Aparte
+          elegido={seleccion === 'vencidos'}
+          className="bg-destructive text-white hover:bg-destructive/90"
+          onElegir={() => setElegido('vencidos')}
         >
-          <TriangleAlert className="size-5 shrink-0" aria-hidden />
-          <span className="flex-1">{plural(vencidos.length, 'vencido')} — ver</span>
-          <ChevronRight className="size-5 shrink-0" aria-hidden />
-        </button>
+          {plural(vencidos.length, 'vencido')} — ver
+        </Aparte>
+      )}
+      {sinFecha.length > 0 && (
+        <Aparte
+          elegido={seleccion === 'sin_fecha'}
+          className="border border-red-300 bg-red-50 text-red-800 hover:bg-red-100"
+          onElegir={() => setElegido('sin_fecha')}
+        >
+          {sinFecha.length} sin fecha de entrega — ver
+        </Aparte>
       )}
 
       <section aria-label="Calendario" className="rounded-xl border bg-card p-2 shadow-sm sm:p-4">
@@ -135,11 +143,40 @@ export function Calendario({
 
       <section aria-live="polite" className="space-y-3">
         <h2 className="text-lg font-semibold">
-          {seleccion === 'vencidos' ? 'Vencidos' : nombreDia(seleccion)}
+          {seleccion === 'vencidos' ? 'Vencidos' : seleccion === 'sin_fecha' ? 'Sin fecha de entrega' : nombreDia(seleccion)}
           {visibles.length > 0 && <span className="text-muted-foreground"> ({visibles.length})</span>}
         </h2>
         {visibles.length > 0 ? tarjetas(visibles) : <p className="text-muted-foreground">Sin pedidos este día.</p>}
       </section>
     </div>
+  )
+}
+
+/** Los que no se encuentran buscando un día. */
+function Aparte({
+  elegido,
+  className,
+  onElegir,
+  children,
+}: {
+  elegido: boolean
+  className: string
+  onElegir: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={elegido}
+      className={cn(
+        'flex min-h-12 w-full items-center gap-2 rounded-lg px-4 py-2 text-left font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        className,
+      )}
+      onClick={onElegir}
+    >
+      <TriangleAlert className="size-5 shrink-0" aria-hidden />
+      <span className="flex-1">{children}</span>
+      <ChevronRight className="size-5 shrink-0" aria-hidden />
+    </button>
   )
 }

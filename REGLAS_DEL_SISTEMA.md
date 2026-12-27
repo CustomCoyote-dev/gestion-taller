@@ -40,8 +40,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Crear cotizaciones y levantar pedidos nuevos | Sí | Sí | Sí | No |
 | Editar especificaciones cuando el pedido está *En producción* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
 | Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Solo consulta de bóveda y descarga vigente |
-| Gestionar Pizarrón Digital (prioridad y asignación) | Sí | Solo lectura | Sí | No |
-| Ver lista de trabajos asignados y reportar avance | Sí | No | Sí | Solo los propios |
+| Gestionar Pizarrón Digital (prioridad y participantes) | Sí | Solo lectura | Sí | Lo ve completo y toma pedidos |
+| Ver los pedidos del taller y reportar avance | Sí | No | Sí | Todos los del taller |
 | Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
 
 ---
@@ -93,6 +93,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `nombre_diseno` (TEXT NOT NULL — ej. *"Logo Principal Pecho 9cm - Camisa"*)
 * `tipo_servicio` (TEXT NOT NULL CHECK: `bordado` | `laser`)
 * `imagen_referencia_path` (TEXT — ruta en bucket privado `taller-archivos`)
+* `tags` (TEXT[] — agrupan por tema; se renombran con la RPC `cambiar_tag`)
 * `creado_en`, `eliminado_en`
 
 ### 3.6 `versiones_diseno` (Control de versiones de `.EMB` y vectores — hija de `disenos_boveda`)
@@ -125,7 +126,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `sucursal_origen_id` (UUID, FK → `sucursales.id`)
 * `sucursal_produccion_id` (UUID, FK → `sucursales.id`)
 * `creado_por` (UUID, FK → `perfiles_usuarios.id`)
-* `fecha_compromiso` (TIMESTAMPTZ NOT NULL)
+* `fecha_compromiso` (TIMESTAMPTZ — `NULL` = por definir, en cualquier estado; se anota con la RPC `poner_fecha_entrega`)
 * `prioridad` (TEXT NOT NULL DEFAULT `'normal'` CHECK: `baja` | `normal` | `alta` | `urgente`)
 * `orden_cola` (INT DEFAULT 0)
 * `estado_general` (TEXT NOT NULL DEFAULT `'cotizacion'` CHECK: `cotizacion` | `en_preparacion` | `listo_para_producir` | `en_produccion` | `control_calidad` | `listo_entrega` | `entregado` | `cancelado`)
@@ -177,7 +178,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
   * `cantidad_piezas_recibidas` (INT DEFAULT 0)
   * `notas_recepcion` (TEXT — para anotar daños/manchas al recibir prendas del cliente)
 * **Ejecución en taller:**
-  * `operario_asignado_id` (UUID, FK → `perfiles_usuarios.id`)
+  * `operario_asignado_id` (UUID, FK → `perfiles_usuarios.id` — solo historial; quién trabaja está en `participantes_pedido`: `pedido_id`, `usuario_id`)
   * `estado_produccion` (TEXT NOT NULL DEFAULT `'en_espera'` CHECK: `en_espera` | `en_proceso` | `pausado_con_problema` | `terminado`)
   * `primera_pieza_verificada` (BOOLEAN DEFAULT false)
   * `merma_piezas` (INT DEFAULT 0), `notas_merma` (TEXT)
@@ -267,8 +268,8 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * **Pantallas principales:**
   1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
   2. **Pizarrón Digital (Rol Encargado de Taller):** Vista **Lista agrupada por fecha** (*Vencidos / Hoy / Mañana / Próximos*) + **Vista Calendario** (con aviso fijo de vencidos), tarjetas limpias (folio, cliente, fecha, servicio, 2 semáforos) que abren un solo panel de acciones al tocarlas.
-  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), solo trabajos asignados, foto, medidas, hilos/láser/vinil, descarga de archivo vigente, casilla *Primera pieza verificada* y botones `Iniciar` | `Pausar/Problema` | `Terminar`. Cero precios.
-  4. **Bóveda de Logos por Cliente:** Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
+  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), pedidos completos que cada quien toma del Pizarrón, foto, medidas, hilos/láser/vinil, descarga de archivo vigente, casilla *Primera pieza verificada* y botones `Iniciar` | `Pausar/Problema` | `Terminar`. Cero precios.
+  4. **Bóveda de Logos por Cliente:** Carpetas por cliente, vista por tags o todos juntos. Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
 
 ---
 

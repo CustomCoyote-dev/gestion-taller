@@ -19,23 +19,27 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente, useClientes } from '@/hooks/use-clientes'
-import { useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { useDisenos, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { AVISO_SOLO_TALLER, subirReferencia } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { supabase } from '@/lib/supabase'
+import { conTag, tagsUsados } from '@/lib/tags'
+import { SelectorTags } from '@/pages/boveda/selector-tags'
 import type { Servicio } from '@/types/database'
 
 export function FormularioDiseno({
   diseno,
   clienteInicial = '',
   servicioInicial = '',
+  tagsIniciales = [],
   onCreado,
   onCerrar,
 }: {
   diseno: DisenoConDetalle | null
   clienteInicial?: string
   servicioInicial?: Servicio | ''
+  tagsIniciales?: string[]
   /** Alta desde un pedido: cliente y servicio quedan fijos en los iniciales. */
   onCreado?: (id: string) => void
   onCerrar: () => void
@@ -48,6 +52,9 @@ export function FormularioDiseno({
   const [nombre, setNombre] = useState(diseno?.nombre_diseno ?? '')
   const [servicio, setServicio] = useState<Servicio | ''>(diseno?.tipo_servicio ?? servicioInicial)
   const [referencia, setReferencia] = useState<File | null>(null)
+  const [tags, setTags] = useState(diseno?.tags ?? tagsIniciales)
+  const [tagNuevo, setTagNuevo] = useState('')
+  const existentes = tagsUsados(useDisenos().data ?? [])
 
   const tieneVersiones = (diseno?.versiones_diseno.length ?? 0) > 0
   // Los archivos viven en la carpeta del cliente y los datos técnicos de cada
@@ -65,6 +72,7 @@ export function FormularioDiseno({
         cliente_id: clienteId,
         nombre_diseno: nombre.trim(),
         tipo_servicio: servicio,
+        tags: conTag(tags, tagNuevo, existentes),
         ...(referencia && { imagen_referencia_path: await subirReferencia(clienteId, id, referencia) }),
       }
       const { error } = await (diseno
@@ -163,6 +171,8 @@ export function FormularioDiseno({
               </NativeSelect>
             )}
           </Campo>
+
+          <SelectorTags valor={tags} texto={tagNuevo} existentes={existentes} onCambiar={setTags} onTexto={setTagNuevo} />
 
           {diseno?.imagen_referencia_path && (
             <Miniatura ruta={diseno.imagen_referencia_path} alt="Referencia actual" className="h-32 w-full" />

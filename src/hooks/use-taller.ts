@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { usePerfil } from '@/contexts/auth-context'
-import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
+import { PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
@@ -16,77 +16,48 @@ type PedidoTaller = Pick<
   'id' | 'folio' | 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'estado_general' | 'tiene_cambios_pendientes' | 'version_orden'
 >
 
-const PEDIDO = 'pedidos!inner(id, folio, fecha_compromiso, prioridad, orden_cola, estado_general, tiene_cambios_pendientes, version_orden)' as const
+const COLUMNAS = 'id, folio, fecha_compromiso, prioridad, orden_cola, estado_general, tiene_cambios_pendientes, version_orden' as const
 
-export type TrabajoResumen = Pick<
-  PartidaPedido,
-  | 'id'
-  | 'tipo_producto'
-  | 'estacion_asignada'
-  | 'cantidad_total_piezas'
-  | 'estado_produccion'
-  | 'estado_arte'
-  | 'estado_piezas'
-  | 'operario_asignado_id'
-  | 'nombres_esperados'
-> & { pedidos: PedidoTaller }
+const PRODUCTOS =
+  'partidas_pedido(id, tipo_producto, marca, servicio, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas, nombres_esperados)' as const
 
-const RESUMEN =
-  `id, tipo_producto, estacion_asignada, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas,
-   operario_asignado_id, nombres_esperados, ${PEDIDO}` as const
-
-/**
- * Con `operarioId`, solo los suyos. Con `null`, todos los que siguen en el taller, también sin
- * asignar: es para admin y encargado, porque el RLS limita al operario a los que tiene asignados.
- */
-export function useTrabajos(terminados: boolean, operarioId: string | null) {
-  return useQuery({
-    queryKey: ['taller', 'lista', terminados, operarioId],
-    refetchInterval: 60_000,
-    queryFn: async ({ signal }) => {
-      const trabajos = await traerTodo<TrabajoResumen>((desde, hasta) => {
-        let consulta = supabase
-          .from('partidas_pedido')
-          .select(RESUMEN)
-          .is('eliminado_en', null)
-          .is('pedidos.eliminado_en', null)
-          .in('pedidos.estado_general', [...ESTADOS_OPERATIVOS, 'entregado'])
-        if (operarioId) consulta = consulta.eq('operario_asignado_id', operarioId)
-        consulta = terminados
-          ? consulta.eq('estado_produccion', 'terminado')
-          : consulta.neq('estado_produccion', 'terminado')
-        return consulta
-          .order('id')
-          .range(desde, hasta)
-          .abortSignal(signal)
-          .overrideTypes<TrabajoResumen[], { merge: false }>()
-      })
-      trabajos.sort((a, b) => compararCola(a.pedidos, b.pedidos))
-      // De lo terminado interesa primero lo último.
-      return terminados ? trabajos.reverse() : trabajos
-    },
-  })
+/** Con todos sus productos: que nadie crea que un pedido es solo el que tiene enfrente. */
+export type PedidoDelTaller = PedidoTaller & {
+  participantes_pedido: Participante[]
+  partidas_pedido: Pick<
+    PartidaPedido,
+    | 'id'
+    | 'tipo_producto'
+    | 'marca'
+    | 'servicio'
+    | 'cantidad_total_piezas'
+    | 'estado_produccion'
+    | 'estado_arte'
+    | 'estado_piezas'
+    | 'nombres_esperados'
+  >[]
 }
 
-/** Trabajos del operario en un pedido, para abrirlos desde el QR impreso. */
-export function useMisTrabajosDePedido(pedidoId: string, operarioId: string) {
+export function usePedidoTaller(id: string) {
   return useQuery({
-    queryKey: ['taller', 'qr', pedidoId, operarioId],
-    // Decide una redirección: nunca con una respuesta guardada de antes.
-    gcTime: 0,
-    queryFn: async ({ signal }): Promise<TrabajoResumen[]> => {
-      if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) return []
+    queryKey: ['taller', 'pedido', id],
+    // Varias personas pueden trabajar el mismo pedido a la vez.
+    refetchInterval: 20_000,
+    queryFn: async ({ signal }): Promise<PedidoDelTaller | null> => {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null
       const { data, error } = await supabase
-        .from('partidas_pedido')
-        .select(RESUMEN)
-        .eq('pedido_id', pedidoId)
-        .eq('operario_asignado_id', operarioId)
+        .from('pedidos')
+        .select(`${COLUMNAS}, ${PARTICIPANTES}, ${PRODUCTOS}`)
+        .eq('id', id)
         .is('eliminado_en', null)
-        .is('pedidos.eliminado_en', null)
-        .order('creado_en')
-        .order('id')
+        .not('estado_general', 'in', '(cotizacion,cancelado)')
+        .is('partidas_pedido.eliminado_en', null)
+        .order('creado_en', { referencedTable: 'partidas_pedido' })
+        .order('id', { referencedTable: 'partidas_pedido' })
+        .order('creado_en', { referencedTable: 'participantes_pedido' })
         .abortSignal(signal)
-        .overrideTypes<TrabajoResumen[], { merge: false }>()
+        .maybeSingle()
+        .overrideTypes<PedidoDelTaller, { merge: false }>()
       if (error) throw error
       return data
     },
@@ -112,18 +83,18 @@ export type UbicacionTrabajo = UbicacionPartida & {
     | null
 }
 
-export type Trabajo = PartidaPedido & { pedidos: PedidoTaller; ubicaciones_partida: UbicacionTrabajo[] }
+export type Trabajo = PartidaPedido & { pedidos: PedidoDelTaller; ubicaciones_partida: UbicacionTrabajo[] }
 
 export function useTrabajo(id: string) {
   return useQuery({
     queryKey: ['taller', 'trabajo', id],
-    refetchInterval: 60_000,
+    refetchInterval: 20_000,
     queryFn: async ({ signal }): Promise<Trabajo | null> => {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null
       const { data, error } = await supabase
         .from('partidas_pedido')
         .select(
-          `*, ${PEDIDO},
+          `*, pedidos!inner(${COLUMNAS}, ${PARTICIPANTES}, ${PRODUCTOS}),
            ubicaciones_partida(*,
              disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
                vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, archivo_produccion_path,
@@ -133,8 +104,12 @@ export function useTrabajo(id: string) {
         .eq('id', id)
         .is('eliminado_en', null)
         .is('pedidos.eliminado_en', null)
+        .is('pedidos.partidas_pedido.eliminado_en', null)
         .eq('ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
         .order('id', { referencedTable: 'ubicaciones_partida' })
+        .order('creado_en', { referencedTable: 'pedidos.partidas_pedido' })
+        .order('id', { referencedTable: 'pedidos.partidas_pedido' })
+        .order('creado_en', { referencedTable: 'pedidos.participantes_pedido' })
         .abortSignal(signal)
         .maybeSingle()
         .overrideTypes<Trabajo, { merge: false }>()
@@ -146,20 +121,21 @@ export function useTrabajo(id: string) {
 
 type ClienteTrabajo = Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'>
 
-/**
- * Nombre y empresa por pedido, únicamente con la RPC. Solo responde al operario;
- * admin y encargado consultan el cliente en el pedido.
- */
-export function useClientesDeMisPartidas() {
+/** Nombre y empresa por pedido, únicamente con la RPC: el operario no lee la tabla de clientes. */
+export async function clientesDelTaller(signal: AbortSignal): Promise<Record<string, ClienteTrabajo>> {
+  const filas = await traerTodo((desde, hasta) =>
+    supabase.rpc('clientes_de_mis_partidas').order('pedido_id').range(desde, hasta).abortSignal(signal),
+  )
+  return Object.fromEntries(filas.map((c) => [c.pedido_id, c]))
+}
+
+/** Solo responde al operario; admin y encargado consultan el cliente en el pedido. */
+export function useClientesDelTaller() {
   const { rol } = usePerfil()
   return useQuery({
     queryKey: ['taller', 'clientes'],
     enabled: rol === 'operario',
-    queryFn: async ({ signal }): Promise<Record<string, ClienteTrabajo>> => {
-      const { data, error } = await supabase.rpc('clientes_de_mis_partidas').abortSignal(signal)
-      if (error) throw error
-      return Object.fromEntries(data.map((c) => [c.pedido_id, c]))
-    },
+    queryFn: ({ signal }) => clientesDelTaller(signal),
   })
 }
 

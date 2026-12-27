@@ -27,7 +27,7 @@ export interface Seccion {
  */
 export const SECCIONES = [
   { ruta: '/pedidos', etiqueta: 'Pedidos', icono: ClipboardList, roles: ['admin', 'tienda', 'encargado_taller'] },
-  { ruta: '/pizarron', etiqueta: 'Pizarrón', icono: Kanban, roles: ['admin', 'encargado_taller', 'tienda'] },
+  { ruta: '/pizarron', etiqueta: 'Pizarrón', icono: Kanban, roles: ['admin', 'encargado_taller', 'tienda', 'operario'] },
   { ruta: '/taller', etiqueta: 'Taller', icono: Scissors, roles: ['admin', 'encargado_taller', 'operario'] },
   { ruta: '/clientes', etiqueta: 'Clientes', icono: Users, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/boveda', etiqueta: 'Bóveda', icono: Palette, roles: ['admin', 'tienda', 'encargado_taller', 'operario'] },
@@ -46,7 +46,7 @@ const BARRA: Record<Rol, readonly RutaSeccion[]> = {
   admin: ['/pedidos', '/pizarron', '/boveda', '/clientes', '/ajustes'],
   tienda: ['/pedidos', '/pizarron', '/boveda', '/clientes', '/ajustes'],
   encargado_taller: ['/pizarron', '/taller', '/boveda', '/pedidos', '/ajustes'],
-  operario: ['/taller', '/boveda'],
+  operario: ['/pizarron', '/taller', '/boveda'],
 }
 
 /** Tarjetas de `/ajustes`: lo que no cabe en la barra. */
@@ -76,7 +76,7 @@ export function seccionActiva(rol: Rol, pathname: string): RutaSeccion | undefin
 }
 
 const RUTA_INICIAL: Record<Rol, RutaSeccion> = {
-  operario: '/taller',
+  operario: '/pizarron',
   encargado_taller: '/pizarron',
   tienda: '/pedidos',
   admin: '/pedidos',

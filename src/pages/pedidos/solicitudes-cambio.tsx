@@ -171,7 +171,7 @@ function DialogoResolver({
     <DialogoTexto
       titulo={aceptar ? '¿Aceptar este cambio?' : '¿Rechazar este cambio?'}
       descripcion={`“${solicitud.descripcion_cambio}”${
-        aceptar ? ' La orden subirá de versión y la hoja impresa dejará de ser válida. Avisa al operario.' : ''
+        aceptar ? ' La orden subirá de versión y la hoja impresa dejará de ser válida. Avisa al taller.' : ''
       }`}
       etiqueta={aceptar ? 'Respuesta (opcional)' : 'Motivo del rechazo'}
       ayuda="Lo verá Tienda en el pedido."

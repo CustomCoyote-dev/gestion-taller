@@ -7,7 +7,6 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
-import { useOperarios } from '@/hooks/use-operarios'
 import { SITUACIONES, usePizarron, type PedidoPizarron } from '@/hooks/use-pizarron'
 import { porTramos } from '@/lib/agenda'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
@@ -39,7 +38,6 @@ export default function PaginaPizarron() {
   const [disenoId, setDisenoId] = useState<string | null>(null)
   const entregados = filtros.situacion === 'entregados'
   const pizarron = usePizarron(entregados)
-  const operarios = useOperarios(gestiona)
 
   const buscado = sinAcentos(busqueda.trim())
   const situacion = SITUACIONES.find((s) => s.valor === filtros.situacion)
@@ -57,8 +55,12 @@ export default function PaginaPizarron() {
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {pedidos.map((p) => (
         <li key={p.id} className="min-w-0">
-          {/* Tienda no gestiona la cola: su toque abre el pedido, donde sí puede actuar. */}
-          <TarjetaPizarron pedido={p} onAbrir={gestiona && !entregados ? () => setAbiertoId(p.id) : undefined} />
+          {/* Solo admin y encargado gestionan la cola. A los demás el toque los lleva a donde sí pueden actuar. */}
+          <TarjetaPizarron
+            pedido={p}
+            onAbrir={gestiona && !entregados ? () => setAbiertoId(p.id) : undefined}
+            a={rol === 'operario' ? `/taller/pedido/${p.id}` : undefined}
+          />
         </li>
       ))}
     </ul>
@@ -161,7 +163,6 @@ export default function PaginaPizarron() {
           <PanelPedido
             key={abierto.id}
             pedido={abierto}
-            operarios={operarios.data ?? []}
             onVerDiseno={setDisenoId}
             onCerrar={() => setAbiertoId(null)}
           />

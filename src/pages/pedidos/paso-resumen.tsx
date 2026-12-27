@@ -79,7 +79,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
       <Card className="gap-4 p-4">
         <h2 className="font-semibold">Entrega</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo etiqueta="Fecha de entrega" ayuda="Puedes dejarla pendiente si esperas el anticipo.">
+          <Campo etiqueta="Fecha de entrega" ayuda="Si todavía no la sabes, déjala vacía y ponla después en el pedido.">
             {(a) => (
               <Input
                 {...a}

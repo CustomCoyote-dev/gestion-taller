@@ -147,8 +147,8 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
             {'src' in p.foto && <Imagen imagen={p.foto} ancho={76} alto={76} />}
             <View style={[e.crece, { gap: 3 }]}>
               {p.descripcion && <Text>{p.descripcion}</Text>}
-              <Dato nombre="Operario">
-                <Text style={e.negrita}>{p.operario ?? 'Sin asignar'}</Text>
+              <Dato nombre="Trabajan en el pedido">
+                <Text style={e.negrita}>{p.participantes ?? '____________________'}</Text>
               </Dato>
               <Dato nombre="Mercancía">
                 {p.origen} · {p.recepcion}

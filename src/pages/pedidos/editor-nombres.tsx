@@ -1,4 +1,4 @@
-import { ListPlus, MapPin, Plus, Trash2 } from 'lucide-react'
+import { ListPlus, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { OpcionTitulo } from '@/components/opcion-titulo'
@@ -49,6 +49,11 @@ export function EditorNombres({
   const nombres = filasUsadas(filas).length
   // Las que se abrieron para cambiarla y todavía no la eligen.
   const [abiertas, setAbiertas] = useState<string[]>([])
+  const abrir = (id: string) => setAbiertas((a) => (a.includes(id) ? a : [...a, id]))
+  // Los que van donde todos: son los que se pueden mandar a otro lugar.
+  const comunes = filas.flatMap((f, i) =>
+    f.texto.trim() && !f.ubicacion && !abiertas.includes(f.id) ? [{ id: f.id, texto: `${i + 1}. ${f.texto.trim()}` }] : [],
+  )
   const porColor = soloColores(grupos)
   const conColor = porColor || grupos.some((g) => g.color !== grupos[0].color)
   const cambiarFila = (id: string, cambios: Partial<FilaNombre>) =>
@@ -88,28 +93,36 @@ export function EditorNombres({
             >
               <Trash2 aria-hidden />
             </Button>
-            {f.ubicacion || abiertas.includes(f.id) ? (
-              <div className="order-last mt-2 ml-7 w-[calc(100%-1.75rem)]">
-                <ListaUbicaciones
-                  aria-label={`Ubicación del nombre ${i + 1}`}
-                  valor={f.ubicacion}
-                  sugeridas={sugeridas.filter((s) => s !== ubicacion)}
-                  etiquetaOtra={`¿Cuál ubicación? (nombre ${i + 1})`}
-                  vacia={<NativeSelectOption value="">Donde los demás{ubicacion && ` (${ubicacion})`}</NativeSelectOption>}
-                  onCambiar={(valor) => cambiarFila(f.id, { ubicacion: valor })}
-                />
+            {(f.ubicacion || abiertas.includes(f.id)) && (
+              <div className="order-last mt-2 ml-7 flex w-[calc(100%-1.75rem)] items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <ListaUbicaciones
+                    aria-label={`Ubicación del nombre ${i + 1}`}
+                    valor={f.ubicacion}
+                    sugeridas={sugeridas.filter((s) => s !== ubicacion)}
+                    etiquetaOtra={`¿Cuál ubicación? (nombre ${i + 1})`}
+                    vacia={!f.ubicacion && <OpcionTitulo>¿Dónde va?</OpcionTitulo>}
+                    onCambiar={(valor) => {
+                      // Sigue abierta aunque se vacíe mientras se escribe otra.
+                      abrir(f.id)
+                      cambiarFila(f.id, { ubicacion: valor })
+                    }}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="size-11 shrink-0"
+                  aria-label={`Regresar el nombre ${i + 1} a ${ubicacion || 'donde van los demás'}`}
+                  title={`Regresar a ${ubicacion || 'donde van los demás'}`}
+                  onClick={() => {
+                    setAbiertas(abiertas.filter((id) => id !== f.id))
+                    if (f.ubicacion) cambiarFila(f.id, { ubicacion: '' })
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
               </div>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="order-last ml-7 h-11 px-2 text-muted-foreground sm:ml-5"
-                aria-label={`Cambiar ubicación del nombre ${i + 1}`}
-                onClick={() => setAbiertas([...abiertas, f.id])}
-              >
-                <MapPin aria-hidden />
-                Cambiar ubicación
-              </Button>
             )}
             {parcial && (
               <label className="order-last ml-7 flex min-h-11 basis-full cursor-pointer items-center gap-2 text-sm">
@@ -136,6 +149,22 @@ export function EditorNombres({
         <Plus aria-hidden />
         Agregar otro nombre
       </Button>
+      {/* Es la excepción: un solo control para toda la lista, no uno en cada nombre. */}
+      {comunes.length > 0 && (
+        <NativeSelect
+          aria-label="Poner un nombre en otra ubicación"
+          className="h-11 text-muted-foreground"
+          value=""
+          onChange={(e) => abrir(e.target.value)}
+        >
+          <OpcionTitulo>¿Uno va en otro lugar?</OpcionTitulo>
+          {comunes.map((c) => (
+            <NativeSelectOption key={c.id} value={c.id}>
+              {c.texto}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      )}
 
       <details className="rounded-md border px-3">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Pegar una lista completa</summary>

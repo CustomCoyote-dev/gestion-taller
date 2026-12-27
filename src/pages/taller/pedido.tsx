@@ -1,0 +1,136 @@
+import { ChevronRight, ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
+import { Link, Navigate, useParams } from 'react-router'
+import { EncabezadoDetalle } from '@/components/encabezado-detalle'
+import { IconoServicio } from '@/components/icono-servicio'
+import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
+import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { MenuUsuario } from '@/components/menu-usuario'
+import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Participantes } from '@/components/participantes'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { usePerfil } from '@/contexts/auth-context'
+import { nombreCliente } from '@/hooks/use-clientes'
+import { useClientesDelTaller, usePedidoTaller, type PedidoDelTaller } from '@/hooks/use-taller'
+import { plural } from '@/lib/texto'
+
+/** El pedido completo en el taller: todos sus productos y quién trabaja en él. También lo abre el QR. */
+export default function PaginaPedidoTaller() {
+  const { id = '' } = useParams()
+  const pedido = usePedidoTaller(id)
+
+  if (pedido.data === undefined) {
+    return pedido.isError ? (
+      <ListaError error={pedido.error} reintentar={() => void pedido.refetch()} />
+    ) : (
+      <ListaCargando />
+    )
+  }
+  if (pedido.data === null || pedido.data.partidas_pedido.length === 0) {
+    return (
+      <PantallaMensaje
+        icono={SearchX}
+        titulo="Este pedido no está en el taller"
+        acciones={
+          <Button asChild className="h-14 px-6 text-base">
+            <Link to="/pizarron">Ver el Pizarrón</Link>
+          </Button>
+        }
+      >
+        Puede ser una cotización sin aprobar, o haberse cancelado.
+      </PantallaMensaje>
+    )
+  }
+  // Con un solo producto no hay qué elegir: ahí mismo está todo.
+  if (pedido.data.partidas_pedido.length === 1) return <Navigate to={`/taller/${pedido.data.partidas_pedido[0].id}`} replace />
+  return <Detalle pedido={pedido.data} />
+}
+
+function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
+  const yo = usePerfil()
+  const esOperario = yo.rol === 'operario'
+  const cliente = useClientesDelTaller().data?.[p.id]
+  const mio = p.participantes_pedido.some((x) => x.usuario_id === yo.id)
+  const terminados = p.partidas_pedido.filter((x) => x.estado_produccion === 'terminado').length
+  const terminado = terminados === p.partidas_pedido.length
+  const volverA = esOperario && !mio ? '/pizarron' : '/taller'
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <EncabezadoDetalle
+        volverA={volverA}
+        textoVolver={volverA === '/taller' ? 'Volver a trabajos' : 'Volver al Pizarrón'}
+        titulo={p.folio}
+        insignias={
+          <>
+            {p.prioridad !== 'normal' && <InsigniaPrioridad prioridad={p.prioridad} />}
+            {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
+          </>
+        }
+        accion={
+          esOperario ? (
+            <MenuUsuario />
+          ) : (
+            <Button asChild variant="outline" className="h-12 bg-card">
+              <Link to={`/pedidos/${p.id}`}>
+                <ExternalLink aria-hidden />
+                Pedido
+              </Link>
+            </Button>
+          )
+        }
+      />
+      {p.tiene_cambios_pendientes && <AvisoModificado />}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <FechaCompromiso pendiente iso={p.fecha_compromiso} cumplido={terminado} className="text-base" />
+        {cliente && <p className="break-words">{nombreCliente(cliente)}</p>}
+      </div>
+
+      <Participantes pedidoId={p.id} participantes={p.participantes_pedido} terminado={terminado} />
+
+      <section aria-label="Productos" className="space-y-3">
+        <h2 className="text-xl font-semibold">
+          {terminado ? 'Todo está terminado' : `${terminados} de ${p.partidas_pedido.length} productos terminados`}
+        </h2>
+        <ul className="space-y-3">
+          {p.partidas_pedido.map((x) => (
+            <li key={x.id}>
+              <Link
+                to={`/taller/${x.id}`}
+                className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <span className="min-w-0 flex-1 space-y-2">
+                  <span className="block text-lg font-semibold break-words">
+                    {x.cantidad_total_piezas} × {x.tipo_producto}
+                    {x.marca && ` ${x.marca}`}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <IconoServicio servicio={x.servicio} />
+                    <InsigniaProduccion estado={x.estado_produccion} />
+                  </span>
+                  {x.estado_produccion !== 'terminado' && <InsigniasPendientes partidas={[x]} />}
+                </span>
+                <ChevronRight className="size-8 shrink-0 text-muted-foreground" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="text-sm text-muted-foreground">
+        Son {plural(p.partidas_pedido.reduce((suma, x) => suma + x.cantidad_total_piezas, 0), 'pieza')} en total. El pedido se
+        entrega completo.
+      </p>
+    </div>
+  )
+}
+
+export function AvisoModificado() {
+  return (
+    <p className="flex items-start gap-3 rounded-md bg-destructive p-4 text-lg text-white">
+      <TriangleAlert className="mt-1 size-6 shrink-0" aria-hidden />
+      <span className="min-w-0">
+        <span className="font-bold">MODIFICADO.</span> Tienda pidió un cambio en este pedido. Pregunta al encargado antes de seguir.
+      </span>
+    </p>
+  )
+}

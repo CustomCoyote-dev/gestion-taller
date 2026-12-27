@@ -173,21 +173,24 @@ export function FechaCompromiso({
   iso,
   cumplido = false,
   corta = false,
+  pendiente = false,
   className,
 }: {
-  /** `null`: se define al confirmar el anticipo. */
+  /** `null`: por definir. */
   iso: string | null
   /** Ya no corre prisa (entregado o terminado): sin alerta. */
   cumplido?: boolean
   /** Para tarjetas: cabe en un renglón. */
   corta?: boolean
+  /** Ya está en el taller: si le falta la fecha, hay que ponerla. */
+  pendiente?: boolean
   className?: string
 }) {
   if (!iso) {
     return (
-      <span className={cn('flex w-fit items-center gap-1.5 text-sm text-muted-foreground', className)}>
+      <span className={cn('flex w-fit items-center gap-1.5 text-sm', pendiente ? 'font-medium text-red-800' : 'text-muted-foreground', className)}>
         <CalendarClock className="size-4 shrink-0" aria-hidden />
-        Fecha de entrega por definir
+        {pendiente ? 'Falta la fecha de entrega' : 'Fecha de entrega por definir'}
       </span>
     )
   }

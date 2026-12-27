@@ -26,7 +26,7 @@ export function EncabezadoDetalle({
         </Link>
       </Button>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-        <h1 className="text-xl font-semibold lg:text-2xl">{titulo}</h1>
+        <h1 className="min-w-0 text-xl font-semibold break-words lg:text-2xl">{titulo}</h1>
         {insignias}
       </div>
       {accion}

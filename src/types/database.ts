@@ -143,6 +143,8 @@ export type DisenoBoveda = {
   nombre_diseno: string
   tipo_servicio: Servicio
   imagen_referencia_path: string | null
+  /** Para agrupar por tema. Se cambian en todos los diseños con la RPC `cambiar_tag`. */
+  tags: string[]
   creado_en: string
   eliminado_en: string | null
 }
@@ -180,7 +182,7 @@ export type Pedido = {
   sucursal_origen_id: string | null
   sucursal_produccion_id: string | null
   creado_por: string | null
-  /** `null` solo en cotización (o cancelado): se define al confirmar el anticipo. */
+  /** `null`: por definir. Con el pedido en curso se cambia con la RPC `poner_fecha_entrega`. */
   fecha_compromiso: string | null
   prioridad: Prioridad
   orden_cola: number
@@ -207,6 +209,13 @@ export type PedidoEntrega = {
   direccion: string | null
   indicaciones: string | null
   actualizado_en: string
+}
+
+/** Quién trabaja o trabajó en el pedido. Se escribe solo con la RPC `participar_en_pedido`. */
+export type ParticipantePedido = {
+  pedido_id: string
+  usuario_id: string
+  creado_en: string
 }
 
 /** SENSIBLE: operario bloqueado; encargado_taller solo lectura. */
@@ -264,6 +273,7 @@ export type PartidaPedido = {
   /** Solo se llena al recibir todo: lo que falta va en `notas_recepcion` y en la lista de nombres. */
   cantidad_piezas_recibidas: number
   notas_recepcion: string | null
+  /** Historial: ya no se asigna por producto. Quién trabaja está en `participantes_pedido`. */
   operario_asignado_id: string | null
   estado_produccion: EstadoProduccion
   primera_pieza_verificada: boolean
@@ -411,6 +421,14 @@ export type Database = {
         ],
         'folio'
       >
+      participantes_pedido: Tabla<
+        ParticipantePedido,
+        'pedido_id' | 'usuario_id',
+        [
+          Relacion<'participantes_pedido_pedido_id_fkey', 'pedido_id', 'pedidos'>,
+          Relacion<'participantes_pedido_usuario_id_fkey', 'usuario_id', 'perfiles_usuarios'>,
+        ]
+      >
       pedidos_entrega: Tabla<
         PedidoEntrega,
         'pedido_id' | 'tipo',
@@ -490,11 +508,15 @@ export type Database = {
       eliminar_version_diseno: { Args: { p_version_id: string }; Returns: undefined }
       /** admin y encargado. Cuenta también las eliminadas, que conservan su número. */
       siguiente_version_diseno: { Args: { p_diseno_id: string }; Returns: number }
-      /** Pausa la partida y registra la alerta. El operario solo puede con las suyas. */
       /** Cuenta las piezas: mueve el semáforo, lo anota en la bitácora y empieza el trabajo. */
       contar_piezas_taller: { Args: { p_partida_id: string; p_faltan: Record<string, number> }; Returns: undefined }
       /** `true` marca y `null` desmarca un bordado o un nombre. */
       guardar_avance_taller: { Args: { p_partida_id: string; p_cambios: Record<string, true | null> }; Returns: undefined }
+      /** Entrar o salir de un pedido. El operario solo por sí mismo. */
+      participar_en_pedido: { Args: { p_pedido_id: string; p_participa: boolean; p_usuario_id?: string }; Returns: undefined }
+      /** admin, encargado y tienda. `p_antes` es la que se veía en pantalla. */
+      poner_fecha_entrega: { Args: { p_pedido_id: string; p_antes: string | null; p_fecha: string }; Returns: undefined }
+      /** Pausa la partida y registra la alerta. */
       reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
       /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */
       solicitar_cambio: { Args: { p_pedido_id: string; p_descripcion: string }; Returns: string }
@@ -547,6 +569,8 @@ export type Database = {
       correos_usuarios: { Args: never; Returns: { id: string; correo: string }[] }
       rol_actual: { Args: never; Returns: Rol | null }
       usuario_activo: { Args: never; Returns: boolean }
+      /** Renombra un tag en todos sus diseños; sin `p_nuevo` lo quita. Devuelve cuántos cambiaron. */
+      cambiar_tag: { Args: { p_tag: string; p_nuevo?: string }; Returns: number }
       /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
       clientes_de_boveda: {
         Args: never

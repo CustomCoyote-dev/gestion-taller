@@ -158,7 +158,7 @@ function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
             )}
           </div>
           <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
-          <FechaCompromiso corta iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
+          <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
           {/* Antes de aprobarse, lo pendiente es el anticipo; ya terminado, no falta nada. */}
           {EN_PROCESO.includes(p.estado_general) && <InsigniasPendientes partidas={p.partidas_pedido} />}
           <p className="flex items-start gap-1.5 text-sm text-muted-foreground">

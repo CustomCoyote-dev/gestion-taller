@@ -67,7 +67,8 @@ type Producto = {
 
 export type PartidaProduccion = SinDatosSensibles &
   Producto & {
-    operario: string | null
+    /** Quiénes están en el pedido. `null`: se anotan a mano en la hoja. */
+    participantes: string | null
     origen: string
     recepcion: string
     notasRecepcion: string | null

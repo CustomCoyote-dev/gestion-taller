@@ -246,10 +246,10 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
             )}
             {quitaDiseno && <Aviso>Se quitará una ubicación que ya tenía diseño. El diseño sigue en la bóveda.</Aviso>}
             {partida.estado_produccion === 'terminado' && (
-              <Aviso>Este producto está terminado. Al guardar regresa a “En proceso” para que el operario lo confirme.</Aviso>
+              <Aviso>Este producto está terminado. Al guardar regresa a “En proceso” para que el taller lo confirme.</Aviso>
             )}
             {admiteSolicitudes(pedido.estado_general) && (
-              <Aviso>El pedido está en producción: la orden subirá de versión. Avisa al operario.</Aviso>
+              <Aviso>El pedido está en producción: la orden subirá de versión. Avisa al taller.</Aviso>
             )}
           </div>
 

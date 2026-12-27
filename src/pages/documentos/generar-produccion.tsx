@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
 import { nombreCliente } from '@/hooks/use-clientes'
+import { nombreParticipante, PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
 import { nombreProduccion } from '@/lib/archivos'
 import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
@@ -38,6 +39,7 @@ type Fila = Pick<
   | 'ultima_modificacion_en'
 > & {
   clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'> | null
+  participantes_pedido: Participante[]
   solicitudes_cambio: Pick<SolicitudCambio, 'id' | 'descripcion_cambio' | 'revisado_en'>[]
   partidas_pedido: (Pick<
     PartidaPedido,
@@ -55,7 +57,6 @@ type Fila = Pick<
     | 'estado_piezas'
     | 'notas_recepcion'
   > & {
-    operario: { nombre_completo: string } | null
     ubicaciones_partida: (UbicacionPartida & {
       disenos_boveda: {
         nombre_diseno: string
@@ -89,10 +90,10 @@ async function leer(pedidoId: string): Promise<Fila> {
     .select(
       `id, folio, estado_general, fecha_compromiso, prioridad, version_orden, tiene_cambios_pendientes, ultima_modificacion_en,
        clientes(nombre_contacto, nombre_empresa),
+       ${PARTICIPANTES},
        solicitudes_cambio(id, descripcion_cambio, revisado_en),
        partidas_pedido(id, tipo_producto, servicio, descripcion_producto, marca, foto_producto_path, matriz_tallas_colores,
          cantidad_total_piezas, lista_personalizacion, nombres_esperados, origen_mercancia, estado_piezas, notas_recepcion,
-         operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
          ubicaciones_partida(*,
            disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
              vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path,
@@ -163,7 +164,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
         desglose: desglosar(p.matriz_tallas_colores),
         nombres: nombresAlDia(p),
         nombresFaltantes: nombresFaltantes(p),
-        operario: p.operario?.nombre_completo ?? null,
+        participantes: pedido.participantes_pedido.map(nombreParticipante).join(', ') || null,
         origen: ETIQUETA_ORIGEN[p.origen_mercancia],
         recepcion: ETIQUETA_PIEZAS[p.estado_piezas],
         notasRecepcion: p.notas_recepcion,

@@ -1,9 +1,11 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { IconoServicio } from '@/components/icono-servicio'
 import { FechaCompromiso, InsigniaPrioridad, SemaforoPedido } from '@/components/insignias-pedido'
 import { Badge } from '@/components/ui/badge'
+import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
+import { nombreParticipante } from '@/hooks/use-participantes'
 import { conProblema, type PedidoPizarron } from '@/hooks/use-pizarron'
 import { nombresFaltantes } from '@/lib/nombres'
 import { plural } from '@/lib/texto'
@@ -13,12 +15,17 @@ import { cn } from '@/lib/utils'
 export function TarjetaPizarron({
   pedido: p,
   onAbrir,
+  a = `/pedidos/${p.id}`,
 }: {
   pedido: PedidoPizarron
-  /** Sin definir: el toque lleva al pedido completo. */
+  /** Sin definir: el toque lleva a `a`. */
   onAbrir?: () => void
+  /** Por defecto, el pedido completo. */
+  a?: string
 }) {
+  const yo = usePerfil()
   const problema = conProblema(p)
+  const terminados = p.partidas_pedido.filter((x) => x.estado_produccion === 'terminado').length
   const servicios = [...new Set(p.partidas_pedido.map((x) => x.servicio))]
   const piezas = p.partidas_pedido.reduce((suma, x) => suma + x.cantidad_total_piezas, 0)
   const estilo = cn(
@@ -34,10 +41,8 @@ export function TarjetaPizarron({
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           {(p.prioridad === 'urgente' || p.prioridad === 'alta') && <InsigniaPrioridad prioridad={p.prioridad} />}
         </span>
-        <span className="block font-medium break-words">
-          {p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}
-        </span>
-        <FechaCompromiso corta iso={p.fecha_compromiso} cumplido={p.estado_general === 'entregado'} />
+        {p.clientes && <span className="block font-medium break-words">{nombreCliente(p.clientes)}</span>}
+        <FechaCompromiso corta pendiente iso={p.fecha_compromiso} cumplido={p.estado_general === 'entregado'} />
         <span className="flex flex-wrap items-center gap-2">
           {servicios.map((s) => (
             <IconoServicio key={s} servicio={s} />
@@ -50,6 +55,22 @@ export function TarjetaPizarron({
             </Badge>
           )}
         </span>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          {p.partidas_pedido.length > 1 && (
+            <span className="tabular-nums">
+              {terminados} de {p.partidas_pedido.length} productos terminados
+            </span>
+          )}
+          {p.participantes_pedido.length > 0 && (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <UsersRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="sr-only">Trabajan:</span>
+              <span className="min-w-0 break-words">
+                {p.participantes_pedido.map((x) => (x.usuario_id === yo.id ? 'Tú' : nombreParticipante(x))).join(', ')}
+              </span>
+            </span>
+          )}
+        </span>
       </span>
       <ChevronRight className="size-7 shrink-0 text-muted-foreground" aria-hidden />
     </>
@@ -59,7 +80,7 @@ export function TarjetaPizarron({
       {contenido}
     </button>
   ) : (
-    <Link to={`/pedidos/${p.id}`} className={estilo}>
+    <Link to={a} className={estilo}>
       {contenido}
     </Link>
   )

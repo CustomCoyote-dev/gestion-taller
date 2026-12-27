@@ -43,6 +43,7 @@
 - [x] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2P (Guía del operario por bordado):** contar piezas, un bordado a la vez con imagen, lugar y archivo juntos, nombres uno por uno — *entregado, pendiente de revisión de Antigravity*
 - [x] **Ajuste 2Q (Diseños solo en algunos colores):** elegir en qué piezas va cada diseño o etiqueta, cobrarlo solo en esas y verlo en pedido, taller y PDF — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2R (Taller compartido y bóveda por carpetas):** los pedidos llegan completos al taller y cada quien toma el suyo; pedidos sin fecha; bóveda por cliente y tags — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -221,4 +222,20 @@
 * **Decisiones por validar:**
   1. El cliente ve en su PDF el precio de un bordado solo cuando va en algunas piezas; sin ese renglón la suma no cuadraría.
   2. Se elige por color, no por talla.
-* **Nota para separar producción:** aplicar las migraciones `001` a `018`.
+
+### Entrega del Ajuste 2R (Claude, 2026-12-27) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** se asignaba por producto. Un pedido podía quedar a medias sin que nadie lo notara, y el operario dependía de que alguien le repartiera trabajo.
+* **Migración `019_taller_compartido.sql`** (aplicada en `taller-pruebas`): el operario ve y trabaja todos los pedidos del taller, con todos sus productos. Tabla `participantes_pedido` y RPC `participar_en_pedido` y `poner_fecha_entrega`. `operario_asignado_id` queda solo como historial.
+* **Migración `020_tags_boveda.sql`** (aplicada): columna `disenos_boveda.tags` y RPC `cambiar_tag`.
+* **Taller:** el operario entra al Pizarrón, con lista y calendario completos. Abre un pedido y toca `Trabajar en este pedido`, o `Ayudar en este pedido` si ya hay alguien. `Taller` reúne los que tomó. Quien marca un avance queda anotado solo. Admin y encargado pueden agregar o quitar personas. Todo queda en la bitácora.
+* **Pedido completo:** la pantalla del taller muestra todos los productos y cuántos faltan. Dentro de uno se avisa qué más lleva el pedido y, al terminarlo, se ofrece seguir con el siguiente.
+* **Sin fecha:** al guardar o aprobar sin fecha se avisa, pero se permite. El pedido dice `Falta la fecha de entrega`, tiene su apartado en Pizarrón y calendario, y se corrige con `Poner fecha`. Tienda puede anotar la que falta aunque ya esté en producción; para cambiar una ya puesta usa `Solicitar cambio`.
+* **Nombres:** ya no hay un botón de ubicación en cada uno. Al final de la lista está `¿Uno va en otro lugar?`; no ofrece la ubicación general y la × lo regresa.
+* **Bóveda:** abre en carpetas por cliente. También se ve por `Tags` o `Todos`, y se ordena por nombre, más recientes o más antiguos. Los tags se ponen al crear o editar un diseño; se pueden renombrar o quitar de todos a la vez. La búsqueda encuentra por cliente, diseño o tag.
+* **Verificado:** `npm run build` sin errores. En Chromium, con operario, tienda, encargado y admin a 360 y 1280 px: tomar y dejar un pedido, pedido sin fecha de principio a fin, nombres, bóveda y tags. Se repitieron los recorridos del taller de 2P y 2Q. El operario sigue sin leer clientes, precios, pagos, entregas, solicitudes ni bitácora. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. Un operario puede avanzar un pedido aunque no lo haya tomado; queda anotado como participante.
+  2. Quien ya tenía avance en un pedido quedó como participante. Lo asignado sin empezar quedó libre.
+  3. Cada diseño sigue necesitando un cliente. Para los propios del taller conviene crear un cliente “Taller”.
+* **Nota para separar producción:** aplicar las migraciones `001` a `020`.

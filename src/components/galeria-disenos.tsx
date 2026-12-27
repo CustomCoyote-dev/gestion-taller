@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Miniatura } from '@/components/miniatura'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { Input } from '@/components/ui/input'
+import { nombreCliente } from '@/hooks/use-clientes'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -21,6 +22,7 @@ export function GaleriaDisenos({
   elegido,
   buscador = true,
   deshabilitada = false,
+  conCliente = false,
   onElegir,
 }: {
   disenos: DisenoConDetalle[]
@@ -28,10 +30,12 @@ export function GaleriaDisenos({
   elegido?: string
   buscador?: boolean
   deshabilitada?: boolean
+  /** Cuando se mezclan diseños de varios. */
+  conCliente?: boolean
   onElegir: (id: string) => void
 }) {
   const [busqueda, setBusqueda] = useState('')
-  const visibles = disenos.filter((d) => sinAcentos(d.nombre_diseno).includes(sinAcentos(busqueda.trim())))
+  const visibles = disenos.filter((d) => sinAcentos([d.nombre_diseno, ...d.tags].join(' ')).includes(sinAcentos(busqueda.trim())))
   const { mostrados, boton } = useMostrarMas(visibles)
 
   return (
@@ -48,7 +52,7 @@ export function GaleriaDisenos({
           onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
         />
       )}
-      {visibles.length === 0 && <p className="text-sm text-muted-foreground">Ningún diseño se llama así.</p>}
+      {visibles.length === 0 && <p className="text-sm text-muted-foreground">Ningún diseño coincide.</p>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {mostrados.map((d) => {
           const activo = d.id === elegido
@@ -65,7 +69,10 @@ export function GaleriaDisenos({
                 onClick={() => onElegir(d.id)}
               >
                 <Miniatura ruta={imagenDe(d)} alt="" className="aspect-square w-full border-0" />
-                <span className="min-w-0 break-words">{d.nombre_diseno}</span>
+                <span className="min-w-0 break-words">
+                  {d.nombre_diseno}
+                  {conCliente && <span className="block font-normal text-muted-foreground">{nombreCliente(d.clientes)}</span>}
+                </span>
                 {activo && (
                   <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <Check className="size-4" aria-hidden />

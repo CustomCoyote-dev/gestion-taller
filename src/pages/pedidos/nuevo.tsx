@@ -59,6 +59,7 @@ export default function PaginaNuevoPedido() {
   const [confirmarAbortar, setConfirmarAbortar] = useState(false)
   // Existe desde que se intentó crear el pedido: ya solo se puede reintentar.
   const [plan, setPlan] = useState<PlanPedido | null>(null)
+  const [avisoFecha, setAvisoFecha] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
 
   const capturando = b.cliente !== null
@@ -115,18 +116,18 @@ export default function PaginaNuevoPedido() {
     setError(problema.motivo)
   }
 
-  function finalizar(aprobar: boolean) {
+  function finalizar(aprobar: boolean, sinFecha = false) {
     const problema = primerError(4)
     if (problema) {
       if (problema.paso !== b.paso) irA(problema.paso)
       setError(problema.motivo)
       return
     }
-    if (aprobar && !b.fechaCompromiso) {
-      setError('Elige la fecha de entrega para enviar a preparación')
+    setError(null)
+    if (aprobar && !b.fechaCompromiso && !sinFecha) {
+      setAvisoFecha(true)
       return
     }
-    setError(null)
     guardar.mutate(aprobar)
   }
 
@@ -245,6 +246,16 @@ export default function PaginaNuevoPedido() {
         </div>
       )}
 
+      <ConfirmarAccion
+        abierto={avisoFecha}
+        titulo="No elegiste la fecha de entrega"
+        descripcion="Puedes guardar el pedido así y ponerle la fecha después, cuando la confirmes con el taller. Mientras tanto se verá “Falta la fecha de entrega”."
+        textoConfirmar="Guardar sin fecha"
+        textoVolver="Elegir fecha"
+        destructiva={false}
+        onConfirmar={() => finalizar(true, true)}
+        onCerrar={() => setAvisoFecha(false)}
+      />
       <ConfirmarAccion
         abierto={confirmarAbortar}
         titulo="¿Seguro que quieres abortar el pedido?"

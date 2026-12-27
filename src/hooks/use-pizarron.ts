@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { usePerfil } from '@/contexts/auth-context'
+import { PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento } from '@/hooks/use-pedidos'
 import { SOLICITUD, type SolicitudConAutores } from '@/hooks/use-solicitudes'
+import { clientesDelTaller } from '@/hooks/use-taller'
 import { compararCola, ESTADOS_OPERATIVOS, exigeTodoTerminado } from '@/lib/cola'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
@@ -43,61 +46,82 @@ export type UbicacionPizarron = Pick<
 }
 
 export type PartidaPizarron = PartidaPedido & {
-  operario: { nombre_completo: string } | null
   ubicaciones_partida: UbicacionPizarron[]
 }
 
 export type PedidoPizarron = Pedido & {
   clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'> | null
   partidas_pedido: PartidaPizarron[]
+  participantes_pedido: Participante[]
   /** Solo eventos `alerta_problema`, del más reciente al más antiguo. */
   bitacora_actividad: Pick<BitacoraActividad, 'mensaje' | 'datos_nuevos' | 'creado_en'>[]
   /** Solo las que faltan por revisar. */
   solicitudes_cambio: SolicitudConAutores[]
 }
 
-/** Sin datos económicos. Se actualiza solo: el tablero suele quedarse abierto en el taller. */
-export function usePizarron(entregados: boolean) {
+const PARTIDAS = `partidas_pedido(*,
+  ubicaciones_partida(id, tipo, ubicacion, colores, diseno_id, ancho_solicitado, alto_solicitado, unidad_medida, instrucciones_especificas,
+    disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
+      vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path),
+      envios:versiones_diseno!versiones_diseno_diseno_id_fkey(fecha_envio_ponchador))))` as const
+
+/**
+ * Sin datos económicos. Se actualiza solo: el tablero suele quedarse abierto en el taller.
+ * `delTaller`: sin clientes, bitácora ni solicitudes, que el operario no puede leer y el Modo
+ * Taller no consulta con ningún rol. Al operario el nombre del cliente le llega por RPC.
+ */
+export function usePizarron(entregados: boolean, { delTaller = false, habilitado = true } = {}) {
+  const esOperario = usePerfil().rol === 'operario'
+  const limitado = delTaller || esOperario
   return useQuery({
-    queryKey: ['pizarron', entregados],
+    queryKey: ['pizarron', entregados, limitado],
+    enabled: habilitado,
     refetchInterval: 30_000,
     queryFn: async ({ signal }) => {
       const estados: readonly EstadoGeneral[] = entregados ? ['entregado'] : ESTADOS_OPERATIVOS
-      const pedidos = await traerTodo<PedidoPizarron>((desde, hasta) =>
-        supabase
-          .from('pedidos')
-          .select(
-            `*,
-             clientes(nombre_contacto, nombre_empresa),
-             bitacora_actividad(mensaje, datos_nuevos, creado_en),
-             solicitudes_cambio(${SOLICITUD}),
-             partidas_pedido(*,
-               operario:perfiles_usuarios!partidas_pedido_operario_asignado_id_fkey(nombre_completo),
-               ubicaciones_partida(id, tipo, ubicacion, colores, diseno_id, ancho_solicitado, alto_solicitado, unidad_medida, instrucciones_especificas,
-                 disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
-                   vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(numero_version, archivo_produccion_path),
-                   envios:versiones_diseno!versiones_diseno_diseno_id_fkey(fecha_envio_ponchador))))`,
+      const [pedidos, clientes] = await Promise.all([
+        traerTodo<PedidoPizarron>((desde, hasta) => {
+          const base = supabase.from('pedidos')
+          const consulta = limitado
+            ? base.select(`*, ${PARTICIPANTES}, ${PARTIDAS}`)
+            : base
+                .select(
+                  `*, ${PARTICIPANTES}, ${PARTIDAS},
+                   clientes(nombre_contacto, nombre_empresa),
+                   bitacora_actividad(mensaje, datos_nuevos, creado_en),
+                   solicitudes_cambio(${SOLICITUD})`,
+                )
+                .eq('bitacora_actividad.tipo_evento', 'alerta_problema')
+                .eq('solicitudes_cambio.estado', 'pendiente_revisar')
+                .order('creado_en', { referencedTable: 'bitacora_actividad', ascending: false })
+                .order('creado_en', { referencedTable: 'solicitudes_cambio' })
+          return (
+            consulta
+              // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
+              .is('eliminado_en', null)
+              .is('partidas_pedido.eliminado_en', null)
+              .in('estado_general', estados)
+              .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
+              .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.estado_ponchador', 'enviado')
+              .is('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.archivo_produccion_path', null)
+              .order('fecha_compromiso')
+              .order('id')
+              .order('creado_en', { referencedTable: 'partidas_pedido' })
+              .order('id', { referencedTable: 'partidas_pedido' })
+              .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
+              .order('creado_en', { referencedTable: 'participantes_pedido' })
+              .range(desde, hasta)
+              .abortSignal(signal)
+              .overrideTypes<PedidoPizarron[], { merge: false }>()
           )
-          // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
-          .is('eliminado_en', null)
-          .is('partidas_pedido.eliminado_en', null)
-          .in('estado_general', estados)
-          .eq('bitacora_actividad.tipo_evento', 'alerta_problema')
-          .eq('solicitudes_cambio.estado', 'pendiente_revisar')
-          .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.vigentes.es_vigente', true)
-          .eq('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.estado_ponchador', 'enviado')
-          .is('partidas_pedido.ubicaciones_partida.disenos_boveda.envios.archivo_produccion_path', null)
-          .order('fecha_compromiso')
-          .order('id')
-          .order('creado_en', { referencedTable: 'bitacora_actividad', ascending: false })
-          .order('creado_en', { referencedTable: 'solicitudes_cambio' })
-          .order('creado_en', { referencedTable: 'partidas_pedido' })
-          .order('id', { referencedTable: 'partidas_pedido' })
-          .order('id', { referencedTable: 'partidas_pedido.ubicaciones_partida' })
-          .range(desde, hasta)
-          .abortSignal(signal)
-          .overrideTypes<PedidoPizarron[], { merge: false }>(),
-      )
+        }),
+        esOperario ? clientesDelTaller(signal) : null,
+      ])
+      if (limitado) {
+        for (const p of pedidos) {
+          Object.assign(p, { clientes: clientes?.[p.id] ?? null, bitacora_actividad: [], solicitudes_cambio: [] })
+        }
+      }
       // Lo último en entregarse va primero; lo pendiente, en orden de cola.
       return entregados ? pedidos.reverse() : pedidos.sort(compararCola)
     },
@@ -110,6 +134,10 @@ const enVerde = (p: PartidaPedido) => p.estado_arte === 'listo' && p.estado_piez
 export const conProblema = (p: PedidoPizarron) =>
   p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema')
 
+/** Ningún producto por hacer. */
+export const todoTerminado = (p: { partidas_pedido: Pick<PartidaPedido, 'estado_produccion'>[] }) =>
+  p.partidas_pedido.every((x) => x.estado_produccion === 'terminado')
+
 /** Todavía falta diseño (o el ponchador no termina), piezas o nombres en algún producto. */
 export const conPendientes = (p: PedidoPizarron) => p.partidas_pedido.some((x) => !enVerde(x) || nombresFaltantes(x) > 0)
 
@@ -119,6 +147,11 @@ export const vencido = (p: PedidoPizarron) =>
 
 /** Qué muestra cada opción del filtro "Situación". Sin elegir ninguna: todo lo que sigue en el taller. */
 export const SITUACIONES: { valor: string; texto: string; pasa: (p: PedidoPizarron) => boolean }[] = [
+  {
+    valor: 'libres',
+    texto: 'Nadie lo ha tomado',
+    pasa: (p) => p.participantes_pedido.length === 0 && !todoTerminado(p),
+  },
   {
     valor: 'listos',
     texto: 'Listos para producir',
@@ -153,6 +186,7 @@ export const SITUACIONES: { valor: string; texto: string; pasa: (p: PedidoPizarr
     texto: 'Urgentes o con alerta',
     pasa: (p) => p.prioridad === 'urgente' || p.tiene_cambios_pendientes || conProblema(p),
   },
+  { valor: 'sin_fecha', texto: 'Sin fecha de entrega', pasa: (p) => p.fecha_compromiso === null },
   { valor: 'entregados', texto: 'Entregados', pasa: (p) => p.estado_general === 'entregado' },
 ]
 
@@ -162,16 +196,6 @@ export async function actualizarPedido(
   cambios: Pick<Database['public']['Tables']['pedidos']['Update'], 'prioridad' | 'orden_cola'>,
 ) {
   const { error } = await supabase.from('pedidos').update(cambios).eq('id', id).select('id').single()
-  if (error) throw error
-}
-
-export async function asignarOperario(partidaId: string, operarioId: string | null) {
-  const { error } = await supabase
-    .from('partidas_pedido')
-    .update({ operario_asignado_id: operarioId })
-    .eq('id', partidaId)
-    .select('id')
-    .single()
   if (error) throw error
 }
 

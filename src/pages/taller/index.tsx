@@ -1,51 +1,76 @@
-import { CircleCheckBig, Scissors, SearchX } from 'lucide-react'
+import { CircleCheckBig, Kanban, Scissors, SearchX } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
-import { useOperarios } from '@/hooks/use-operarios'
-import { useClientesDeMisPartidas, useTrabajos } from '@/hooks/use-taller'
+import { nombreParticipante } from '@/hooks/use-participantes'
+import { todoTerminado, usePizarron } from '@/hooks/use-pizarron'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
-import { TarjetaTrabajo } from '@/pages/taller/tarjeta-trabajo'
+import { TarjetaPizarron } from '@/pages/pizarron/tarjeta-pizarron'
 
-const SIN_ASIGNAR = 'sin_asignar'
+const NADIE = 'nadie'
 
+/** Pedidos completos. El operario ve aquí los que tomó; los demás están en el Pizarrón. */
 export default function PaginaTaller() {
   const yo = usePerfil()
   const esOperario = yo.rol === 'operario'
   const [terminados, setTerminados] = useState(false)
-  const [operarioId, setOperarioId] = useState('')
+  const [persona, setPersona] = useState('')
   const [estacion, setEstacion] = useState('')
-  const trabajos = useTrabajos(terminados, esOperario ? yo.id : null)
-  const clientes = useClientesDeMisPartidas()
-  const operarios = useOperarios(!esOperario)
-  const visibles = (trabajos.data ?? []).filter(
-    (t) =>
-      (operarioId === '' || (t.operario_asignado_id ?? SIN_ASIGNAR) === operarioId) &&
-      (estacion === '' || t.estacion_asignada === estacion),
+  const enTaller = usePizarron(false, { delTaller: true })
+  const entregados = usePizarron(true, { delTaller: true, habilitado: terminados })
+  const consulta = terminados && enTaller.data ? entregados : enTaller
+
+  const mios = [...(enTaller.data ?? []), ...(terminados ? (entregados.data ?? []) : [])].filter(
+    (p) =>
+      p.partidas_pedido.length > 0 &&
+      todoTerminado(p) === terminados &&
+      (!esOperario || p.participantes_pedido.some((x) => x.usuario_id === yo.id)),
   )
-  const sinAsignar = (trabajos.data ?? []).filter((t) => !t.operario_asignado_id).length
+  const personas = [...new Map(mios.flatMap((p) => p.participantes_pedido).map((x) => [x.usuario_id, nombreParticipante(x)]))].sort(
+    (a, b) => a[1].localeCompare(b[1], 'es'),
+  )
+  const sinNadie = mios.filter((p) => p.participantes_pedido.length === 0).length
+  const visibles = mios.filter(
+    (p) =>
+      (persona === '' ||
+        (persona === NADIE
+          ? p.participantes_pedido.length === 0
+          : p.participantes_pedido.some((x) => x.usuario_id === persona))) &&
+      (estacion === '' || p.partidas_pedido.some((x) => x.estacion_asignada === estacion)),
+  )
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   let lista
-  if (trabajos.data === undefined) {
-    lista = trabajos.isError ? (
-      <ListaError error={trabajos.error} reintentar={() => void trabajos.refetch()} />
+  if (consulta.data === undefined) {
+    lista = consulta.isError ? (
+      <ListaError error={consulta.error} reintentar={() => void consulta.refetch()} />
     ) : (
       <ListaCargando />
     )
-  } else if (trabajos.data.length === 0) {
+  } else if (mios.length === 0) {
     lista = terminados ? (
       <PantallaMensaje icono={CircleCheckBig} titulo="Todavía no hay trabajos terminados" />
     ) : (
-      <PantallaMensaje icono={Scissors} titulo="No hay trabajos pendientes">
-        {esOperario
-          ? 'Cuando el encargado te asigne uno, aparecerá aquí.'
-          : 'Aparecerán aquí al aprobarse su cotización.'}
+      <PantallaMensaje
+        icono={Scissors}
+        titulo={esOperario ? 'No tienes trabajos en curso' : 'No hay trabajos pendientes'}
+        acciones={
+          esOperario && (
+            <Button asChild className="h-14 px-6 text-lg">
+              <Link to="/pizarron">
+                <Kanban aria-hidden />
+                Elegir en el Pizarrón
+              </Link>
+            </Button>
+          )
+        }
+      >
+        {esOperario ? 'Abre un pedido y toca “Trabajar en este pedido”.' : 'Aparecerán aquí al aprobarse su cotización.'}
       </PantallaMensaje>
     )
   } else if (visibles.length === 0) {
@@ -58,7 +83,7 @@ export default function PaginaTaller() {
             variant="outline"
             className="h-12 px-6"
             onClick={() => {
-              setOperarioId('')
+              setPersona('')
               setEstacion('')
             }}
           >
@@ -70,23 +95,12 @@ export default function PaginaTaller() {
   } else {
     lista = (
       <>
-        <ul className="grid gap-4 md:grid-cols-2">
-          {mostrados.map((t) => {
-            const cliente = clientes.data?.[t.pedidos.id]
-            // Un operario desactivado ya no viene en la lista, pero el trabajo sigue siendo suyo.
-            const operario = t.operario_asignado_id
-              ? (operarios.data?.find((o) => o.id === t.operario_asignado_id)?.nombre_completo ?? 'No disponible')
-              : null
-            return (
-              <li key={t.id} className="min-w-0">
-                <TarjetaTrabajo
-                  trabajo={t}
-                  cliente={cliente && nombreCliente(cliente)}
-                  operario={esOperario ? undefined : operario}
-                />
-              </li>
-            )
-          })}
+        <ul className="grid gap-3 md:grid-cols-2">
+          {mostrados.map((p) => (
+            <li key={p.id} className="min-w-0">
+              <TarjetaPizarron pedido={p} a={`/taller/pedido/${p.id}`} />
+            </li>
+          ))}
         </ul>
         {botonMas}
       </>
@@ -107,7 +121,10 @@ export default function PaginaTaller() {
               variant={terminados === valor ? 'default' : 'outline'}
               aria-pressed={terminados === valor}
               className="h-12 flex-1 text-base"
-              onClick={() => setTerminados(valor)}
+              onClick={() => {
+                setTerminados(valor)
+                setPersona('')
+              }}
             >
               {texto}
             </Button>
@@ -115,12 +132,12 @@ export default function PaginaTaller() {
         </div>
         {!esOperario && (
           <div className="grid grid-cols-2 gap-3">
-            <NativeSelect aria-label="Operario" className="h-12" value={operarioId} onChange={(e) => setOperarioId(e.target.value)}>
-              <NativeSelectOption value="">Operarios</NativeSelectOption>
-              <NativeSelectOption value={SIN_ASIGNAR}>Sin asignar{sinAsignar > 0 && ` (${sinAsignar})`}</NativeSelectOption>
-              {operarios.data?.map((o) => (
-                <NativeSelectOption key={o.id} value={o.id}>
-                  {o.nombre_completo}
+            <NativeSelect aria-label="Quién trabaja" className="h-12" value={persona} onChange={(e) => setPersona(e.target.value)}>
+              <NativeSelectOption value="">Personas</NativeSelectOption>
+              <NativeSelectOption value={NADIE}>Nadie todavía{sinNadie > 0 && ` (${sinNadie})`}</NativeSelectOption>
+              {personas.map(([id, nombre]) => (
+                <NativeSelectOption key={id} value={id}>
+                  {nombre}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

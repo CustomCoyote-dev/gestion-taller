@@ -7,7 +7,8 @@ import { Campo } from '@/components/campo'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
-import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
+import { FechaEntrega } from '@/components/fecha-entrega'
+import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -31,11 +32,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
+import { nombreParticipante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCobrar } from '@/lib/pedidos'
-import { sinPrisa } from '@/lib/retraso'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos } from '@/lib/texto'
 import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/botones'
@@ -178,7 +179,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
           {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <FechaCompromiso iso={pedido.fecha_compromiso} cumplido={sinPrisa(estado)} />
+          <FechaEntrega pedido={pedido} />
           {pedido.clientes?.telefono && (
             <a
               href={`tel:${pedido.clientes.telefono}`}
@@ -190,6 +191,11 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
           )}
         </div>
         <EntregaPedido pedido={pedido} />
+        {pedido.participantes_pedido.length > 0 && (
+          <p className="text-sm break-words">
+            Trabajan en el pedido: {pedido.participantes_pedido.map(nombreParticipante).join(', ')}
+          </p>
+        )}
         {/* Para cotejar con la Hoja de Producción impresa. */}
         <p className="text-sm text-muted-foreground">
           Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}
@@ -206,7 +212,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           Faltan {pesos(falta)} del anticipo.{' '}
           {puedeCobrar(yo.rol)
-            ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo y ponerle fecha de entrega.'
+            ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo.'
             : 'Tienda o un Administrador debe registrarlo para poder aprobar.'}
         </p>
       )}
@@ -297,13 +303,12 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
 
   const aprobar = useMutation({
     mutationFn: async () => {
-      if (!fecha) throw new ErrorUsuario('Elige la fecha de entrega')
-      if (fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
+      if (fecha && fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
       const aprobadoPor = nombre || yo.nombre_completo
       const final = await cambiarEstado(pedido, {
         estado_general: 'en_preparacion',
         aprobacion_cliente: true,
-        fecha_compromiso: fechaCompromisoIso(fecha),
+        fecha_compromiso: fecha ? fechaCompromisoIso(fecha) : null,
         aprobado_por_nombre: aprobadoPor,
         fecha_aprobacion: new Date().toISOString(),
       })
@@ -344,6 +349,12 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
               <Input {...a} type="date" min={hoy()} className="h-11" value={fecha} onChange={(e) => setFecha(e.target.value)} />
             )}
           </Campo>
+          {!fecha && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              No has elegido la fecha de entrega. Puedes aprobar así: el pedido quedará marcado “Falta la fecha de entrega” hasta que
+              la pongas.
+            </p>
+          )}
           <SelectorAprobador valor={nombre} onCambiar={setNombre} />
           {falta > 0 && (
             <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
@@ -364,7 +375,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
               Volver
             </Button>
             <Button type="submit" className="h-11" disabled={aprobar.isPending || falta > 0}>
-              {aprobar.isPending ? 'Guardando…' : 'Aprobar y preparar'}
+              {aprobar.isPending ? 'Guardando…' : fecha ? 'Aprobar y preparar' : 'Aprobar sin fecha'}
             </Button>
           </DialogFooter>
         </form>

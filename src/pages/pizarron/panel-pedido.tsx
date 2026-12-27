@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
+import { FechaEntrega } from '@/components/fecha-entrega'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaEstado, InsigniaEtiqueta, InsigniaNombres, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
+import { InsigniaEstado, InsigniaEtiqueta, InsigniaNombres, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
+import { Participantes } from '@/components/participantes'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -20,31 +22,27 @@ import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import {
   actualizarPedido,
   actualizarSemaforos,
-  asignarOperario,
   avanzarPedido,
+  todoTerminado,
   type PartidaPizarron,
   type PedidoPizarron,
 } from '@/hooks/use-pizarron'
 import { esImagen } from '@/lib/archivos'
 import { exigeTodoTerminado, SIGUIENTE_ESTADO } from '@/lib/cola'
 import { mensajeError } from '@/lib/errores'
-import { ETIQUETA_ARTE, ETIQUETA_ESTACION, ETIQUETA_ESTADO, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
+import { ETIQUETA_ARTE, ETIQUETA_ESTADO, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { plural, textoONulo } from '@/lib/texto'
 import { BotonHojaProduccion } from '@/pages/documentos/botones'
 import { EsperaPonchador } from '@/pages/pedidos/ficha-ponchador'
-import type { EstadoArte, EstadoGeneral, EstadoPiezas, PerfilUsuario, Prioridad } from '@/types/database'
-
-type Operario = Pick<PerfilUsuario, 'id' | 'nombre_completo' | 'estacion_principal'>
+import type { EstadoArte, EstadoGeneral, EstadoPiezas, Prioridad } from '@/types/database'
 
 /** Todo lo que se hace desde el pizarrón, en una sola ventana. Lo que pide más captura vive en el pedido. */
 export function PanelPedido({
   pedido,
-  operarios,
   onVerDiseno,
   onCerrar,
 }: {
   pedido: PedidoPizarron
-  operarios: Operario[]
   onVerDiseno: (disenoId: string) => void
   onCerrar: () => void
 }) {
@@ -65,8 +63,14 @@ export function PanelPedido({
           <DialogDescription className="text-base font-medium break-words text-foreground">
             {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
           </DialogDescription>
-          <FechaCompromiso iso={pedido.fecha_compromiso} />
+          <FechaEntrega pedido={pedido} />
         </DialogHeader>
+
+        <Participantes
+          pedidoId={pedido.id}
+          participantes={pedido.participantes_pedido}
+          terminado={todoTerminado(pedido)}
+        />
 
         {pedido.partidas_pedido
           .filter((p) => p.estado_produccion === 'pausado_con_problema')
@@ -102,7 +106,6 @@ export function PanelPedido({
                   <InsigniaNombres partida={p} />
                 </div>
                 <Semaforos pedido={pedido} partida={p} />
-                <SelectorOperario pedidoId={pedido.id} partida={p} operarios={operarios} />
                 {p.ubicaciones_partida.map((u) => (
                   <div key={u.id} className="space-y-2">
                     {u.tipo === 'etiqueta' ? (
@@ -283,56 +286,6 @@ function Problema({ pedido, partida }: { pedido: PedidoPizarron; partida: Partid
         {alerta?.mensaje && `: ${alerta.mensaje}`}
       </p>
     </div>
-  )
-}
-
-function SelectorOperario({
-  pedidoId,
-  partida,
-  operarios,
-}: {
-  pedidoId: string
-  partida: PartidaPizarron
-  operarios: Operario[]
-}) {
-  const refrescar = useRefrescarPedido()
-  const asignado = partida.operario_asignado_id ?? ''
-  const asignar = useMutation({
-    mutationFn: (operarioId: string) => asignarOperario(partida.id, operarioId || null),
-    onSuccess: (_, operarioId) =>
-      toast.success(
-        operarioId
-          ? `${partida.tipo_producto} asignado a ${operarios.find((o) => o.id === operarioId)?.nombre_completo ?? 'el operario'}`
-          : `${partida.tipo_producto} quedó sin operario`,
-      ),
-    onError: (error) => toast.error(mensajeError(error)),
-    onSettled: () => refrescar(pedidoId),
-  })
-
-  return (
-    <Campo etiqueta="Operario">
-      {(a) => (
-        <NativeSelect
-          {...a}
-          className="h-11"
-          disabled={asignar.isPending}
-          value={asignar.isPending ? asignar.variables : asignado}
-          onChange={(e) => asignar.mutate(e.target.value)}
-        >
-          <NativeSelectOption value="">Sin asignar</NativeSelectOption>
-          {/* Un operario desactivado ya no se ofrece, pero se sigue viendo si tiene el trabajo. */}
-          {asignado && !operarios.some((o) => o.id === asignado) && (
-            <NativeSelectOption value={asignado}>{partida.operario?.nombre_completo ?? 'Operario'}</NativeSelectOption>
-          )}
-          {operarios.map((o) => (
-            <NativeSelectOption key={o.id} value={o.id}>
-              {o.nombre_completo} (
-              {o.estacion_principal === 'ninguna' ? 'sin estación' : ETIQUETA_ESTACION[o.estacion_principal]})
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )}
-    </Campo>
   )
 }
 

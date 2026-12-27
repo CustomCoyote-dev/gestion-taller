@@ -17,6 +17,7 @@ const PaginaNuevoPedido = lazy(() => import('@/pages/pedidos/nuevo'))
 const PaginaDetallePedido = lazy(() => import('@/pages/pedidos/detalle'))
 const PaginaPizarron = lazy(() => import('@/pages/pizarron'))
 const PaginaTaller = lazy(() => import('@/pages/taller'))
+const PaginaPedidoTaller = lazy(() => import('@/pages/taller/pedido'))
 const PaginaTrabajo = lazy(() => import('@/pages/taller/trabajo'))
 const PaginaQrPedido = lazy(() => import('@/pages/qr-pedido'))
 const PaginaBoveda = lazy(() => import('@/pages/boveda'))
@@ -52,7 +53,12 @@ const SUBRUTAS: Partial<Record<RutaSeccion, ReactElement>> = {
       <Route path="/pedidos/:id" element={<PaginaDetallePedido />} />
     </>
   ),
-  '/taller': <Route path="/taller/:id" element={<PaginaTrabajo />} />,
+  '/taller': (
+    <>
+      <Route path="/taller/pedido/:id" element={<PaginaPedidoTaller />} />
+      <Route path="/taller/:id" element={<PaginaTrabajo />} />
+    </>
+  ),
 }
 
 function Inicio() {
