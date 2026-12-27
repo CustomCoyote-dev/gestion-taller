@@ -197,7 +197,7 @@ export function filaNueva(): FilaColor {
 }
 
 export function ubicacionNueva(tipo: TipoUbicacion = 'diseno'): UbicacionBorrador {
-  return { id: crypto.randomUUID(), tipo, ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'cm', instrucciones: '' }
+  return { id: crypto.randomUUID(), tipo, ubicacion: '', disenoId: '', ancho: '', alto: '', unidad: 'mm', instrucciones: '' }
 }
 
 /**
@@ -429,6 +429,13 @@ export function estadoPiezasDe(p: PartidaBorrador): EstadoPiezas {
 
 export function versionVigente(disenos: DisenoConDetalle[], disenoId: string) {
   return disenos.find((d) => d.id === disenoId)?.versiones_diseno.find((v) => v.es_vigente)
+}
+
+/** Qué se va a producir con el diseño elegido. */
+export function textoVigente(vigente: { numero_version: number; archivo_produccion_path: string | null } | undefined): string {
+  return vigente
+    ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
+    : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
 }
 
 export function arteSugerido(p: PartidaBorrador, disenos: DisenoConDetalle[]): EstadoArte {

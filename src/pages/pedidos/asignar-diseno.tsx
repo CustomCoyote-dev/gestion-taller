@@ -1,10 +1,8 @@
 import { ImagePlus, Replace } from 'lucide-react'
 import { useState } from 'react'
-import { Campo } from '@/components/campo'
+import { GaleriaDisenos } from '@/components/galeria-disenos'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
-import { Miniatura } from '@/components/miniatura'
-import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,13 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
 import { useAsignarDiseno } from '@/hooks/use-asignar-diseno'
 import { useDisenos } from '@/hooks/use-disenos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
-import { admiteSolicitudes, puedeAsignarDiseno } from '@/lib/pedidos'
+import { admiteSolicitudes, puedeAsignarDiseno, textoVigente } from '@/lib/pedidos'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import type { PartidaPedido, Pedido, UbicacionPartida } from '@/types/database'
 
@@ -82,7 +79,7 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
 
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !guardar.isPending && onCerrar()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>
@@ -104,47 +101,19 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
               guardar.mutate(disenoId, { onSuccess: onCerrar })
             }}
           >
-            <Campo
-              etiqueta="Diseño de la bóveda"
-              ayuda={
-                diseno
-                  ? vigente
-                    ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
-                    : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
-                  : opciones.length === 0
-                    ? `Este cliente no tiene diseños de ${servicio}. Crea uno para asignarlo.`
-                    : `Solo aparecen los diseños de ${servicio} de este cliente.`
-              }
-            >
-              {(a) => (
-                <NativeSelect
-                  {...a}
-                  className="h-11"
-                  disabled={guardar.isPending}
-                  value={disenoId}
-                  onChange={(e) => setDisenoId(e.target.value)}
-                >
-                  {!disenoId && <OpcionTitulo>Elige un diseño</OpcionTitulo>}
-                  {disenoId && !diseno && (
-                    <NativeSelectOption value={disenoId} disabled>
-                      {disenos.isFetching ? 'Cargando diseño…' : 'Diseño eliminado de la bóveda'}
-                    </NativeSelectOption>
-                  )}
-                  {opciones.map((d) => (
-                    <NativeSelectOption key={d.id} value={d.id}>
-                      {d.nombre_diseno}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              )}
-            </Campo>
-            {diseno && (
-              <Miniatura
-                ruta={vigente?.vista_previa_path ?? diseno.imagen_referencia_path}
-                alt={`Vista de ${diseno.nombre_diseno}`}
-                className="h-40 w-full"
-              />
+            {disenoId && !diseno && (
+              <p className="text-sm text-muted-foreground">
+                {disenos.isFetching ? 'Cargando diseño…' : 'El diseño actual se eliminó de la bóveda.'}
+              </p>
             )}
+            {opciones.length > 0 ? (
+              <GaleriaDisenos disenos={opciones} elegido={disenoId} deshabilitada={guardar.isPending} onElegir={setDisenoId} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Este cliente no tiene diseños de {servicio}. Crea uno para asignarlo.
+              </p>
+            )}
+            {diseno && <p className="text-sm text-muted-foreground">{textoVigente(vigente)}</p>}
             <Button
               type="button"
               variant="outline"

@@ -60,6 +60,7 @@ export function CamposMedidas({
             value={unidad}
             onChange={(e) => onCambiar({ unidad: e.target.value as UnidadMedida })}
           >
+            <NativeSelectOption value="mm">mm</NativeSelectOption>
             <NativeSelectOption value="cm">cm</NativeSelectOption>
             <NativeSelectOption value="in">in</NativeSelectOption>
           </NativeSelect>

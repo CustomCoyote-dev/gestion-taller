@@ -1,7 +1,8 @@
-import { ImagePlus } from 'lucide-react'
+import { ImagePlus, Images, X } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { DiagramaInteractivo } from '@/components/diagrama-producto'
+import { GaleriaDisenos, imagenDe } from '@/components/galeria-disenos'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ import {
   cambiarTipoUbicacion,
   estadoArteDe,
   estadoPiezasDe,
+  textoVigente,
   totalPiezas,
   ubicacionNombres,
   ubicacionNueva,
@@ -178,6 +180,7 @@ function EditorUbicacion({
 }) {
   const diseno = disenos.find((d) => d.id === u.disenoId)
   const vigente = diseno?.versiones_diseno.find((v) => v.es_vigente)
+  const [eligiendo, setEligiendo] = useState(false)
 
   return (
     <div
@@ -202,44 +205,55 @@ function EditorUbicacion({
       />
 
       {u.tipo === 'diseno' && (
-        <div className="flex flex-wrap items-start gap-3">
-          {diseno && (
-            <Miniatura
-              ruta={vigente?.vista_previa_path ?? diseno.imagen_referencia_path}
-              alt={`Vista de ${diseno.nombre_diseno}`}
-              className="size-24 shrink-0"
-            />
+        <div role="group" aria-label={`Diseño de la ubicación ${numero}`} className="space-y-3">
+          {u.disenoId && (
+            <div className="flex items-center gap-3">
+              <Miniatura
+                ruta={diseno ? imagenDe(diseno) : null}
+                alt={diseno ? `Vista de ${diseno.nombre_diseno}` : ''}
+                className="size-24 shrink-0"
+              />
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-medium break-words">{diseno?.nombre_diseno ?? 'Cargando diseño…'}</p>
+                {diseno && <p className="text-muted-foreground">{textoVigente(vigente)}</p>}
+              </div>
+            </div>
           )}
-          <div className="min-w-0 flex-1 basis-56 space-y-2">
-            <Campo
-              etiqueta="Diseño de la bóveda"
-              ayuda={
-                diseno
-                  ? vigente
-                    ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
-                    : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
-                  : disenos.length === 0
-                    ? `Este cliente no tiene diseños de ${ETIQUETA_SERVICIO[partida.servicio].toLowerCase()}. Puedes crear uno o dejarlo pendiente.`
-                    : 'Puedes dejarlo pendiente si el cliente aún no lo entrega.'
-              }
-            >
-              {(a) => (
-                <NativeSelect {...a} className="h-11" value={u.disenoId} onChange={(e) => onCambiar({ disenoId: e.target.value })}>
-                  <NativeSelectOption value="">Sin diseño todavía</NativeSelectOption>
-                  {u.disenoId && !diseno && <NativeSelectOption value={u.disenoId}>Cargando diseño…</NativeSelectOption>}
-                  {disenos.map((d) => (
-                    <NativeSelectOption key={d.id} value={d.id}>
-                      {d.nombre_diseno}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              )}
-            </Campo>
+          {!u.disenoId && (
+            <p className="text-sm text-muted-foreground">
+              {disenos.length === 0
+                ? `Este cliente no tiene diseños de ${ETIQUETA_SERVICIO[partida.servicio].toLowerCase()}. Puedes crear uno o dejarlo pendiente.`
+                : 'Sin diseño todavía. Puedes dejarlo pendiente si el cliente aún no lo entrega.'}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {disenos.length > 0 && (
+              <Button variant="outline" className="h-11" aria-expanded={eligiendo} onClick={() => setEligiendo(!eligiendo)}>
+                <Images aria-hidden />
+                {eligiendo ? 'Cerrar bóveda' : diseno ? 'Cambiar diseño' : `Elegir de la bóveda (${disenos.length})`}
+              </Button>
+            )}
+            {u.disenoId && (
+              <Button variant="ghost" className="h-11" onClick={() => onCambiar({ disenoId: '' })}>
+                <X aria-hidden />
+                Quitar
+              </Button>
+            )}
             <Button variant="outline" className="h-11" onClick={onNuevoDiseno}>
               <ImagePlus aria-hidden />
-              Nuevo diseño en bóveda
+              Nuevo diseño
             </Button>
           </div>
+          {eligiendo && (
+            <GaleriaDisenos
+              disenos={disenos}
+              elegido={u.disenoId}
+              onElegir={(disenoId) => {
+                onCambiar({ disenoId })
+                setEligiendo(false)
+              }}
+            />
+          )}
         </div>
       )}
 

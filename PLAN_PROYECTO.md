@@ -37,7 +37,10 @@
 - [x] **Ajuste 2I (Observaciones de uso de Nelson):** Prendas por llegar marcadas en la lista de nombres, `Abortar pedido`, indicador de pasos nuevo, nombres solo para piezas capturadas y listas sin título seleccionable (`011`) — **APROBADO**
 - [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca administrable (`/admin/marcas`) o escrita con `Otra…` (`012`) — **APROBADO**
 - [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente (`trg_candado_nombres`) y el precio se suma por partes (`ubicaciones_precios`, `guardar_precios`, `013` y `014`) — **APROBADO**
-- [x] **Ajuste 2L (Diagramas de ubicación y etiqueta cosida):** Dibujo técnico por producto con las ubicaciones numeradas en captura, pedido, taller y ambos PDFs, y `Etiqueta` como tercer tipo de ubicación (`015`) — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2L (Etiqueta cosida y diagramas técnicos SVG/PNG):** Tercer tipo `etiqueta` (`015`), diagrama interactivo/lectura y conversión PNG en ambos PDFs (`ff6dd8d`) — **APROBADO**
+- [x] **Ajuste 2M (Bóveda Pro, `mm`, Madeira y Catálogo en Lote):** Migración `016` (`mm` predeterminado + borrado lógico en `versiones_diseno`), mini-galería en cuadrícula por cliente, fix `"Elegir archivo"`, lectura `.DST` (exacta) / `.EMB` (mejor esfuerzo), hilos Madeira (4 dígitos + paleta de 24 colores) y subida múltiple en `/catalogo-fotos` — *entregado, pendiente de revisión de Antigravity*
+- [ ] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs
+- [ ] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -136,16 +139,25 @@
 * **Todas las 27 decisiones de 2F–2K y la decisión de `014` quedan VALIDADAS Y APROBADAS.**
 * **Siguiente paso confirmado:** terminar validación en celular real sobre `taller-pruebas` y separar **`taller-produccion`** (migraciones `001` a `014` en orden, despliegue de `crear-usuario` y `cambiar-acceso`, primer `admin`, rama `pruebas` / `main` y alojamiento comercial) antes de arrancar Fase 3.
 
-### Entrega del Ajuste 2L (Claude, 2026-12-26) — PENDIENTE DE REVISIÓN
+### Revisión del Ajuste 2L (`ff6dd8d`, `015_etiquetas.sql`) — APROBADO (sin correcciones bloqueantes)
 
-* **Migración `015_etiquetas.sql`** (aplicada en `taller-pruebas`): acepta `tipo = 'etiqueta'`; solo `nombres` prohíbe diseño. `guardar_precios()` pide también las etiquetas (con precio o `null`), `texto_ubicaciones()` escribe ` (etiqueta)` y `editar_partida()` maneja los tres tipos. Conserva permisos y no cambió datos.
-* **Etiqueta cosida:** opción `Etiqueta` en Gorra, prendas y `Otro`; sin diseño, archivo ni ficha de ponchador, y no detiene el semáforo de Diseño. Precio por pieza opcional. Distintivo `ETIQUETA COSIDA` en pedido, Pizarrón, Modo Taller y ambos PDFs.
-* **Diagrama (`src/components/diagrama-producto.tsx`):** un solo SVG para captura (se toca), lectura y PDF (PNG por `<canvas>`, `src/pages/documentos/diagrama.tsx`). Cada tipo tiene forma y color propios para distinguirse en blanco y negro. Además de la leyenda, cada vista dice `DERECHA` / `IZQUIERDA` y los laterales de la gorra señalan el frente.
-* **Verificado:** `npm run build` sin errores; `015` ensayada en transacción revertida (operario: 0 precios visibles, y `guardar_precios`, `editar_partida` y escritura en `ubicaciones_precios` rechazados con `42501`; precios con etiqueta cobrada y vacía; cambios entre los tres tipos; `version_orden` sube en producción). En Chromium a 360 px y escritorio, con respuestas simuladas de la base: asistente, editor, precios, pedido, taller y ambos PDFs con la Gorra y la Camisa del criterio.
+* **Migración `015_etiquetas.sql`:** Seguridad y consistencia verificadas. Mantiene los candados de `014` en `guardar_precios()`, restringe `ubicaciones_nombres_sin_diseno` solo a `nombres`, conserva el formato proporcional en `texto_ubicaciones()` y maneja los 3 tipos (`diseno`, `nombres`, `etiqueta`) de forma atómica en `editar_partida()`.
+* **Diagramas (`diagrama-producto.tsx`, `diagrama.tsx`):** Excelente arquitectura compartida (mismo SVG en pantalla y convertido a PNG en ambos PDFs, colores + formas diferenciadas para blanco y negro).
+* **Las 5 decisiones de 2L quedan VALIDADAS Y APROBADAS.**
+* **Observaciones de paginación PDF y feedback del equipo del taller (dic 26):** Se integran en la Auditoría UX y Plan de Refinamiento previo a `taller-produccion`.
+
+### Entrega del Ajuste 2M (Claude, 2026-12-26) — PENDIENTE DE REVISIÓN
+
+* **Migración `016_mm_y_boveda.sql`** (aplicada en `taller-pruebas`): `unidad_medida` acepta `mm`, `cm` e `in`; `versiones_diseno.eliminado_en` con candado que impide marcarlo en la vigente; `versiones_select` oculta las eliminadas a todos menos a `admin` (y el operario sigue viendo solo la vigente); `marcar_version_vigente` rechaza eliminadas. No cambió datos existentes.
+* **Dos RPC nuevas:** `eliminar_version_diseno` (solo `admin` y `encargado_taller`) y `siguiente_version_diseno`, que cuenta también las eliminadas para no repetir un número.
+* **`mm` predeterminado** en asistente, editor y versiones. Lo guardado en `cm` o `in` conserva su unidad.
+* **Bóveda:** galería en cuadrícula (2 columnas en celular, 3 o 4 en escritorio) al filtrar por cliente, en el Paso 3 y en `Asignar diseño`. Campo de archivo nuevo con `Seleccionar archivo`, nombre, `Cambiar` y quitar (`×`).
+* **Lectura de bordados (`src/lib/leer-bordado.ts`):** `.DST` llena puntadas, medidas y un renglón de hilo por color (`CO` + 1). `.EMB` lee además la vista previa que guarda Wilcom; si no se puede, avisa sin detener la subida.
+* **Hilos:** Madeira con código de 4 dígitos exactos; `Otra marca` con texto libre; color de la paleta de 24 u `Otro color…`.
+* **Catálogo:** `Subir varias fotos` con tipo, marca o prefijo, lista previa y avance `Subiendo 4 de 18…`. Si alguna falla, las demás se guardan.
+* **Verificado:** `npm run build` sin errores; `016` ensayada en transacción revertida con los 4 roles (tienda y operario reciben `42501` en ambas RPC; el operario lee 0 filas de las tablas prohibidas). En Chromium a 360 y 1280 px contra `taller-pruebas`: subir, eliminar y volver a subir versiones, galerías, lote de 4 fotos y vista del operario. `.EMB` se probó con un archivo real del taller, sin guardarlo. Datos temporales borrados.
 * **Decisiones por validar:**
-  1. La leyenda de izquierda/derecha no aparece en Termo, Llavero ni Destapador: no tienen lados con ese nombre.
-  2. En esos tres productos no se ofrece `Etiqueta`.
-  3. Al cambiar el tipo de una ubicación ya guardada, se borran su precio y su diseño: es otro trabajo.
-  4. `Otro` no tiene dibujo, y lo escrito con `Otra…` se lista como “Fuera del dibujo” con su número.
-  5. Una ubicación agregada al editar queda siempre al final, para que las demás no cambien de número.
-* **Nota para separar producción:** aplicar las migraciones `001` a `015`.
+  1. Al eliminar una versión que seguía con el ponchador y sin archivo, deja de contar como espera.
+  2. Los números de versión no se reutilizan: si se elimina la v3, la siguiente es v4.
+  3. Al filtrar la bóveda por cliente, `Editar` y `Eliminar diseño` están dentro del diseño, no en cada tarjeta.
+* **Nota para separar producción:** aplicar las migraciones `001` a `016`.

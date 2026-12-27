@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BookImage, ImagePlus, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { BookImage, ImagePlus, Images, Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { BarraFiltros } from '@/components/barra-filtros'
@@ -16,6 +16,7 @@ import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { sinAcentos } from '@/lib/texto'
 import { FormularioFoto } from '@/pages/catalogo-fotos/formulario-foto'
+import { SubirVarias } from '@/pages/catalogo-fotos/subir-varias'
 import type { FotoCatalogo } from '@/types/database'
 
 export default function PaginaCatalogoFotos() {
@@ -24,6 +25,7 @@ export default function PaginaCatalogoFotos() {
   const catalogo = useCatalogoFotos()
   const [busqueda, setBusqueda] = useState('')
   const [formulario, setFormulario] = useState<'nueva' | FotoCatalogo | null>(null)
+  const [enLote, setEnLote] = useState(false)
   const [porEliminar, setPorEliminar] = useState<FotoCatalogo | null>(null)
 
   const eliminar = useMutation({
@@ -48,11 +50,18 @@ export default function PaginaCatalogoFotos() {
   const visibles = (catalogo.data ?? []).filter((f) => sinAcentos(`${f.nombre} ${f.tipo_producto}`).includes(buscado))
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
-  const botonNueva = (
-    <Button className="h-11" onClick={() => setFormulario('nueva')}>
-      <ImagePlus aria-hidden />
-      Agregar foto
-    </Button>
+  const botones = (
+    <>
+      <Button variant="outline" className="h-11 bg-card" aria-label="Subir varias fotos" onClick={() => setEnLote(true)}>
+        <Images aria-hidden />
+        <span className="max-sm:hidden">Subir varias fotos</span>
+        <span className="sm:hidden">Subir varias</span>
+      </Button>
+      <Button className="h-11" onClick={() => setFormulario('nueva')}>
+        <ImagePlus aria-hidden />
+        Agregar foto
+      </Button>
+    </>
   )
 
   let lista
@@ -64,7 +73,7 @@ export default function PaginaCatalogoFotos() {
     )
   } else if (catalogo.data.length === 0) {
     lista = (
-      <PantallaMensaje icono={BookImage} titulo="Todavía no hay fotos" acciones={botonNueva}>
+      <PantallaMensaje icono={BookImage} titulo="Todavía no hay fotos" acciones={botones}>
         Guarda aquí tus productos para reutilizar su foto en los pedidos.
       </PantallaMensaje>
     )
@@ -125,12 +134,13 @@ export default function PaginaCatalogoFotos() {
 
   return (
     <div className="space-y-3">
-      <EncabezadoPagina titulo="Catálogo" accion={botonNueva} />
+      <EncabezadoPagina titulo="Catálogo" accion={botones} />
       <BarraFiltros textoBusqueda="Nombre o producto" busqueda={busqueda} onBusqueda={setBusqueda} />
       {lista}
       {formulario && (
         <FormularioFoto foto={formulario === 'nueva' ? null : formulario} onCerrar={() => setFormulario(null)} />
       )}
+      {enLote && <SubirVarias onCerrar={() => setEnLote(false)} />}
       <ConfirmarEliminar
         nombre={porEliminar?.nombre ?? null}
         descripcion="Ya no se podrá elegir en pedidos nuevos. Los pedidos que la usan la conservan."

@@ -65,7 +65,8 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
         disenoId: u.diseno_id ?? '',
         ancho: u.ancho_solicitado === null ? '' : String(u.ancho_solicitado),
         alto: u.alto_solicitado === null ? '' : String(u.alto_solicitado),
-        unidad: u.unidad_medida ?? 'cm',
+        // Con medidas y sin unidad: se capturó cuando la única era cm.
+        unidad: u.unidad_medida ?? (u.ancho_solicitado !== null || u.alto_solicitado !== null ? 'cm' : 'mm'),
         instrucciones: u.instrucciones_especificas ?? '',
       })),
       // Pedidos de antes: tienen nombres, pero no dónde van. Se pide al editar.

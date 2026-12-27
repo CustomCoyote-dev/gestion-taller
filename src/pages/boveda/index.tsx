@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { BarraFiltros, opcionesDe } from '@/components/barra-filtros'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
+import { GaleriaDisenos, imagenDe } from '@/components/galeria-disenos'
 import { EncabezadoPagina, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { useMostrarMas } from '@/components/mostrar-mas'
@@ -131,6 +132,9 @@ export default function PaginaBoveda() {
         Cambia la búsqueda o los filtros.
       </PantallaMensaje>
     )
+  } else if (clienteId) {
+    // De un solo cliente basta la imagen: las acciones están al abrir cada uno.
+    lista = <GaleriaDisenos buscador={false} disenos={visibles} onElegir={setDetalleId} />
   } else {
     lista = (
       <>
@@ -147,7 +151,7 @@ export default function PaginaBoveda() {
                     onClick={() => setDetalleId(d.id)}
                   >
                     <Miniatura
-                      ruta={vigente?.vista_previa_path ?? d.imagen_referencia_path}
+                      ruta={imagenDe(d)}
                       alt=""
                       className="h-40 w-full"
                     />
@@ -242,7 +246,44 @@ export default function PaginaBoveda() {
           onCerrar={() => setFormulario(null)}
         />
       )}
-      {detalle && <DetalleDiseno key={detalle.id} diseno={detalle} onCerrar={() => setDetalleId(null)} />}
+      {detalle && (
+        <DetalleDiseno
+          key={detalle.id}
+          diseno={detalle}
+          onCerrar={() => setDetalleId(null)}
+          acciones={
+            !soloConsulta && (
+              <>
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => {
+                    // Uno u otro, nunca encimados.
+                    setDetalleId(null)
+                    setFormulario(detalle)
+                  }}
+                >
+                  <Pencil aria-hidden />
+                  Editar
+                </Button>
+                {esAdmin && (
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    onClick={() => {
+                      setDetalleId(null)
+                      setPorEliminar(detalle)
+                    }}
+                  >
+                    <Trash2 aria-hidden />
+                    Eliminar diseño
+                  </Button>
+                )}
+              </>
+            )
+          }
+        />
+      )}
       <ConfirmarEliminar
         nombre={porEliminar?.nombre_diseno ?? null}
         descripcion="Dejará de aparecer en la bóveda para todos. Sus versiones y archivos se conservan en la base de datos."

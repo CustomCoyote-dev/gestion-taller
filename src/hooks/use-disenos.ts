@@ -69,6 +69,7 @@ export function useDisenos() {
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
           .is('eliminado_en', null)
           .is('clientes.eliminado_en', null)
+          .is('versiones_diseno.eliminado_en', null)
           .order('nombre_diseno')
           .order('id')
           .range(desde, hasta)
@@ -87,6 +88,7 @@ export function useDiseno(id: string) {
         .select(DETALLE)
         .eq('id', id)
         .is('eliminado_en', null)
+        .is('versiones_diseno.eliminado_en', null)
         .abortSignal(signal)
         .maybeSingle()
       if (error) throw error
@@ -103,6 +105,7 @@ export function useVersiones(disenoId: string) {
         .from('versiones_diseno')
         .select('*, perfiles_usuarios(nombre_completo)')
         .eq('diseno_id', disenoId)
+        .is('eliminado_en', null)
         .order('numero_version', { ascending: false })
         .abortSignal(signal)
       if (error) throw error
@@ -136,5 +139,18 @@ export function useMarcarVigente() {
       return refrescar()
     },
     onError: (error) => toast.error(mensajeError(error)),
+  })
+}
+
+export function useEliminarVersion() {
+  const refrescar = useRefrescarBoveda()
+  return useMutation({
+    mutationFn: async (version: Pick<VersionDiseno, 'id' | 'numero_version'>) => {
+      const { error } = await supabase.rpc('eliminar_version_diseno', { p_version_id: version.id })
+      if (error) throw error
+    },
+    onSuccess: (_, version) => toast.success(`Se eliminó la versión ${version.numero_version}`),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: refrescar,
   })
 }

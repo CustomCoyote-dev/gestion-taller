@@ -11,7 +11,7 @@ export type TipoSucursal = 'tienda' | 'taller' | 'mixta'
 export type Rol = 'admin' | 'tienda' | 'encargado_taller' | 'operario'
 export type EstacionPrincipal = 'bordado' | 'laser' | 'vinil' | 'ambas' | 'todas' | 'ninguna'
 export type Servicio = 'bordado' | 'laser' | 'vinil'
-export type UnidadMedida = 'cm' | 'in'
+export type UnidadMedida = 'mm' | 'cm' | 'in'
 export type MetodoPagoSat = 'PUE' | 'PPD'
 export type EstadoPonchador = 'no_aplica' | 'por_enviar' | 'enviado' | 'recibido_por_revisar' | 'aprobado'
 export type Prioridad = 'baja' | 'normal' | 'alta' | 'urgente'
@@ -168,6 +168,8 @@ export type VersionDiseno = {
   notas_tecnicas: string | null
   subido_por: string | null
   creado_en: string
+  /** Solo versiones no vigentes. Se marca con la RPC `eliminar_version_diseno`. */
+  eliminado_en: string | null
 }
 
 export type Pedido = {
@@ -471,6 +473,10 @@ export type Database = {
     Views: { [_ in never]: never }
     Functions: {
       marcar_version_vigente: { Args: { p_version_id: string }; Returns: undefined }
+      /** admin y encargado. Borrado lógico de una versión no vigente. */
+      eliminar_version_diseno: { Args: { p_version_id: string }; Returns: undefined }
+      /** admin y encargado. Cuenta también las eliminadas, que conservan su número. */
+      siguiente_version_diseno: { Args: { p_diseno_id: string }; Returns: number }
       /** Pausa la partida y registra la alerta. El operario solo puede con las suyas. */
       reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
       /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */

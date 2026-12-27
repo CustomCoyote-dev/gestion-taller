@@ -104,7 +104,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `vista_previa_path` (TEXT — imagen de muestra; en láser muestra vista monocromática)
 * **Campos específicos de Bordado:**
   * `conteo_puntadas` (INT)
-  * `ancho_valor` (NUMERIC), `alto_valor` (NUMERIC), `unidad_medida` (TEXT CHECK: `cm` | `in`)
+  * `ancho_valor` (NUMERIC), `alto_valor` (NUMERIC), `unidad_medida` (TEXT CHECK: `mm` | `cm` | `in`, `mm` por defecto en la app)
   * `secuencia_hilos` (JSONB: arreglo ordenado de `[{orden, marca, codigo_hilo, nombre_color}]`)
   * `estado_ponchador` (TEXT DEFAULT `'no_aplica'` CHECK: `no_aplica` | `por_enviar` | `enviado` | `recibido_por_revisar` | `aprobado`)
   * `fecha_envio_ponchador` (TIMESTAMPTZ)
@@ -115,6 +115,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * **Integridad obligatoria en PostgreSQL:**
   * `UNIQUE (diseno_id, numero_version)`
   * Índice único parcial: `CREATE UNIQUE INDEX idx_version_vigente_unica ON versiones_diseno (diseno_id) WHERE es_vigente = true;`
+  * `eliminado_en` (TIMESTAMPTZ, borrado lógico; nunca en la vigente. Se marca con la RPC `eliminar_version_diseno`)
   * Función SQL/RPC `marcar_version_vigente(p_version_id UUID)` que desmarca la anterior y marca la nueva en una sola transacción atómica.
 
 ### 3.7 `pedidos` (Datos operativos del pedido — sin columnas de precios)
@@ -193,7 +194,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `ubicacion` (TEXT NOT NULL — *Pecho izquierdo, Espalda, Manga derecha, Frente gorra, Lateral termo*, etc.)
 * `diseno_id` (UUID, FK → `disenos_boveda.id` — diseño elegido, aunque aún no tenga versión de producción)
 * `version_diseno_id` (UUID, FK → `versiones_diseno.id` — versión vigente al levantar el pedido, si existía)
-* `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `cm` | `in`)
+* `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `mm` | `cm` | `in`)
 * `instrucciones_especificas` (TEXT — estabilizador/backing, rotación, distancia desde cuello)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
@@ -231,7 +232,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 
 ### Documento A: Hoja de Especificaciones y Presupuesto (Para el Cliente)
 * Encabezado con logo del taller, folio, fecha de emisión, fecha compromiso, cliente y dirección de entrega.
-* Detalle de partidas: foto del producto, descripción, tabla de tallas/cantidades (o lista de nombres), servicio, vista previa del logo con ubicación y medidas con unidad explícita (`cm`/`in`).
+* Detalle de partidas: foto del producto, descripción, tabla de tallas/cantidades (o lista de nombres), servicio, vista previa del logo con ubicación y medidas con unidad explícita (`mm`/`cm`/`in`).
 * Bloque económico: precio unitario, subtotal, IVA (si aplica), total, anticipo y saldo restante.
 * Aviso estándar obligatorio sobre variaciones menores de tono de hilo y naturaleza monocromática del grabado láser.
 * Zona de aprobación (firma/nombre/fecha o registro digital).

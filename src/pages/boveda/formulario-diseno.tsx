@@ -126,7 +126,7 @@ export function FormularioDiseno({
             )}
           </Campo>
 
-          <Campo etiqueta="Nombre del diseño" ayuda="Ejemplo: Logo principal pecho 9 cm - Camisa">
+          <Campo etiqueta="Nombre del diseño" ayuda="Ejemplo: Logo principal pecho 90 mm - Camisa">
             {(a) => (
               <Input
                 {...a}
@@ -175,6 +175,7 @@ export function FormularioDiseno({
                 ? `Sube la imagen o el PDF que te dio el cliente. ${AVISO_SOLO_TALLER}`
                 : 'Las imágenes se reducen automáticamente antes de subir.'
             }
+            archivo={referencia}
             onElegir={setReferencia}
           />
 

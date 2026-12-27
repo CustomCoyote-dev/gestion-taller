@@ -1,0 +1,82 @@
+import { Check } from 'lucide-react'
+import { useState } from 'react'
+import { Miniatura } from '@/components/miniatura'
+import { useMostrarMas } from '@/components/mostrar-mas'
+import { Input } from '@/components/ui/input'
+import type { DisenoConDetalle } from '@/hooks/use-disenos'
+import { sinAcentos } from '@/lib/texto'
+import { cn } from '@/lib/utils'
+
+/** Con más de estos, conviene buscar por nombre. */
+const MUCHOS = 8
+
+/** La imagen que mejor lo identifica: cómo queda, o lo que mandó el cliente. */
+export function imagenDe(d: DisenoConDetalle): string | null {
+  return d.versiones_diseno.find((v) => v.es_vigente)?.vista_previa_path ?? d.imagen_referencia_path
+}
+
+/** Los diseños de un cliente, para reconocerlos por su imagen. */
+export function GaleriaDisenos({
+  disenos,
+  elegido,
+  buscador = true,
+  deshabilitada = false,
+  onElegir,
+}: {
+  disenos: DisenoConDetalle[]
+  /** Id marcado. Sin definir: tocar uno lo abre, no lo selecciona. */
+  elegido?: string
+  buscador?: boolean
+  deshabilitada?: boolean
+  onElegir: (id: string) => void
+}) {
+  const [busqueda, setBusqueda] = useState('')
+  const visibles = disenos.filter((d) => sinAcentos(d.nombre_diseno).includes(sinAcentos(busqueda.trim())))
+  const { mostrados, boton } = useMostrarMas(visibles)
+
+  return (
+    <div className="space-y-3">
+      {buscador && disenos.length > MUCHOS && (
+        <Input
+          type="search"
+          aria-label="Buscar diseño por nombre"
+          placeholder="Buscar por nombre"
+          className="h-11"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          // Dentro de un formulario, Enter lo enviaría.
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+        />
+      )}
+      {visibles.length === 0 && <p className="text-sm text-muted-foreground">Ningún diseño se llama así.</p>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {mostrados.map((d) => {
+          const activo = d.id === elegido
+          return (
+            <li key={d.id} className="min-w-0">
+              <button
+                type="button"
+                disabled={deshabilitada}
+                aria-pressed={elegido === undefined ? undefined : activo}
+                className={cn(
+                  'relative flex size-full flex-col gap-2 rounded-lg border bg-card p-2 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                  activo && 'border-primary ring-1 ring-primary',
+                )}
+                onClick={() => onElegir(d.id)}
+              >
+                <Miniatura ruta={imagenDe(d)} alt="" className="aspect-square w-full border-0" />
+                <span className="min-w-0 break-words">{d.nombre_diseno}</span>
+                {activo && (
+                  <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-4" aria-hidden />
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {boton}
+    </div>
+  )
+}

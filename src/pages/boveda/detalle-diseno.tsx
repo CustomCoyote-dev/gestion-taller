@@ -1,6 +1,7 @@
-import { ChevronDown, CircleCheck, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDown, CircleCheck, Trash2, Upload } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { BotonDescargar } from '@/components/boton-descargar'
+import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
@@ -8,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
-import { useMarcarVigente, useVersiones, type DisenoConDetalle, type VersionConAutor } from '@/hooks/use-disenos'
+import { useEliminarVersion, useMarcarVigente, useVersiones, type DisenoConDetalle, type VersionConAutor } from '@/hooks/use-disenos'
 import { extensionDe } from '@/lib/archivos'
 import { ETIQUETA_PONCHADOR, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { textoMedidas } from '@/lib/medidas'
@@ -17,12 +18,23 @@ import { FormularioVersion } from '@/pages/boveda/formulario-version'
 import { leerParametros } from '@/pages/boveda/parametros'
 import type { Servicio } from '@/types/database'
 
-export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; onCerrar: () => void }) {
+export function DetalleDiseno({
+  diseno,
+  acciones,
+  onCerrar,
+}: {
+  diseno: DisenoConDetalle
+  /** Botones para el diseño completo (editar, eliminar). */
+  acciones?: ReactNode
+  onCerrar: () => void
+}) {
   const { rol } = usePerfil()
   const soloVigente = rol === 'operario'
   const puedeVersionar = rol === 'admin' || rol === 'encargado_taller'
   const versiones = useVersiones(diseno.id)
   const marcar = useMarcarVigente()
+  const eliminar = useEliminarVersion()
+  const [porEliminar, setPorEliminar] = useState<VersionConAutor | null>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const referencia = diseno.imagen_referencia_path
@@ -49,7 +61,8 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
               version={v}
               servicio={diseno.tipo_servicio}
               onMarcar={puedeVersionar && !v.es_vigente ? () => marcar.mutate(v) : undefined}
-              marcando={marcar.isPending}
+              onEliminar={puedeVersionar && !v.es_vigente ? () => setPorEliminar(v) : undefined}
+              ocupada={marcar.isPending || eliminar.isPending}
             />
           </li>
         ))}
@@ -75,6 +88,7 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
               <Miniatura ruta={referencia} alt={`Referencia de ${diseno.nombre_diseno}`} className="size-24 shrink-0" />
               <div className="min-w-0 flex-1 basis-48 space-y-2">
                 <p className="text-sm font-medium">Referencia del cliente</p>
+                <div className="flex flex-wrap items-center gap-2">
                 {referencia ? (
                   <BotonDescargar
                     ruta={referencia}
@@ -87,6 +101,8 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
                     {soloVigente ? 'Sin referencia.' : 'Agrégala con “Editar”.'}
                   </p>
                 )}
+                {acciones}
+                </div>
               </div>
             </div>
 
@@ -106,6 +122,12 @@ export function DetalleDiseno({ diseno, onCerrar }: { diseno: DisenoConDetalle; 
               </p>
             )}
             {historial}
+            <ConfirmarEliminar
+              nombre={porEliminar && `la versión ${porEliminar.numero_version}`}
+              descripcion="Dejará de aparecer en el historial. Los pedidos que se hicieron con ella no cambian."
+              onCerrar={() => setPorEliminar(null)}
+              onConfirmar={() => porEliminar && eliminar.mutate(porEliminar)}
+            />
           </>
         )}
       </DialogContent>
@@ -117,13 +139,16 @@ function FilaVersion({
   version: v,
   servicio,
   onMarcar,
-  marcando,
+  onEliminar,
+  ocupada,
 }: {
   version: VersionConAutor
   servicio: Servicio
   /** Sin definir: ya es la vigente o el rol no puede cambiarla. */
   onMarcar?: () => void
-  marcando: boolean
+  /** Sin definir: es la vigente o el rol no puede eliminarla. */
+  onEliminar?: () => void
+  ocupada: boolean
 }) {
   const { rol } = usePerfil()
   const medidas = textoMedidas(v.ancho_valor, v.alto_valor, v.unidad_medida)
@@ -202,9 +227,21 @@ function FilaVersion({
             </BotonDescargar>
           )}
           {onMarcar && (
-            <Button variant="outline" className="h-11" disabled={marcando} onClick={onMarcar}>
+            <Button variant="outline" className="h-11" disabled={ocupada} onClick={onMarcar}>
               <CircleCheck aria-hidden />
               Hacer vigente
+            </Button>
+          )}
+          {onEliminar && (
+            <Button
+              variant="outline"
+              className="h-11"
+              aria-label={`Eliminar la versión ${v.numero_version}`}
+              disabled={ocupada}
+              onClick={onEliminar}
+            >
+              <Trash2 aria-hidden />
+              Eliminar
             </Button>
           )}
         </div>
