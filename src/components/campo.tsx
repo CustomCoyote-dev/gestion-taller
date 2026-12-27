@@ -4,10 +4,13 @@ import { Label } from '@/components/ui/label'
 /** Etiqueta + control + ayuda, enlazados para lectores de pantalla. */
 export function Campo({
   etiqueta,
+  marca,
   ayuda,
   children,
 }: {
   etiqueta: string
+  /** Dibujo antes de la etiqueta, por ejemplo el número de una ubicación. */
+  marca?: ReactNode
   ayuda?: string
   children: (atributos: { id: string; 'aria-describedby'?: string }) => ReactNode
 }) {
@@ -15,7 +18,10 @@ export function Campo({
   const idAyuda = `${id}-ayuda`
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{etiqueta}</Label>
+      <Label htmlFor={id}>
+        {marca}
+        {etiqueta}
+      </Label>
       {children({ id, 'aria-describedby': ayuda ? idAyuda : undefined })}
       {ayuda && (
         <p id={idAyuda} className="text-sm text-muted-foreground">

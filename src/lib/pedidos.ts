@@ -40,9 +40,9 @@ export const admiteEtiqueta = (tipo: string) => !['Termo', 'Llavero', 'Destapado
 
 const UBICACIONES_SUGERIDAS: Record<Exclude<TipoProducto, 'Otro'>, string[]> = {
   Gorra: ['Frente', 'Lateral izquierdo', 'Lateral derecho', 'Trasera', 'Visera'],
-  Camisa: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello'],
+  Camisa: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha'],
   Playera: ['Pecho izquierdo', 'Pecho derecho', 'Pecho centro', 'Espalda', 'Manga izquierda', 'Manga derecha'],
-  'Playera polo': ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello'],
+  'Playera polo': ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha'],
   Chaleco: ['Pecho izquierdo', 'Pecho derecho', 'Espalda'],
   Chamarra: ['Pecho izquierdo', 'Pecho derecho', 'Espalda', 'Manga izquierda', 'Manga derecha'],
   Termo: ['Frente', 'Reverso', 'Lateral', 'Tapa', '360° (alrededor)'],
@@ -315,8 +315,10 @@ export function totalNombresDe(p: ConNombres): number {
 export type ConceptoUbicacion = {
   id: string
   etiqueta: string
-  /** Por qué puede quedar sin precio. Sin esto, hay que escribirlo. */
-  opcional?: string
+  /** Para el botón “+ Cobrar …”. */
+  corta: string
+  /** Aclaración junto al precio. */
+  ayuda?: string
 }
 
 /** Lo que se cotiza de un producto. */
@@ -363,21 +365,25 @@ export function conceptosDe(
   ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string; diseno?: string }[],
 ): ConceptoUbicacion[] {
   const incluido = bordadoIncluido(tipo, origen, ubicaciones)
-  return ubicaciones
-    .filter((u) => u.tipo !== 'nombres')
-    .map((u) => {
-      const detalle = u.tipo === 'etiqueta' ? 'etiqueta cosida' : u.diseno
-      return {
-        id: u.id,
-        etiqueta: detalle ? `${u.ubicacion.trim()}: ${detalle}` : u.ubicacion.trim(),
-        opcional:
-          u.tipo === 'etiqueta'
-            ? 'Vacío si va incluida.'
-            : u.id === incluido
-              ? 'Incluido en la gorra. Escribe solo si cobras algo extra.'
-              : undefined,
-      }
-    })
+  const cobrables = ubicaciones.map((u, i) => ({ ...u, numero: i + 1 })).filter((u) => u.tipo !== 'nombres')
+  const cortaDe = (u: (typeof cobrables)[number]) => (u.tipo === 'etiqueta' ? 'Etiqueta' : u.ubicacion.trim())
+  return cobrables.map((u) => {
+    const detalle = u.tipo === 'etiqueta' ? 'etiqueta cosida' : u.diseno
+    const etiqueta = detalle ? `${u.ubicacion.trim()}: ${detalle}` : u.ubicacion.trim()
+    const corta = cortaDe(u)
+    return {
+      id: u.id,
+      etiqueta,
+      // Dos en el mismo lugar, o dos etiquetas: con su número para distinguirlas.
+      corta: cobrables.filter((x) => cortaDe(x) === corta).length > 1 ? `${corta} (ubicación ${u.numero})` : corta,
+      ayuda:
+        u.tipo === 'etiqueta'
+          ? 'Por pieza.'
+          : u.id === incluido
+            ? 'Incluido en la gorra. Escribe solo si cobras algo extra.'
+            : undefined,
+    }
+  })
 }
 
 const montoONulo = (texto: string | undefined) => (texto ? redondear(aNumero(texto)) : null)

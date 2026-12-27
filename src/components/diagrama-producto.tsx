@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react'
+import { FORMA_ETIQUETA, tonoUbicacion } from '@/lib/colores-ubicacion'
 import { ETIQUETA_UBICACION } from '@/lib/etiquetas'
 import { cn } from '@/lib/utils'
 import type { TipoUbicacion } from '@/types/database'
@@ -18,12 +19,7 @@ const ANCHO = 360
 const TINTA = '#1f2937'
 const TENUE = '#6b7280'
 
-/** Forma y color distintos: también se distinguen en blanco y negro. */
-const TONO: Record<TipoUbicacion, { fuerte: string; suave: string }> = {
-  diseno: { fuerte: '#1d4ed8', suave: '#dbeafe' },
-  nombres: { fuerte: '#047857', suave: '#d1fae5' },
-  etiqueta: { fuerte: '#b45309', suave: '#fde68a' },
-}
+const TIPOS: TipoUbicacion[] = ['diseno', 'nombres', 'etiqueta']
 
 /** `d`: área que se toca. `x`, `y`: dónde va el número. Medidas dentro de su vista. */
 type Zona = { nombre: string; d: string; x: number; y: number }
@@ -167,7 +163,6 @@ function prenda({ manga, cuello, abertura, detalles }: Corte, nombres: string[])
           { nombre: 'Manga izquierda', d: m.reflejo, x: 180 - m.x, y: m.y },
         ]
       : []),
-    { nombre: 'Cuello', d: caja(62, 8, 56, 34), x: 90, y: 24 },
   ]
   return {
     alto: 204,
@@ -260,9 +255,9 @@ const dosCaras = (dibujo: ReactNode, d: string, y: number): Dibujo => ({
 
 const DIBUJOS: Record<string, Dibujo> = {
   Gorra: GORRA,
-  Camisa: prenda({ manga: 'larga', cuello: true, abertura: 160, detalles: BOTONES }, [...PECHOS, ...MANGAS, 'Cuello']),
+  Camisa: prenda({ manga: 'larga', cuello: true, abertura: 160, detalles: BOTONES }, [...PECHOS, ...MANGAS]),
   Playera: prenda({ manga: 'corta' }, [...PECHOS, ...MANGAS, 'Pecho centro']),
-  'Playera polo': prenda({ manga: 'corta', cuello: true, abertura: 72 }, [...PECHOS, ...MANGAS, 'Cuello']),
+  'Playera polo': prenda({ manga: 'corta', cuello: true, abertura: 72 }, [...PECHOS, ...MANGAS]),
   Chamarra: prenda(
     {
       manga: 'larga',
@@ -326,18 +321,33 @@ export function fueraDelDibujo(tipo: string, ubicaciones: UbicacionDibujada[]): 
   return fuera.length > 0 ? `Fuera del dibujo: ${fuera.join(' · ')}` : null
 }
 
-/** Número de una ubicación, con la forma de lo que lleva. Centrado en su origen. */
+/** El color dice qué número es, y la forma, lo que lleva. Sin número (la leyenda), solo la forma. */
 function Numero({ tipo, children }: { tipo: TipoUbicacion; children?: number }) {
-  const estilo = { fill: TONO[tipo].fuerte, stroke: '#ffffff', strokeWidth: 1.5 }
+  const estilo = { fill: children ? tonoUbicacion(children).fuerte : TINTA, stroke: '#ffffff', strokeWidth: 1.5 }
   return (
     <>
       {tipo === 'diseno' && <circle r={11.5} {...estilo} />}
       {tipo === 'nombres' && <rect x={-11} y={-11} width={22} height={22} rx={3} {...estilo} />}
-      {tipo === 'etiqueta' && <path d="M-13 -11H7L16 0L7 11H-13z" {...estilo} />}
+      {tipo === 'etiqueta' && <path d={FORMA_ETIQUETA} {...estilo} />}
       <text y={4.8} textAnchor="middle" fontSize={14} fontWeight={700} fill="#ffffff">
         {children}
       </text>
     </>
+  )
+}
+
+/** El mismo número del dibujo, para ponerlo junto al título de su ubicación. */
+export function NumeroUbicacion({ numero, tipo, className }: { numero: number; tipo: TipoUbicacion; className?: string }) {
+  return (
+    <svg
+      viewBox="-15 -13 32 26"
+      className={cn('inline-block h-6 w-7 shrink-0', className)}
+      fontFamily="Arial, Helvetica, sans-serif"
+      role="img"
+      aria-label={`Ubicación ${numero}`}
+    >
+      <Numero tipo={tipo}>{numero}</Numero>
+    </svg>
   )
 }
 
@@ -359,7 +369,7 @@ export function DibujoProducto({
   const dibujo = DIBUJOS[tipo]
   if (!dibujo) return null
   const numeradas = ubicaciones.map((u, i) => ({ ...u, numero: i + 1 }))
-  const tipos = (Object.keys(TONO) as TipoUbicacion[]).filter((t) => ubicaciones.some((u) => u.tipo === t))
+  const tipos = TIPOS.filter((t) => ubicaciones.some((u) => u.tipo === t))
   const alto = dibujo.alto + (dibujo.conLados ? 46 : 26)
 
   return (
@@ -406,7 +416,7 @@ export function DibujoProducto({
               const aqui = numeradas.filter((u) => igual(u.ubicacion, z.nombre))
               if (aqui.length === 0 && !onTocar) return null
               const deActiva = aqui.find((u) => u.id === activa)
-              const tono = aqui.length > 0 ? TONO[(deActiva ?? aqui[0]).tipo] : null
+              const tono = aqui.length > 0 ? tonoUbicacion((deActiva ?? aqui[0]).numero) : null
               return (
                 <g
                   key={z.nombre}
@@ -523,10 +533,7 @@ export function DiagramaInteractivo({
               )}
               onClick={() => onActivar(u.id)}
             >
-              <svg viewBox="-15 -13 32 26" className="h-6 w-7 shrink-0" fontFamily="Arial, Helvetica, sans-serif" aria-hidden>
-                <Numero tipo={u.tipo}>{i + 1}</Numero>
-              </svg>
-              <span className="sr-only">Ubicación {i + 1}:</span>
+              <NumeroUbicacion numero={i + 1} tipo={u.tipo} />
               <span className="min-w-0 break-words">{u.ubicacion.trim() || 'Sin elegir'}</span>
             </button>
           ))}

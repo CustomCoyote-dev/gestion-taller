@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Campo } from '@/components/campo'
 import { CamposMedidas } from '@/components/campos-medidas'
+import { NumeroUbicacion } from '@/components/diagrama-producto'
 import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,7 +31,14 @@ export function CampoUbicacion({
   return (
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
-        <Campo etiqueta={`Ubicación ${numero}`}>
+        <Campo
+          etiqueta={`Ubicación ${numero}`}
+          marca={
+            <span aria-hidden>
+              <NumeroUbicacion numero={numero} tipo={u.tipo} className="block" />
+            </span>
+          }
+        >
           {(a) => (
             <ListaUbicaciones
               {...a}
@@ -47,7 +55,7 @@ export function CampoUbicacion({
         <Button
           type="button"
           variant="outline"
-          className="mt-5.5 size-11 text-destructive"
+          className="mt-8 size-11 text-destructive"
           aria-label={`Quitar ubicación ${numero}`}
           onClick={onQuitar}
         >
@@ -163,7 +171,7 @@ export function BotonAgregarUbicacion({ onAgregar }: { onAgregar: () => void }) 
 }
 
 const INSTRUCCIONES: Record<TipoUbicacion, { etiqueta: string; ejemplo: string }> = {
-  diseno: { etiqueta: 'Instrucciones específicas', ejemplo: 'Estabilizador, rotación, distancia desde el cuello…' },
+  diseno: { etiqueta: 'Instrucciones específicas', ejemplo: 'Ej. Centrado, a 10 cm del hombro' },
   nombres: { etiqueta: 'Tipo de letra y color de hilo', ejemplo: 'Ej. Letra de molde, hilo blanco' },
   etiqueta: { etiqueta: 'Cómo es la etiqueta y cómo se cose', ejemplo: 'Ej. Tejida negra, cosida por los cuatro lados con hilo negro' },
 }

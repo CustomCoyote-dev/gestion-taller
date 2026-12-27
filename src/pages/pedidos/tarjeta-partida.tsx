@@ -1,5 +1,5 @@
 import { BotonDescargar } from '@/components/boton-descargar'
-import { DiagramaProducto } from '@/components/diagrama-producto'
+import { DiagramaProducto, NumeroUbicacion } from '@/components/diagrama-producto'
 import { InsigniaEtiqueta, InsigniaNombres, SemaforoDual } from '@/components/insignias-pedido'
 import { ListaNombres } from '@/components/lista-nombres'
 import { NombreColor } from '@/components/muestra-color'
@@ -167,9 +167,12 @@ function Ubicacion({
         />
       )}
       <div className="min-w-0 flex-1 basis-40 space-y-2 text-sm">
-        <h4 className="font-medium break-words">
-          {numero}. {u.ubicacion}
-          {u.tipo === 'nombres' && ': nombres'}
+        <h4 className="flex items-start gap-2 font-medium">
+          <NumeroUbicacion numero={numero} tipo={u.tipo} className="-mt-0.5" />
+          <span className="min-w-0 break-words">
+            {u.ubicacion}
+            {u.tipo === 'nombres' && ': nombres'}
+          </span>
         </h4>
         {u.tipo === 'etiqueta' && <InsigniaEtiqueta />}
         {(u.ancho_solicitado !== null || u.alto_solicitado !== null) && (

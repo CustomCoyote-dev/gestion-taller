@@ -50,8 +50,8 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
   const f = pedido.pedidos_financiero
   const sinPrecios = !f || pedido.partidas_pedido.some((p) => !p.partidas_precios)
   const cancelado = pedido.estado_general === 'cancelado'
-  // Un bordado que se agregó después de cotizar.
-  const porCotizar = pedido.partidas_pedido.flatMap((p) => {
+  // Puede ser a propósito, o un bordado que se agregó después de cotizar: se informa sin alarmar.
+  const sinCobro = pedido.partidas_pedido.flatMap((p) => {
     if (p.partidas_precios?.precio_prenda == null) return []
     const incluido = bordadoIncluido(p.tipo_producto, p.origen_mercancia, p.ubicaciones_partida)
     return p.ubicaciones_partida
@@ -94,10 +94,8 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
             Todavía no se capturan los precios.{!cobra && ' Lo hace Tienda o un Administrador.'}
           </p>
         )}
-        {porCotizar.length > 0 && !cancelado && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm break-words text-amber-900">
-            Sin precio: {porCotizar.join('; ')}.
-          </p>
+        {sinCobro.length > 0 && !cancelado && (
+          <p className="text-sm break-words text-muted-foreground">Sin cobro aparte: {sinCobro.join('; ')}.</p>
         )}
         {/* Se monta solo para quien puede leer la tabla: al encargado se la bloquea el RLS. */}
         {cobra && <ListaPagos pedido={pedido} />}

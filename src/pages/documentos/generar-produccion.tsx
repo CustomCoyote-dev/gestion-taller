@@ -1,4 +1,3 @@
-import { pdf } from '@react-pdf/renderer'
 import QRCode from 'qrcode'
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
 import { nombreCliente } from '@/hooks/use-clientes'
@@ -12,6 +11,7 @@ import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import { leerParametros } from '@/pages/boveda/parametros'
 import type { Documento } from '@/pages/documentos/botones'
+import { crearPdf } from '@/pages/documentos/comun'
 import { desglosar, imprimible, type DatosProduccion } from '@/pages/documentos/datos'
 import { HojaProduccion } from '@/pages/documentos/hoja-produccion'
 import { crearCargador } from '@/pages/documentos/imagenes'
@@ -203,7 +203,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
   }
 
   return {
-    archivo: await pdf(<HojaProduccion datos={imprimible(datos)} />).toBlob(),
+    archivo: await crearPdf((hoja) => <HojaProduccion datos={imprimible(datos)} {...hoja} />),
     nombre: `${pedido.folio} - Hoja de produccion v${pedido.version_orden}.pdf`,
     imagenesFaltantes: faltantes(),
   }

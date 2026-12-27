@@ -2,7 +2,7 @@ import { ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { BotonDescargar } from '@/components/boton-descargar'
-import { DiagramaProducto } from '@/components/diagrama-producto'
+import { DiagramaProducto, NumeroUbicacion } from '@/components/diagrama-producto'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaCompromiso, InsigniaEtiqueta, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
@@ -259,9 +259,12 @@ function Ubicacion({
   return (
     <Card className="gap-4 p-4">
       <div>
-        <h3 className="text-2xl font-bold break-words">
-          {numero}. {u.ubicacion}
-          {esNombres && ': nombres'}
+        <h3 className="flex items-start gap-2 text-2xl font-bold">
+          <NumeroUbicacion numero={numero} tipo={u.tipo} className="mt-0.5 h-8 w-9" />
+          <span className="min-w-0 break-words">
+            {u.ubicacion}
+            {esNombres && ': nombres'}
+          </span>
         </h3>
         {u.tipo === 'etiqueta' && <InsigniaEtiqueta className="my-2 px-3 py-1.5 text-lg [&>svg]:size-5!" />}
         {medidas ? (

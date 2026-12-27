@@ -39,7 +39,7 @@
 - [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente (`trg_candado_nombres`) y el precio se suma por partes (`ubicaciones_precios`, `guardar_precios`, `013` y `014`) — **APROBADO**
 - [x] **Ajuste 2L (Etiqueta cosida y diagramas técnicos SVG/PNG):** Tercer tipo `etiqueta` (`015`), diagrama interactivo/lectura y conversión PNG en ambos PDFs (`ff6dd8d`) — **APROBADO**
 - [x] **Ajuste 2M (Bóveda Pro, `mm`, Madeira y Catálogo en Lote):** Migración `016` (`mm` predeterminado + borrado lógico en `versiones_diseno`), mini-galería en cuadrícula por cliente, fix `"Elegir archivo"`, lectura `.DST` (exacta) / `.EMB` (mejor esfuerzo), hilos Madeira (4 dígitos + paleta de 24 colores) y subida múltiple en `/catalogo-fotos` — *entregado, pendiente de revisión de Antigravity*
-- [ ] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs
+- [x] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs — *entregado, pendiente de revisión de Antigravity*
 - [ ] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
@@ -161,3 +161,17 @@
   2. Los números de versión no se reutilizan: si se elimina la v3, la siguiente es v4.
   3. Al filtrar la bóveda por cliente, `Editar` y `Eliminar diseño` están dentro del diseño, no en cada tarjeta.
 * **Nota para separar producción:** aplicar las migraciones `001` a `016`.
+
+### Entrega del Ajuste 2N (Claude, 2026-12-26) — PENDIENTE DE REVISIÓN
+
+* **Sin migraciones.**
+* **Presupuesto (Paso 4 y `Editar precios`):** solo se ve el precio de la prenda. Cada ubicación, `Nombres`, `Etiqueta` y `Ponchado` se agregan con `+ Cobrar …` y se quitan con `×`. Lo que ya tenía precio aparece desplegado.
+* **Diagramas:** sin `Cuello` en dibujos ni listas; un pedido viejo que lo tenga lo muestra en “Fuera del dibujo” y se puede seguir editando. El color ahora indica el número (1 azul, 2 verde, 3 naranja, 4 morado, 5 rosa, 6 turquesa; `src/lib/colores-ubicacion.ts`) y la forma, si es Diseño, Nombres o Etiqueta.
+* **Mismo número junto al título** en Paso 3, editor, pedido, Modo Taller y ambos PDFs.
+* **Hoja de Producción:** arriba de cada producto, la cantidad en grande, la marca y la tabla de colores y tallas. La palabra “estabilizador” ya no aparece en la app.
+* **Paginación:** el título de una tabla nunca se separa de sus primeros renglones; en la hoja del cliente, totales, aviso y firma van juntos. Si apretar un poco tablas e imágenes ahorra una hoja, se usa esa versión.
+* **Verificado:** `npm run build` sin errores. En Chromium a 360 y 1280 px contra `taller-pruebas`: presupuesto nuevo y guardado, 7 ubicaciones en una gorra, camisa con `Cuello` antiguo y ambos PDFs de tres pedidos revisados hoja por hoja (26 nombres en dos productos, lista incompleta y pedido corto). Datos temporales borrados.
+* **Decisiones por validar:**
+  1. De la ubicación 7 en adelante el número va en gris, para no repetir un color.
+  2. El aviso amarillo “Sin precio” pasó a una línea discreta, “Sin cobro aparte: …”: no cobrar una ubicación ahora es una elección normal.
+  3. En la Hoja de Producción, una lista de hasta 10 nombres no se parte: si no cabe, pasa completa a la hoja siguiente.

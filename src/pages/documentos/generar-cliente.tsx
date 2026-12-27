@@ -1,4 +1,3 @@
-import { pdf } from '@react-pdf/renderer'
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
 import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
@@ -8,6 +7,7 @@ import { tasaIvaDe } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import type { DocumentoCliente } from '@/pages/documentos/botones'
+import { crearPdf } from '@/pages/documentos/comun'
 import { desglosar, imprimible, type DatosCliente } from '@/pages/documentos/datos'
 import { HojaCliente } from '@/pages/documentos/hoja-cliente'
 import { crearCargador } from '@/pages/documentos/imagenes'
@@ -163,7 +163,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
   }
 
   return {
-    archivo: await pdf(<HojaCliente datos={imprimible(datos)} />).toBlob(),
+    archivo: await crearPdf((hoja) => <HojaCliente datos={imprimible(datos)} {...hoja} />),
     nombre: `${pedido.folio} - Especificaciones y presupuesto.pdf`,
     imagenesFaltantes: faltantes(),
     datos,
