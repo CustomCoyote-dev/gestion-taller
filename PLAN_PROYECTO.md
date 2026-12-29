@@ -254,3 +254,9 @@
 * **Por qué:** un cliente suele tardar en volver a pedir, así que los recientes no ayudaban. Sustituye a “Clientes recientes” de 2F.
 * **Paso Cliente:** la lista está cerrada hasta tocar `Buscar cliente`; entonces muestra a todos de la A a la Z y se filtra al escribir. Al final de la barra, un botón cuadrado cambia el orden: A–Z, Z–A o registrados más recientes.
 * **Verificado:** `npm run build` sin errores y Chromium a 360 y 1280 px. Sin migraciones. Datos temporales borrados.
+
+### Cierre de los Ajustes 2M a 2T (Claude, 2026-12-28) — PENDIENTE DE REVISIÓN
+
+* **Documento para revisarlos juntos:** `ENTREGA_AJUSTES_2M_2T.md` (commits, decisiones por validar, límites y pruebas pendientes).
+* **Atención en 2R:** a petición de Nelson, reemplaza dos reglas ya aprobadas: el candado de fecha de la `010` y que el operario viera solo lo asignado.
+* **`REGLAS_DEL_SISTEMA.md` puesto al día:** servicio `vinil`, tipo de ubicación, guía del operario y sin estabilizador.

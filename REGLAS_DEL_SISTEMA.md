@@ -92,7 +92,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 ### 3.5 `disenos_boveda` (Bóveda Central de Logos — hija de `clientes`)
 * `id`, `cliente_id` (UUID, FK → `clientes.id`)
 * `nombre_diseno` (TEXT NOT NULL — ej. *"Logo Principal Pecho 9cm - Camisa"*)
-* `tipo_servicio` (TEXT NOT NULL CHECK: `bordado` | `laser`)
+* `tipo_servicio` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
 * `imagen_referencia_path` (TEXT — ruta en bucket privado `taller-archivos`)
 * `tags` (TEXT[] — agrupan por tema; se renombran con la RPC `cambiar_tag`)
 * `creado_en`, `eliminado_en`
@@ -164,8 +164,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 ### 3.10 `partidas_pedido` (Productos dentro de un pedido — sin columnas de precios)
 * `id`, `pedido_id` (UUID, FK → `pedidos.id`)
 * `tipo_producto` (TEXT NOT NULL — *Gorra, Camisa, Chamarra, Termo, Llavero, Destapador, Otro*)
-* `servicio` (TEXT NOT NULL CHECK: `bordado` | `laser`)
-* `estacion_asignada` (TEXT NOT NULL CHECK: `bordado` | `laser`)
+* `servicio` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
+* `estacion_asignada` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
 * `descripcion_producto` (TEXT — color, marca, modelo, notas)
 * `foto_producto_path` (TEXT — ruta en Storage privado)
 * `matriz_tallas_colores` (JSONB — ej. `[{"color": "Azul Marino", "XS": 0, "S": 2, "M": 5, "L": 3, "XL": 0}]` o `{"cantidad_unica": 30}`)
@@ -195,10 +195,11 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 ### 3.12 `ubicaciones_partida` (hija de `partidas_pedido`)
 * `id`, `partida_id` (UUID, FK → `partidas_pedido.id` ON DELETE CASCADE)
 * `ubicacion` (TEXT NOT NULL — *Pecho izquierdo, Espalda, Manga derecha, Frente gorra, Lateral termo*, etc.)
-* `diseno_id` (UUID, FK → `disenos_boveda.id` — diseño elegido, aunque aún no tenga versión de producción)
+* `tipo` (TEXT CHECK: `diseno` | `nombres` | `etiqueta`)
+* `diseno_id` (UUID, FK → `disenos_boveda.id` — diseño elegido, aunque aún no tenga versión de producción; del cliente del pedido o del taller)
 * `version_diseno_id` (UUID, FK → `versiones_diseno.id` — versión vigente al levantar el pedido, si existía)
 * `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `mm` | `cm` | `in`)
-* `instrucciones_especificas` (TEXT — estabilizador/backing, rotación, distancia desde cuello)
+* `instrucciones_especificas` (TEXT — rotación, distancia desde cuello)
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
@@ -248,7 +249,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * **Control de vigencia:** Fecha/hora de impresión + `ultima_modificacion_en` + `v{version_orden}`.
 * Responsable asignado, desglose de tallas/colores, origen de mercancía y notas de recepción.
 * Foto del producto + vista previa del logo + ubicación y medidas exactas.
-* *Bordado:* Nombre exacto del `.EMB` vigente, puntadas, tabla numerada de secuencia de hilos y estabilizador.
+* *Bordado:* Nombre exacto del `.EMB` vigente, puntadas y tabla numerada de secuencia de hilos.
 * *Láser:* Nombre exacto del vector vigente y perfil/parámetros de máquina.
 * Casillas físicas: `[ ] Primera pieza verificada`, `[ ] Producción completa`, `[ ] Limpieza/CC`, `[ ] Contado y empacado`.
 
@@ -269,7 +270,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * **Pantallas principales:**
   1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
   2. **Pizarrón Digital (Rol Encargado de Taller):** Vista **Lista agrupada por fecha** (*Vencidos / Hoy / Mañana / Próximos*) + **Vista Calendario** (con aviso fijo de vencidos), tarjetas limpias (folio, cliente, fecha, servicio, 2 semáforos) que abren un solo panel de acciones al tocarlas.
-  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), pedidos completos que cada quien toma del Pizarrón, foto, medidas, hilos/láser/vinil, descarga de archivo vigente, casilla *Primera pieza verificada* y botones `Iniciar` | `Pausar/Problema` | `Terminar`. Cero precios.
+  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), pedidos completos que cada quien toma del Pizarrón, guía por producto (contar piezas, un bordado a la vez con su imagen, medidas, hilos y archivo vigente, *Primera pieza verificada* y nombres uno por uno), `Reportar problema` y `Terminar trabajo`. Cero precios.
   4. **Bóveda de Logos por Cliente:** Carpetas por cliente, vista por tags o todos juntos. Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
 
 ---
