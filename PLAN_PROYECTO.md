@@ -382,7 +382,7 @@
   * 97 pruebas de permisos en transacción revertida, antes y después de aplicar. Tras subir versiones y capturar códigos, `operario` sigue leyendo 0 filas de las 9 tablas protegidas.
   * Chromium a 360 y 1280 px con Administrador, Tienda y Taller, más una sesión de encargado anterior. Incluye subir un `.DST` y un `.EMB` reales como Taller, 0 consultas prohibidas y sin errores de consola.
   * Datos, archivos, avisos y cuentas temporales borrados; la base quedó igual que antes de las pruebas.
-* **Pendiente:** publicar la función `crear-usuario`. El código ya no acepta `encargado_taller`, pero la versión publicada es la anterior. Mientras tanto la base lo rechaza, con un mensaje menos claro.
+* **Función `crear-usuario`:** publicada en `taller-pruebas` (versión 3), con autorización de Nelson. Ya no acepta `encargado_taller`. Falta crear una cuenta real con ella desde Usuarios.
 * **Sin probar:** celulares reales y la app instalada.
 * **Decisiones por validar:**
   1. `Pendiente por…` tiene dos botones: `Avisar y seguir` y `Avisar y pausar`.
