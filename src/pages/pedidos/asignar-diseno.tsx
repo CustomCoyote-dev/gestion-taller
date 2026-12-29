@@ -138,7 +138,7 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
             )}
             {cambio && admiteSolicitudes(pedido.estado_general) && (
               <Aviso>
-                El pedido ya está en producción. La orden subirá de versión: imprime de nuevo la Hoja de Producción y avisa
+                El taller ya empezó este pedido. La orden subirá de versión: imprime de nuevo la Hoja de Producción y avisa
                 al taller.
               </Aviso>
             )}

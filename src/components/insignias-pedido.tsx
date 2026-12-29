@@ -4,10 +4,9 @@ import {
   ETIQUETA_ARTE,
   ETIQUETA_ESTADO,
   ETIQUETA_PIEZAS,
-  ETIQUETA_PRIORIDAD,
   ETIQUETA_PRODUCCION,
 } from '@/lib/etiquetas'
-import { diaLocal, hoy } from '@/lib/pedidos'
+import { diaLocal, esUrgente, hoy } from '@/lib/pedidos'
 import { diasDesde } from '@/lib/retraso'
 import { fecha, fechaCorta, plural } from '@/lib/texto'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
@@ -24,15 +23,13 @@ const ROJO = 'border-red-300 bg-red-50 text-red-800'
 const COLOR_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: GRIS,
   en_preparacion: AZUL,
-  listo_para_producir: VERDE,
+  listo_para_producir: AZUL,
   en_produccion: AZUL,
   control_calidad: AZUL,
   listo_entrega: VERDE,
   entregado: GRIS,
   cancelado: GRIS,
 }
-
-const COLOR_PRIORIDAD: Record<Prioridad, string> = { baja: GRIS, normal: GRIS, alta: AMARILLO, urgente: ROJO }
 
 /** Rojo mientras falte algo, aunque ya venga en camino: el texto dice en qué va. */
 type Luz = 'rojo' | 'verde'
@@ -74,10 +71,12 @@ export function InsigniaEstado({
   )
 }
 
-export function InsigniaPrioridad({ prioridad }: { prioridad: Prioridad }) {
+/** Solo aparece si corre prisa. */
+export function InsigniaUrgente({ pedido }: { pedido: { prioridad: Prioridad } }) {
+  if (!esUrgente(pedido)) return null
   return (
-    <Badge variant="outline" className={COLOR_PRIORIDAD[prioridad]}>
-      Prioridad: {ETIQUETA_PRIORIDAD[prioridad]}
+    <Badge variant="outline" className={ROJO}>
+      Urgente
     </Badge>
   )
 }

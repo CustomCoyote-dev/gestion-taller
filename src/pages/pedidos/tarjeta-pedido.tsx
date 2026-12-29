@@ -1,6 +1,6 @@
 import { ChevronRight, Package } from 'lucide-react'
 import { Link } from 'react-router'
-import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad, InsigniasPendientes } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaUrgente, InsigniasPendientes } from '@/components/insignias-pedido'
 import { Badge } from '@/components/ui/badge'
 import { nombreCliente } from '@/hooks/use-clientes'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
@@ -25,8 +25,7 @@ export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold">{p.folio}</h2>
             <InsigniaEstado estado={p.estado_general} esperaAnticipo={anticipoEnEspera(p) > 0} />
-            {/* La prioridad normal es lo común: solo se señala lo que se sale de ahí. */}
-            {p.prioridad !== 'normal' && <InsigniaPrioridad prioridad={p.prioridad} />}
+            <InsigniaUrgente pedido={p} />
             {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
             {p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema') && (
               <Badge variant="destructive">PROBLEMA</Badge>

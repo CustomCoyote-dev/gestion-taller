@@ -5,7 +5,8 @@ import { nombreParticipante, PARTICIPANTES, type Participante } from '@/hooks/us
 import { nombreProduccion } from '@/lib/archivos'
 import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
-import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
+import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
+import { esUrgente } from '@/lib/pedidos'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { textoSoloEn } from '@/lib/piezas-ubicacion'
 import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
@@ -142,8 +143,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
     })),
     cliente: pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible',
     fechaCompromiso: pedido.fecha_compromiso ? fecha(pedido.fecha_compromiso) : 'POR DEFINIR',
-    prioridad: ETIQUETA_PRIORIDAD[pedido.prioridad],
-    urgente: pedido.prioridad === 'urgente' || pedido.prioridad === 'alta',
+    urgente: esUrgente(pedido),
     impresoEn: fechaHora(new Date().toISOString()),
     modificadoEn: fechaHora(pedido.ultima_modificacion_en),
     version: pedido.version_orden,

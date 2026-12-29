@@ -255,7 +255,7 @@ export default function PaginaNuevoPedido() {
                   </Button>
                   <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(true)}>
                     <ClipboardCheck aria-hidden />
-                    {guardar.isPending && guardar.variables ? 'Guardando…' : 'Guardar y enviar a preparación'}
+                    {guardar.isPending && guardar.variables ? 'Guardando…' : 'Aprobar y preparar'}
                   </Button>
                 </>
               )}

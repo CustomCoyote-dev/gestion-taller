@@ -10,13 +10,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { useDisenos } from '@/hooks/use-disenos'
-import { ETIQUETA_METODO_PAGO, ETIQUETA_PRIORIDAD, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { ETIQUETA_METODO_PAGO, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
   aNumero,
   anticipoFaltanteDe,
   cotizableDe,
   estadoArteDe,
   estadoPiezasDe,
+  esUrgente,
   hoy,
   llevaMarca,
   puedeCobrar,
@@ -31,9 +32,8 @@ import { CampoReferencia } from '@/pages/pedidos/campo-referencia'
 import { CamposEntrega } from '@/pages/pedidos/campos-entrega'
 import { EditorPrecios } from '@/pages/pedidos/editor-precios'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
-import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SelectorIva } from '@/pages/pedidos/selector-iva'
-import type { MetodoPago, Prioridad } from '@/types/database'
+import type { MetodoPago } from '@/types/database'
 
 export function PasoResumen({ b, cambiar }: PropsPaso) {
   const cobra = puedeCobrar(usePerfil().rol)
@@ -79,36 +79,24 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
 
       <Card className="gap-4 p-4">
         <h2 className="font-semibold">Entrega</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Campo etiqueta="Fecha de entrega" ayuda="Si todavía no la sabes, déjala vacía y ponla después en el pedido.">
-            {(a) => (
-              <Input
-                {...a}
-                type="date"
-                min={hoy()}
-                className="h-11"
-                value={b.fechaCompromiso}
-                onChange={(e) => cambiar({ fechaCompromiso: e.target.value })}
-              />
-            )}
-          </Campo>
-          <Campo etiqueta="Prioridad">
-            {(a) => (
-              <NativeSelect
-                {...a}
-                className="h-11"
-                value={b.prioridad}
-                onChange={(e) => cambiar({ prioridad: e.target.value as Prioridad })}
-              >
-                {Object.entries(ETIQUETA_PRIORIDAD).map(([valor, texto]) => (
-                  <NativeSelectOption key={valor} value={valor}>
-                    {texto}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            )}
-          </Campo>
-        </div>
+        <Campo etiqueta="Fecha de entrega" ayuda="Si todavía no la sabes, déjala vacía y ponla después en el pedido.">
+          {(a) => (
+            <Input
+              {...a}
+              type="date"
+              min={hoy()}
+              className="h-11 sm:max-w-xs"
+              value={b.fechaCompromiso}
+              onChange={(e) => cambiar({ fechaCompromiso: e.target.value })}
+            />
+          )}
+        </Campo>
+        <Casilla
+          interruptor
+          etiqueta="Urgente"
+          marcada={esUrgente(b)}
+          onCambiar={(si) => cambiar({ prioridad: si ? 'urgente' : 'normal' })}
+        />
         <CamposEntrega
           valor={b.entrega}
           cliente={b.cliente}
@@ -198,14 +186,13 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
         </p>
       )}
 
-      <Card className="gap-4 p-4">
+      <div className="rounded-xl bg-card">
         <MasDetalles titulo="Nota de turno" resumen={b.nota.trim() || 'Opcional'} abierto={b.nota !== ''}>
           <Campo etiqueta="Nota de turno" ayuda="Queda en la bitácora para quien siga con el pedido.">
             {(a) => <Textarea {...a} value={b.nota} onChange={(e) => cambiar({ nota: e.target.value })} />}
           </Campo>
         </MasDetalles>
-        {falta === 0 && <SelectorAprobador valor={b.aprobadoPor} onCambiar={(aprobadoPor) => cambiar({ aprobadoPor })} />}
-      </Card>
+      </div>
     </>
   )
 }

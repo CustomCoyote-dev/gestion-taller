@@ -8,7 +8,7 @@ import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaEntrega } from '@/components/fecha-entrega'
-import { InsigniaEstado, InsigniaPrioridad } from '@/components/insignias-pedido'
+import { InsigniaEstado, InsigniaUrgente } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -47,7 +47,6 @@ import { EntregaPedido } from '@/pages/pedidos/editar-entrega'
 import { EntregaCliente } from '@/pages/pedidos/entrega-cliente'
 import { GestionTaller } from '@/pages/pedidos/gestion-taller'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
-import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
 import { TarjetaPartida } from '@/pages/pedidos/tarjeta-partida'
 
@@ -138,7 +137,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         insignias={
           <>
             <InsigniaEstado estado={estado} esperaAnticipo={falta > 0} />
-            {pedido.prioridad !== 'normal' && <InsigniaPrioridad prioridad={pedido.prioridad} />}
+            <InsigniaUrgente pedido={pedido} />
             {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           </>
         }
@@ -243,8 +242,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       {congelado && admiteSolicitudes(estado) && (
         <p className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Este pedido está congelado porque ya entró a producción. Para cambiar algo usa “Solicitar cambio”. Puedes seguir
-          registrando abonos y notas.
+          El taller ya empezó este pedido. Para cambiar algo usa “Solicitar cambio”.
         </p>
       )}
 
@@ -312,7 +310,6 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
 function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar: () => void }) {
   const yo = usePerfil()
   const refrescar = useRefrescarPedido()
-  const [nombre, setNombre] = useState('')
   const f = pedido.pedidos_financiero
   const falta = anticipoEnEspera(pedido)
   const [fecha, setFecha] = useState(pedido.fecha_compromiso ? diaLocal(pedido.fecha_compromiso) : '')
@@ -320,19 +317,18 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const aprobar = useMutation({
     mutationFn: async () => {
       if (fecha && fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
-      const aprobadoPor = nombre || yo.nombre_completo
       const final = await cambiarEstado(pedido, {
         estado_general: 'en_preparacion',
         aprobacion_cliente: true,
         fecha_compromiso: fecha ? fechaCompromisoIso(fecha) : null,
-        aprobado_por_nombre: aprobadoPor,
+        aprobado_por_nombre: yo.nombre_completo,
         fecha_aprobacion: new Date().toISOString(),
       })
       await registrarEvento({
         pedido_id: pedido.id,
         usuario_id: yo.id,
         tipo_evento: 'aprobacion',
-        mensaje: mensajeAprobacion(aprobadoPor, final),
+        mensaje: mensajeAprobacion(yo.nombre_completo, final),
         datos_anteriores: { estado_general: pedido.estado_general },
         datos_nuevos: { estado_general: final },
       })
@@ -350,7 +346,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Aprobar {pedido.folio}</DialogTitle>
-          <DialogDescription>Confirma que el cliente aceptó la cotización. El pedido pasará a preparación.</DialogDescription>
+          <DialogDescription>Confirma que el cliente aceptó. Queda anotado a tu nombre.</DialogDescription>
         </DialogHeader>
         <form
           noValidate
@@ -371,7 +367,6 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
               la pongas.
             </p>
           )}
-          <SelectorAprobador valor={nombre} onCambiar={setNombre} />
           {falta > 0 && (
             <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
               Falta cubrir {pesos(falta)} del anticipo requerido.{' '}

@@ -11,7 +11,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { actualizarSemaforos } from '@/hooks/use-gestion'
 import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
-import { ETIQUETA_ARTE, ETIQUETA_ESTADO, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
+import { ETIQUETA_ARTE, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
 import { textoONulo } from '@/lib/texto'
 import type { EstadoArte, EstadoPiezas } from '@/types/database'
 
@@ -46,10 +46,10 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
         yo.id,
       )
     },
-    onSuccess: async ({ estado, promovido }) => {
+    onSuccess: async ({ promovido }) => {
       toast.success(
         promovido
-          ? `Diseño y piezas en verde: ${pedido.folio} pasó a “${ETIQUETA_ESTADO[estado]}”`
+          ? `Diseño y piezas en verde: el taller ya puede empezar ${pedido.folio}`
           : `Semáforos actualizados en ${pedido.folio}`,
       )
       // Primero llega lo guardado: así el valor anterior no parpadea.

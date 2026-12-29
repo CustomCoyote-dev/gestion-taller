@@ -85,7 +85,6 @@ export type DatosProduccion = SinDatosSensibles & {
   cambiosAceptados: { id: string; fecha: string; texto: string }[]
   cliente: string
   fechaCompromiso: string
-  prioridad: string
   urgente: boolean
   impresoEn: string
   modificadoEn: string

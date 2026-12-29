@@ -120,12 +120,7 @@ export default function PaginaClientes() {
                   {c.es_taller && (
                     <p className="text-sm text-muted-foreground">Sus diseños se pueden usar en el pedido de cualquier cliente.</p>
                   )}
-                  {(c.requiere_factura || (esAdmin && c.credito_autorizado)) && (
-                    <div className="flex flex-wrap gap-2">
-                      {c.requiere_factura && <Badge variant="secondary">Requiere factura</Badge>}
-                      {esAdmin && c.credito_autorizado && <Badge variant="secondary">Crédito autorizado</Badge>}
-                    </div>
-                  )}
+                  {esAdmin && c.credito_autorizado && <Badge variant="secondary">Crédito autorizado</Badge>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button asChild variant="outline" className="h-11">

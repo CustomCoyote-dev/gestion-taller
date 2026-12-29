@@ -38,9 +38,11 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Ver/crear/editar datos fiscales (`clientes_fiscales`) | Sí | Sí | **Nunca** | **Nunca** |
 | Ver precios, totales, anticipos y abonos | Sí | Sí | Solo lectura (opcional) | **Nunca** |
 | Crear cotizaciones y levantar pedidos nuevos | Sí | Sí | Sí | No |
-| Editar especificaciones cuando el pedido está *En producción* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
+| Agregar o quitar productos (nadie ha empezado el pedido) | Sí | Sí | Sí | No |
+| Editar especificaciones cuando el pedido está *En trabajo* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
 | Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Solo consulta de bóveda y descarga vigente |
-| Gestionar Pizarrón Digital (prioridad y participantes) | Sí | Solo lectura | Sí | Lo ve completo y toma pedidos |
+| Mover el pedido en el taller (semáforos, `Urgente`, participantes, avance) | Sí | No | Sí | Toma pedidos y reporta avance |
+| Entregar un pedido que está *Listo* | Sí | Sí | Sí | No |
 | Ver los pedidos del taller y reportar avance | Sí | No | Sí | Todos los del taller |
 | Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
 
@@ -72,7 +74,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 ### 3.3 `clientes` (Datos comerciales y entrega)
 * `id`, `nombre_contacto` (TEXT NOT NULL), `nombre_empresa` (TEXT), `telefono` (TEXT), `correo` (TEXT)
 * `direccion_entrega` (TEXT), `notas_generales` (TEXT)
-* `requiere_factura` (BOOLEAN DEFAULT false)
+* `requiere_factura` (BOOLEAN DEFAULT false — oculto en la app hasta la Fase 3)
 * `credito_autorizado` (BOOLEAN DEFAULT false — configurable solo por `admin` para exentar anticipo obligatorio en Release Gate)
 * `es_taller` (BOOLEAN — el propio taller, uno solo; sus diseños sirven para el pedido de cualquier cliente)
 * `creado_en`, `eliminado_en`
@@ -128,12 +130,12 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `sucursal_produccion_id` (UUID, FK → `sucursales.id`)
 * `creado_por` (UUID, FK → `perfiles_usuarios.id`)
 * `fecha_compromiso` (TIMESTAMPTZ — `NULL` = por definir, en cualquier estado; se anota con la RPC `poner_fecha_entrega`)
-* `prioridad` (TEXT NOT NULL DEFAULT `'normal'` CHECK: `baja` | `normal` | `alta` | `urgente`)
-* `orden_cola` (INT DEFAULT 0)
+* `prioridad` (TEXT NOT NULL DEFAULT `'normal'` CHECK: `baja` | `normal` | `alta` | `urgente`; la app solo usa `normal` y `urgente`)
+* `orden_cola` (INT DEFAULT 0 — sin uso en la app)
 * `estado_general` (TEXT NOT NULL DEFAULT `'cotizacion'` CHECK: `cotizacion` | `en_preparacion` | `listo_para_producir` | `en_produccion` | `control_calidad` | `listo_entrega` | `entregado` | `cancelado`)
 * **Candado de Aprobación:**
   * `aprobacion_cliente` (BOOLEAN DEFAULT false)
-  * `aprobado_por_nombre` (TEXT)
+  * `aprobado_por_nombre` (TEXT — se guarda solo: quien tiene la sesión al aprobar)
   * `fecha_aprobacion` (TIMESTAMPTZ)
   * `version_orden` (INT NOT NULL DEFAULT 1 — incrementa en cada cambio aceptado en producción)
 * `tiene_cambios_pendientes` (BOOLEAN DEFAULT false — enciende alerta visual **"MODIFICADO"** en taller)
@@ -219,11 +221,29 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 
 ## 4. Reglas de Negocio y Candados Automáticos
 
+### 4.0 Los 5 estados que ve la gente
+| En la app | En la base (`estado_general`) | Cómo se llega |
+| :--- | :--- | :--- |
+| **Cotización** | `cotizacion` | Al guardar el pedido. |
+| **Preparando** | `en_preparacion`, `listo_para_producir` | Al aprobar (regla 1). Lo que falta lo dicen los semáforos. |
+| **En trabajo** | `en_produccion`, `control_calidad` | Solo: cuando alguien del taller empieza o cuenta piezas. |
+| **Listo** | `listo_entrega` | Solo: al terminar el último producto, si no hay cambios por revisar. |
+| **Entregado** | `entregado` | Con `Marcar entregado` (RPC `entregar_pedido`), que avisa si hay saldo pendiente. |
+
+`Cancelado` solo aparece en el Historial. `control_calidad` se conserva por pedidos anteriores; ya no se usa.
+
+**Flujo automático (migración `022`):**
+* Un diseño se marca `listo` solo cuando todas las ubicaciones de diseño del producto tienen versión vigente con archivo. Si se asigna uno sin archivo, regresa a `pendiente`.
+* Si se reabre un producto terminado de un pedido *Listo*, el pedido regresa a *En trabajo*.
+* Cambiar una fecha ya puesta, con el pedido *En trabajo* o *Listo*, sube `version_orden`.
+
+**Productos (migración `023`):** se agregan o quitan con `agregar_producto` y `quitar_producto`, solo antes de que el taller empiece y con todos los productos en espera. Un pedido nunca se queda sin productos. La base recalcula los importes, y la bitácora lo anota **sin precios**.
+
 1. **Compuerta de liberación (*Release Gate*):** Un pedido no puede pasar de `cotizacion` a `en_preparacion` sin registrar `aprobacion_cliente = true` (y anticipo pagado ≥ `anticipo_requerido`, salvo que `clientes.credito_autorizado = true`).
 2. **Promoción automática por Semáforo Dual:**
    * Una partida está lista para taller **únicamente** cuando `estado_arte = 'listo'` **Y** `estado_piezas = 'completo_en_taller'`.
-   * Cuando al menos una partida cumple ambos semáforos en verde y el pedido está en `en_preparacion`, el pedido se promueve automáticamente a `listo_para_producir` en el Pizarrón Digital.
-3. **Sub-órdenes por estación:** Si un pedido combina **chamarras bordadas** y **termos con láser**, cada partida aparece en la cola de su estación (`bordado` vs. `laser`). El pedido general solo puede pasar a `listo_entrega` cuando **todas** sus partidas activas están en `terminado`.
+   * Cuando al menos una partida cumple ambos semáforos en verde y el pedido está en `en_preparacion`, el pedido se promueve automáticamente a `listo_para_producir` (la gente sigue viendo *Preparando*).
+3. **Sub-órdenes por estación:** Si un pedido combina **chamarras bordadas** y **termos con láser**, el pedido se ve completo en el taller, con todos sus productos. El pedido general solo puede pasar a `listo_entrega` cuando **todas** sus partidas activas están en `terminado`.
 4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación del `encargado_taller` (incrementando `version_orden`).
 5. **Versionado único en Bóveda:** Al subir un nuevo `.EMB` o vector y marcarlo como `es_vigente = true`, la función SQL desmarca automáticamente la versión anterior, conservándola en historial sin borrarla.
 6. **Atajo para ponchador externo:** En partidas de bordado con arte nuevo, el botón **"Generar ficha para ponchador"** copia texto estructurado (Folio, Prenda, Ubicación, Medida exacta, Tela y enlace firmado al logo) y marca `estado_ponchador = 'enviado'` + `fecha_envio_ponchador = now()`.
@@ -244,7 +264,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 
 ### Documento B: Hoja de Producción (Para el Taller)
 * **Privacidad absoluta:** CERO precios, totales ni datos fiscales.
-* **Folio gigante**, **fecha compromiso** en recuadro de alto contraste + prioridad.
+* **Folio gigante**, **fecha compromiso** en recuadro de alto contraste, y **URGENTE** si lo es.
 * **Código QR** que abre directamente la orden viva en la app.
 * **Control de vigencia:** Fecha/hora de impresión + `ultima_modificacion_en` + `v{version_orden}`.
 * Responsable asignado, desglose de tallas/colores, origen de mercancía y notas de recepción.
@@ -264,14 +284,19 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
   * **Buscador + Filtros estilo Mercado Libre:** barra superior compacta con campo de búsqueda + botón `Filtros` (con contador) que abre panel desplegable, más chips removibles.
   * **Mayúsculas automáticas:** normalizar a MAYÚSCULAS campos de catálogo/repetitivos (`Color`, `Talla`, `Marca/Código/Color de hilo`, `Tipo de vinil`, `RFC`). **Excepción obligatoria:** los **nombres personalizados** (`lista_personalizacion.texto`) se respetan **tal cual los escribe el cliente** (mayúsculas/minúsculas exactas para bordado/grabado).
   * **Medidas proporcionales:** al capturar ancho/alto de un logo, ofrecer candado proporcional automático (usando relación de aspecto del diseño) y permitir definir solo un lado mostrando el otro como **"Proporcional"**.
-* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 5 botones fijos (sin menú "Más")**, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Modo Taller`, `Diagnóstico`) en `/ajustes`.
+* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 4 botones fijos (sin menú "Más")**: `Pedidos`, `Bóveda`, `Clientes` y `Ajustes`; el operario solo ve `Pedidos` y `Bóveda`, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Diagnóstico`) en `/ajustes`.
 * **Accesibilidad:** Contraste mínimo WCAG AA (4.5:1), botones claros con ícono + verbo de acción.
 * **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (rojo: sigue pendiente) y *Error* (mensaje claro en español).
 * **Pantallas principales:**
-  1. **Asistente de Nuevo Pedido (Wizard 4 pasos — Rol Tienda):** Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
-  2. **Pizarrón Digital (Rol Encargado de Taller):** Vista **Lista agrupada por fecha** (*Vencidos / Hoy / Mañana / Próximos*) + **Vista Calendario** (con aviso fijo de vencidos), tarjetas limpias (folio, cliente, fecha, servicio, 2 semáforos) que abren un solo panel de acciones al tocarlas.
-  3. **Modo Taller (Rol Operario — Tablet/Celular):** Botones grandes (≥ 48 px), pedidos completos que cada quien toma del Pizarrón, guía por producto (contar piezas, un bordado a la vez con su imagen, medidas, hilos y archivo vigente, *Primera pieza verificada* y nombres uno por uno), `Reportar problema` y `Terminar trabajo`. Cero precios.
-  4. **Bóveda de Logos por Cliente:** Carpetas por cliente, vista por tags o todos juntos. Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Búsqueda, tarjetas con versión vigente, descarga en 1 clic e historial de versiones.
+  1. **`Pedidos` (única sección, según el rol):**
+     * *Tienda:* `Por cobrar / aprobar`, `En taller`, `Para entregar`.
+     * *Encargado:* `Necesita atención`, `En trabajo`, `Listos`, y Calendario.
+     * *Admin:* cambia entre la vista de Tienda y la de Taller.
+     * *Operario:* `Míos` y `Disponibles`, con su propia consulta, sin precios ni cliente.
+     * `Historial` reúne entregados y cancelados. Todas las acciones están dentro del pedido. `/pizarron` y `/taller` llevan aquí.
+  2. **Asistente de Nuevo Pedido (Wizard 4 pasos):** a la vista solo lo indispensable; lo demás, plegado en `Más detalles`. Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
+  3. **Guía de trabajo (Operario — Tablet/Celular):** Botones grandes (≥ 48 px), pedidos completos que cada quien toma de `Pedidos`, guía por producto (contar piezas, un bordado a la vez con su imagen, medidas, hilos y archivo vigente, *Primera pieza verificada* y nombres uno por uno), `Reportar problema` y `Terminar trabajo`. Cero precios.
+  4. **Bóveda de Logos por Cliente:** Buscador y carpetas por cliente, con el Taller primero. La búsqueda también encuentra por nombre de diseño y por tag. Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Al abrir un diseño: descarga de la versión vigente e historial.
 
 ---
 

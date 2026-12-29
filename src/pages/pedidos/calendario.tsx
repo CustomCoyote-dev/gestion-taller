@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
 import { cuadriculaMes, nombreDia, nombreMes, sumarMeses } from '@/lib/agenda'
 import { conPendientes, conProblema, vencido } from '@/lib/cola'
-import { diaLocal, hoy } from '@/lib/pedidos'
+import { diaLocal, esUrgente, hoy } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
@@ -13,16 +13,16 @@ const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 /** De lo más a lo menos urgente: el día toma el primero que tenga alguno de sus pedidos. Texto y fondo cumplen AA. */
 const TONOS = [
   { clave: 'rojo', color: 'bg-red-600 text-white hover:bg-red-700', texto: 'Urgente, vencido, modificado o con problema' },
-  { clave: 'ambar', color: 'bg-amber-400 text-amber-950 hover:bg-amber-500', texto: 'Prioridad alta, o falta diseño, piezas o nombres' },
+  { clave: 'ambar', color: 'bg-amber-400 text-amber-950 hover:bg-amber-500', texto: 'Falta diseño, piezas o nombres' },
   { clave: 'azul', color: 'bg-sky-700 text-white hover:bg-sky-800', texto: 'En el taller, sin pendientes' },
-  { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Todo listo para entregar o entregado' },
+  { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Listo o entregado' },
 ] as const
 
 function tonoDe(p: PedidoResumen): (typeof TONOS)[number]['clave'] {
   if (p.estado_general === 'entregado') return 'verde'
-  if (p.prioridad === 'urgente' || p.tiene_cambios_pendientes || conProblema(p) || vencido(p)) return 'rojo'
+  if (esUrgente(p) || p.tiene_cambios_pendientes || conProblema(p) || vencido(p)) return 'rojo'
   if (p.estado_general === 'listo_entrega') return 'verde'
-  return p.prioridad === 'alta' || conPendientes(p) ? 'ambar' : 'azul'
+  return conPendientes(p) ? 'ambar' : 'azul'
 }
 
 /** Mes con cada día del color de su pedido más urgente. Al tocar un día, sus pedidos aparecen debajo. */

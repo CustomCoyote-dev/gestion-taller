@@ -33,17 +33,19 @@ export function HojaProduccion({ datos: d, apretada, onPaginas }: { datos: Datos
                 <Text style={{ fontSize: 9 }}>FECHA DE ENTREGA</Text>
                 <Text style={[e.negrita, { fontSize: 18 }]}>{d.fechaCompromiso}</Text>
               </View>
-              <View
-                style={{
-                  borderWidth: 2,
-                  paddingVertical: 4,
-                  paddingHorizontal: 10,
-                  ...(d.urgente && { borderColor: COLOR.rojo, color: COLOR.rojo }),
-                }}
-              >
-                <Text style={{ fontSize: 9 }}>PRIORIDAD</Text>
-                <Text style={[e.negrita, { fontSize: 18 }]}>{d.prioridad.toUpperCase()}</Text>
-              </View>
+              {d.urgente && (
+                <View
+                  style={{
+                    borderWidth: 2,
+                    borderColor: COLOR.rojo,
+                    color: COLOR.rojo,
+                    paddingHorizontal: 10,
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={[e.negrita, { fontSize: 18 }]}>URGENTE</Text>
+                </View>
+              )}
             </View>
           </View>
           <View style={{ width: 112, alignItems: 'center' }}>

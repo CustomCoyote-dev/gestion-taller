@@ -1,7 +1,7 @@
 import { ArrowRight, SearchX } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
-import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MenuUsuario } from '@/components/menu-usuario'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -67,7 +67,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         insignias={
           <>
             <InsigniaProduccion estado={t.estado_produccion} />
-            {pedido.prioridad !== 'normal' && <InsigniaPrioridad prioridad={pedido.prioridad} />}
+            <InsigniaUrgente pedido={pedido} />
             {pedido.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           </>
         }

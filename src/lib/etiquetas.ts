@@ -8,7 +8,6 @@ import type {
   EstadoSolicitud,
   MetodoPago,
   OrigenMercancia,
-  Prioridad,
   Rol,
   Servicio,
   TipoEvento,
@@ -52,22 +51,16 @@ export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {
   aprobado: 'Aprobado',
 }
 
+/** Cinco pasos para todos, y Cancelado. La base distingue más; el detalle de lo que falta lo dicen los semáforos. */
 export const ETIQUETA_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: 'Cotización',
-  en_preparacion: 'En preparación',
-  listo_para_producir: 'Listo para producir',
-  en_produccion: 'En producción',
-  control_calidad: 'Control de calidad',
-  listo_entrega: 'Listo para entrega',
+  en_preparacion: 'Preparando',
+  listo_para_producir: 'Preparando',
+  en_produccion: 'En trabajo',
+  control_calidad: 'En trabajo',
+  listo_entrega: 'Listo',
   entregado: 'Entregado',
   cancelado: 'Cancelado',
-}
-
-export const ETIQUETA_PRIORIDAD: Record<Prioridad, string> = {
-  baja: 'Baja',
-  normal: 'Normal',
-  alta: 'Alta',
-  urgente: 'Urgente',
 }
 
 export const ETIQUETA_ARTE: Record<EstadoArte, string> = {

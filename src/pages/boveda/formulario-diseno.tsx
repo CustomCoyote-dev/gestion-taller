@@ -32,14 +32,12 @@ export function FormularioDiseno({
   diseno,
   clienteInicial = '',
   servicioInicial = '',
-  tagsIniciales = [],
   onCreado,
   onCerrar,
 }: {
   diseno: DisenoConDetalle | null
   clienteInicial?: string
   servicioInicial?: Servicio | ''
-  tagsIniciales?: string[]
   /** Alta desde un pedido: cliente y servicio quedan fijos en los iniciales. */
   onCreado?: (id: string) => void
   onCerrar: () => void
@@ -52,7 +50,7 @@ export function FormularioDiseno({
   const [nombre, setNombre] = useState(diseno?.nombre_diseno ?? '')
   const [servicio, setServicio] = useState<Servicio | ''>(diseno?.tipo_servicio ?? servicioInicial)
   const [referencia, setReferencia] = useState<File | null>(null)
-  const [tags, setTags] = useState(diseno?.tags ?? tagsIniciales)
+  const [tags, setTags] = useState(diseno?.tags ?? [])
   const [tagNuevo, setTagNuevo] = useState('')
   const existentes = tagsUsados(useDisenos().data ?? [])
 

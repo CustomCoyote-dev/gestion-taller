@@ -66,7 +66,7 @@ async function asignarDiseno(pedidoId: string, ubicacionId: string, disenoId: st
     .maybeSingle()
   if (errorGuardar) throw errorGuardar
   // El RLS no devuelve la fila si el pedido se congeló entre la lectura y el cambio.
-  if (!guardada) throw new ErrorUsuario('No se guardó el cambio: el pedido ya entró a producción o no tienes permiso')
+  if (!guardada) throw new ErrorUsuario('No se guardó el cambio: el taller ya empezó el pedido o no tienes permiso')
 
   if (admiteSolicitudes(estado)) {
     const anterior = antes.disenos_boveda
@@ -79,7 +79,7 @@ async function asignarDiseno(pedidoId: string, ubicacionId: string, disenoId: st
         pedido_id: pedidoId,
         usuario_id: yo.id,
         tipo_evento: 'edicion_produccion',
-        mensaje: `Cambio de diseño en producción. ${partida.tipo_producto}, ${antes.ubicacion}: de ${anterior} a ${nombreConVersion(diseno.nombre_diseno, vigente?.numero_version)}.`,
+        mensaje: `Cambio de diseño con el pedido en trabajo. ${partida.tipo_producto}, ${antes.ubicacion}: de ${anterior} a ${nombreConVersion(diseno.nombre_diseno, vigente?.numero_version)}.`,
         datos_anteriores: {
           partida_id: partida.id,
           ubicacion_id: ubicacionId,

@@ -1,7 +1,7 @@
 import { ChevronRight, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad, SemaforoPedido } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaUrgente, SemaforoPedido } from '@/components/insignias-pedido'
 import { Badge } from '@/components/ui/badge'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
@@ -43,7 +43,7 @@ export function TarjetaTaller({
           {conEstado && <InsigniaEstado estado={p.estado_general} />}
           {problema && <Badge variant="destructive">PROBLEMA</Badge>}
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
-          {(p.prioridad === 'urgente' || p.prioridad === 'alta') && <InsigniaPrioridad prioridad={p.prioridad} />}
+          <InsigniaUrgente pedido={p} />
         </span>
         {p.clientes && <span className="block font-medium break-words">{nombreCliente(p.clientes)}</span>}
         <FechaCompromiso corta pendiente iso={p.fecha_compromiso} cumplido={p.estado_general === 'entregado'} />

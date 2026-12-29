@@ -14,10 +14,10 @@ import type { AvanceTaller, ClaveAvance, Cliente, DisenoBoveda, PartidaPedido, P
 
 type PedidoTaller = Pick<
   Pedido,
-  'id' | 'folio' | 'fecha_compromiso' | 'prioridad' | 'orden_cola' | 'estado_general' | 'tiene_cambios_pendientes' | 'version_orden'
+  'id' | 'folio' | 'fecha_compromiso' | 'prioridad' | 'estado_general' | 'tiene_cambios_pendientes' | 'version_orden'
 >
 
-const COLUMNAS = 'id, folio, fecha_compromiso, prioridad, orden_cola, estado_general, tiene_cambios_pendientes, version_orden' as const
+const COLUMNAS = 'id, folio, fecha_compromiso, prioridad, estado_general, tiene_cambios_pendientes, version_orden' as const
 
 const PRODUCTOS =
   'partidas_pedido(id, tipo_producto, marca, servicio, cantidad_total_piezas, estado_produccion, estado_arte, estado_piezas, nombres_esperados)' as const

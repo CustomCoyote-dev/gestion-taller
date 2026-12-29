@@ -2,7 +2,7 @@ import { ChevronRight, SearchX, TriangleAlert } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MenuUsuario } from '@/components/menu-usuario'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -61,7 +61,7 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
         titulo={p.folio}
         insignias={
           <>
-            {p.prioridad !== 'normal' && <InsigniaPrioridad prioridad={p.prioridad} />}
+            <InsigniaUrgente pedido={p} />
             {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           </>
         }

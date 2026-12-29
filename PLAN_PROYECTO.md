@@ -49,7 +49,7 @@
 - [x] **Simplificación Definitiva — Bloque A (Flujo automático + `022`):** Archivo vigente → Diseño `"Listo"`, operario inicia/cuenta → `en_produccion`, todo terminado → `listo_entrega` automático, Tienda entrega con aviso de saldo + botón WhatsApp `"Avisar listo"`, borrador en `localStorage`, + blindajes de 2R/2S (`participar_en_pedido`, `es_taller`, `version_orden` en fecha)
 - [x] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario mostrando motivo de pausa y detalle de `MODIFICADO`
 - [x] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados
-- [ ] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada
+- [x] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -323,3 +323,26 @@
   2. Al quitar, los abonos no cambian; si el anticipo pedido era mayor que el nuevo total, baja a ese total.
   3. Si el pedido estaba listo para producir solo por el producto que se quitó, regresa a preparación.
   4. “Otro” sí muestra la descripción a la vista, porque sin ella no se sabe qué es.
+
+### Entrega del Bloque D de la Simplificación Definitiva (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** había ocho nombres de estado, cuatro prioridades y varios controles que casi nadie usa.
+* **5 estados:** `Cotización`, `Preparando`, `En trabajo`, `Listo` y `Entregado`; `Cancelado` solo en el Historial. La base conserva sus estados. Sin migración.
+* **`Urgente`** es un interruptor, en el pedido nuevo y en el pedido. La Hoja de Producción solo muestra el recuadro si es urgente.
+* **Quitados de la pantalla:** orden en la cola, `¿Quién aprobó?` (se guarda el nombre de la sesión) y `Requiere factura`.
+* **Bóveda:** buscador y carpetas por cliente, con el Taller primero. La búsqueda encuentra por cliente, diseño y tag.
+* **`REGLAS_DEL_SISTEMA.md`:** 5 estados, flujo automático, sección `Pedidos`, permisos nuevos y Bóveda.
+* **Verificado:** `npm run build` sin errores. En Chromium con los 4 roles, a 360 y 1280 px: ninguna palabra anterior en las pantallas revisadas, sin desbordes ni errores de consola, y cero consultas prohibidas del operario. También la Hoja de Producción. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. Los pedidos que tenían prioridad `alta` o `baja` se ven como normales. Hoy son PED-0038 y PED-0041, los dos con `alta`.
+  2. Un tag se corrige o se quita al escribirlo completo en el buscador de la Bóveda.
+  3. La Bóveda ya no tiene filtro por servicio ni orden por fecha; descargar y editar están al abrir el diseño.
+  4. Dos clientes ya tenían `Requiere factura` encendido: se conserva en la base, solo se ocultó.
+  5. Los avisos de la base sobre cambios (“ya entró a producción”) y la bitácora anterior conservan sus palabras.
+
+### Entrega final de la Simplificación Definitiva, bloques A–D — PARA REVISIÓN DE ANTIGRAVITY
+
+* **Migraciones aplicadas en `taller-pruebas`:** `022_flujo_automatico_y_blindaje.sql` y `023_agregar_y_quitar_productos.sql`.
+* **Por revisar en la base:** los permisos de `entregar_pedido`, `motivo_pausa`, `agregar_producto` y `quitar_producto`, y los triggers de la 022.
+* **Pedidos de antes del flujo automático:** PED-0038, PED-0039 y PED-0041 tienen todo terminado, pero no pasaron solos a `Listo`. Salen en `Necesita atención` y se mueven con `Pasar a “Listo”` dentro del pedido. No se tocaron.
+* **Sin probar:** celulares reales y la app instalada; todo se revisó en Chromium.

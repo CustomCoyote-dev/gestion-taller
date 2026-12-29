@@ -38,7 +38,6 @@ export function FormularioCliente({
   const [telefono, setTelefono] = useState(cliente?.telefono ?? '')
   const [correo, setCorreo] = useState(cliente?.correo ?? '')
   const [notas, setNotas] = useState(cliente?.notas_generales ?? '')
-  const [factura, setFactura] = useState(cliente?.requiere_factura ?? false)
   const [credito, setCredito] = useState(cliente?.credito_autorizado ?? false)
 
   const guardar = useMutation({
@@ -49,7 +48,6 @@ export function FormularioCliente({
         telefono: textoONulo(telefono),
         correo: textoONulo(correo),
         notas_generales: textoONulo(notas),
-        requiere_factura: factura,
         // Solo admin lo envía: trg_seguridad_clientes rechaza a los demás.
         ...(esAdmin && { credito_autorizado: credito }),
       }
@@ -134,17 +132,10 @@ export function FormularioCliente({
             {(a) => <Textarea {...a} value={notas} onChange={(e) => setNotas(e.target.value)} />}
           </Campo>
 
-          <Casilla
-            interruptor
-            etiqueta="Requiere factura"
-            ayuda="Los datos fiscales completos (CFDI 4.0) se capturarán en la Fase 3."
-            marcada={factura}
-            onCambiar={setFactura}
-          />
           {esAdmin && (
             <Casilla
               etiqueta="Crédito autorizado"
-              ayuda="Podrá pasar a preparación sin pagar el anticipo. Solo un administrador lo ve y lo cambia."
+              ayuda="Su pedido se puede aprobar sin pagar el anticipo. Solo un administrador lo ve y lo cambia."
               marcada={credito}
               onCambiar={setCredito}
             />

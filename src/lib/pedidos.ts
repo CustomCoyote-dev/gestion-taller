@@ -81,6 +81,9 @@ export function puedeCobrar(rol: Rol) {
   return rol === 'admin' || rol === 'tienda'
 }
 
+/** En la app solo hay urgente o normal. La base conserva `alta` y `baja` de pedidos anteriores. */
+export const esUrgente = (p: { prioridad: Prioridad }) => p.prioridad === 'urgente'
+
 /** Regla 4.4: desde que entra a producción, tienda ya no edita. Igual que `pedido_editable_por_tienda` en la base. */
 export function congeladoParaTienda(estado: EstadoGeneral) {
   return estado !== 'cotizacion' && estado !== 'en_preparacion' && estado !== 'listo_para_producir'
@@ -204,7 +207,6 @@ export type Borrador = {
   iva: TasaIva
   anticipo: string
   abono: { activo: boolean; monto: string; metodo: MetodoPago; referencia: string }
-  aprobadoPor: string
   nota: string
 }
 
@@ -268,7 +270,6 @@ export function borradorNuevo(sucursalId: string | null): Borrador {
     iva: 0,
     anticipo: '',
     abono: { activo: false, monto: '', metodo: 'efectivo', referencia: '' },
-    aprobadoPor: '',
     nota: '',
   }
 }

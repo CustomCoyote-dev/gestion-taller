@@ -11,6 +11,7 @@ import { useMotivoPausa } from '@/hooks/use-taller'
 import { siguienteEstado, todoTerminado } from '@/lib/cola'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { esUrgente } from '@/lib/pedidos'
 import type { EstadoGeneral } from '@/types/database'
 
 /** Lo que admin y encargado resuelven del trabajo, dentro del mismo pedido. */
@@ -67,7 +68,7 @@ export function GestionTaller({ pedido }: { pedido: PedidoDetalle }) {
           <Casilla
             interruptor
             etiqueta="Urgente"
-            marcada={urgente.isPending ? urgente.variables : pedido.prioridad === 'urgente'}
+            marcada={urgente.isPending ? urgente.variables : esUrgente(pedido)}
             onCambiar={(si) => urgente.mutate(si)}
           />
         </div>

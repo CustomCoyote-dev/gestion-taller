@@ -42,7 +42,7 @@ export type PlanPedido = {
   preciosUbicacion: Tablas['ubicaciones_precios']['Insert'][]
   financiero: Tablas['pedidos_financiero']['Insert'] | null
   pago: Tablas['pagos_pedido']['Insert'] | null
-  aprobacion: { nombre: string | null; fecha: string } | null
+  aprobacion: { nombre: string; fecha: string } | null
   usuarioId: string
   nota: string | null
   eventos: { creacion: string; aprobacion: string; nota: string }
@@ -167,7 +167,7 @@ export async function prepararPedido(
             recibido_por: yo.id,
           }
         : null,
-    aprobacion: aprobar ? { nombre: textoONulo(b.aprobadoPor) ?? yo.nombre_completo, fecha: new Date().toISOString() } : null,
+    aprobacion: aprobar ? { nombre: yo.nombre_completo, fecha: new Date().toISOString() } : null,
     usuarioId: yo.id,
     nota: textoONulo(b.nota),
     eventos: { creacion: crypto.randomUUID(), aprobacion: crypto.randomUUID(), nota: crypto.randomUUID() },
@@ -179,8 +179,8 @@ async function exigir(peticion: PromiseLike<{ error: unknown }>) {
   if (error) throw error
 }
 
-export function mensajeAprobacion(nombre: string | null, estado: EstadoGeneral) {
-  return `${nombre ? `Aprobado por ${nombre}` : 'Aprobado por el cliente'}. El pedido pasó a “${ETIQUETA_ESTADO[estado]}”.`
+export function mensajeAprobacion(nombre: string, estado: EstadoGeneral) {
+  return `Aprobado por ${nombre}. El pedido pasó a “${ETIQUETA_ESTADO[estado]}”.`
 }
 
 /**
