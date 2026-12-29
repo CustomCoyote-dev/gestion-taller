@@ -1,6 +1,7 @@
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { TALLER } from '@/lib/taller-info'
 import { pesos, plural } from '@/lib/texto'
+import type { PedidoDetalle } from '@/hooks/use-pedidos'
 import type { DatosCliente } from '@/pages/documentos/datos'
 
 /** El detalle va en el PDF, y un enlace `mailto:` muy largo no abre en algunos equipos. */
@@ -41,6 +42,18 @@ export function mensajeCliente(d: DatosCliente): string {
     .filter((b) => b.length > 0)
     .map((b) => b.join('\n'))
     .join('\n\n')
+}
+
+export function mensajeListo(
+  p: Pick<PedidoDetalle, 'folio' | 'pedidos_entrega' | 'pedidos_financiero'>,
+): string {
+  const saldo = p.pedidos_financiero?.saldo_pendiente ?? 0
+  const sucursal = p.pedidos_entrega?.sucursales?.nombre
+  const listo =
+    p.pedidos_entrega?.tipo === 'envio'
+      ? `Tu pedido ${p.folio} ya está listo para enviarse a tu domicilio.`
+      : `Tu pedido ${p.folio} ya está listo para recoger${sucursal ? ` en ${sucursal}` : ''}.`
+  return [`¡Hola! ${listo}`, ...(saldo > 0 ? [`Saldo pendiente: ${pesos(saldo)}.`] : []), '¡Gracias!', TALLER.nombre].join('\n')
 }
 
 /** Teléfono para wa.me. Vacío: WhatsApp deja elegir el contacto. */

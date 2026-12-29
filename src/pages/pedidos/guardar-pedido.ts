@@ -182,8 +182,8 @@ export function mensajeAprobacion(nombre: string | null, estado: EstadoGeneral) 
  */
 export async function ejecutarPlan(
   plan: PlanPedido,
-  /** Se llama en cuanto el pedido existe, o pudo haberse creado. */
-  alCrear: () => void,
+  /** Se llama en cuanto el pedido existe (`true`), o pudo haberse creado (`false`). */
+  alCrear: (confirmado: boolean) => void,
 ): Promise<{ id: string; folio: string }> {
   const id = plan.pedido.id
   const siFalta = { ignoreDuplicates: true }
@@ -191,7 +191,7 @@ export async function ejecutarPlan(
 
   const creado = await supabase.from('pedidos').upsert(plan.pedido, siFalta)
   // Con código, la base lo rechazó y no existe. Sin código, se perdió la respuesta.
-  if (!creado.error?.code) alCrear()
+  if (!creado.error?.code) alCrear(creado.error === null)
   if (creado.error) throw creado.error
   await exigir(supabase.from('partidas_pedido').upsert(plan.partidas, siFalta))
   await exigir(supabase.from('ubicaciones_partida').upsert(plan.ubicaciones, siFalta))

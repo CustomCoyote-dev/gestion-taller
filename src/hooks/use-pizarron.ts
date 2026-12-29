@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { usePerfil } from '@/contexts/auth-context'
 import { PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
-import { cambiarEstado, registrarEvento } from '@/hooks/use-pedidos'
+import { cambiarEstado, entregarPedido, registrarEvento } from '@/hooks/use-pedidos'
 import { SOLICITUD, type SolicitudConAutores } from '@/hooks/use-solicitudes'
 import { clientesDelTaller } from '@/hooks/use-taller'
 import { compararCola, ESTADOS_OPERATIVOS, exigeTodoTerminado } from '@/lib/cola'
@@ -235,6 +235,7 @@ async function estadoDe(pedidoId: string): Promise<EstadoGeneral> {
 
 /** Avanza el pedido y lo registra. La base también exige la regla 4.3; aquí se explica cuántos faltan. */
 export async function avanzarPedido(pedido: Pick<Pedido, 'id' | 'estado_general'>, nuevo: EstadoGeneral, usuarioId: string) {
+  if (nuevo === 'entregado') return entregarPedido(pedido.id)
   if (exigeTodoTerminado(nuevo)) {
     const { count, error } = await supabase
       .from('partidas_pedido')

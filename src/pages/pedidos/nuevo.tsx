@@ -11,6 +11,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { useDisenos } from '@/hooks/use-disenos'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { useSucursales } from '@/hooks/use-sucursales'
+import { borrarBorrador, guardarBorrador, leerBorrador } from '@/lib/borrador-guardado'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
@@ -19,6 +20,7 @@ import { PasoArte } from '@/pages/pedidos/paso-arte'
 import { PasoCliente } from '@/pages/pedidos/paso-cliente'
 import { PasoProductos } from '@/pages/pedidos/paso-productos'
 import { PasoResumen } from '@/pages/pedidos/paso-resumen'
+import type { PerfilUsuario } from '@/types/database'
 
 const PASOS = ['Cliente', 'Productos', 'Diseño', 'Entrega']
 const CLAVE = ['borrador-pedido']
@@ -26,26 +28,36 @@ const CLAVE = ['borrador-pedido']
 export type PropsPaso = { b: Borrador; cambiar: (cambios: Partial<Borrador>) => void }
 
 /**
- * El borrador vive en la memoria de la app: tocar otra sección del menú no lo
- * pierde, y al cerrar sesión se borra con el resto de los datos.
+ * El borrador vive en la memoria de la app, con sus fotos, y en este equipo sin ellas: ni cambiar
+ * de sección ni cerrar la app lo pierde. Al cerrar sesión se borra de los dos lados.
  */
-function useBorrador(sucursalId: string | null) {
+function useBorrador({ id: usuarioId, sucursal_id: sucursalId }: PerfilUsuario) {
   const queryClient = useQueryClient()
-  const [b, setB] = useState(() => queryClient.getQueryData<Borrador>(CLAVE) ?? borradorNuevo(sucursalId))
-  const [recuperado, setRecuperado] = useState(() => queryClient.getQueryData(CLAVE) !== undefined)
+  const [inicial] = useState(() => {
+    const enMemoria = queryClient.getQueryData<Borrador>(CLAVE)
+    return enMemoria ? { borrador: enMemoria, faltaFoto: false } : leerBorrador(usuarioId)
+  })
+  const [b, setB] = useState(() => inicial?.borrador ?? borradorNuevo(sucursalId))
+  const [recuperado, setRecuperado] = useState(inicial !== null)
 
   function cambiar(cambios: Partial<Borrador>) {
     const nuevo = { ...b, ...cambios }
     setB(nuevo)
     queryClient.setQueryDefaults(CLAVE, { gcTime: Infinity })
     queryClient.setQueryData(CLAVE, nuevo)
+    guardarBorrador(usuarioId, nuevo)
+  }
+  /** El pedido ya existe: volver a capturar el mismo borrador lo duplicaría. */
+  function olvidar() {
+    queryClient.removeQueries({ queryKey: CLAVE })
+    borrarBorrador()
   }
   function descartar() {
-    queryClient.removeQueries({ queryKey: CLAVE })
+    olvidar()
     setB(borradorNuevo(sucursalId))
     setRecuperado(false)
   }
-  return { b, cambiar, descartar, recuperado }
+  return { b, cambiar, olvidar, descartar, recuperado, faltaFoto: inicial?.faltaFoto ?? false }
 }
 
 export default function PaginaNuevoPedido() {
@@ -54,7 +66,7 @@ export default function PaginaNuevoPedido() {
   const refrescar = useRefrescarPedido()
   const sucursales = useSucursales()
   const disenos = useDisenos()
-  const { b, cambiar, descartar, recuperado } = useBorrador(yo.sucursal_id)
+  const { b, cambiar, olvidar, descartar, recuperado, faltaFoto } = useBorrador(yo)
   const [error, setError] = useState<string | null>(null)
   const [confirmarAbortar, setConfirmarAbortar] = useState(false)
   // Existe desde que se intentó crear el pedido: ya solo se puede reintentar.
@@ -63,12 +75,14 @@ export default function PaginaNuevoPedido() {
   const titulo = useRef<HTMLHeadingElement>(null)
 
   const capturando = b.cliente !== null
+  // Lo demás se recupera al volver.
+  const sePierde = plan !== null || b.partidas.some((p) => p.foto !== null)
   useEffect(() => {
-    if (!capturando) return
+    if (!sePierde) return
     const avisar = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', avisar)
     return () => window.removeEventListener('beforeunload', avisar)
-  }, [capturando])
+  }, [sePierde])
 
   const guardar = useMutation({
     // Sin conexión debe fallar y avisar, no quedarse esperando.
@@ -84,7 +98,10 @@ export default function PaginaNuevoPedido() {
         )
       }
       const enCurso = actual
-      return ejecutarPlan(enCurso, () => setPlan(enCurso))
+      return ejecutarPlan(enCurso, (confirmado) => {
+        setPlan(enCurso)
+        if (confirmado) olvidar()
+      })
     },
     onSuccess: ({ id, folio }) => {
       toast.success(`Se guardó el pedido ${folio}`)
@@ -175,6 +192,7 @@ export default function PaginaNuevoPedido() {
       {recuperado && !bloqueado && (
         <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
           Recuperamos el pedido que estabas capturando. Si es otro, usa “Abortar pedido” y levanta uno nuevo.
+          {faltaFoto && ' La foto del producto no se guardó: vuelve a elegirla.'}
         </p>
       )}
 

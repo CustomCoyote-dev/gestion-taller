@@ -28,7 +28,7 @@ import {
   type PedidoPizarron,
 } from '@/hooks/use-pizarron'
 import { esImagen } from '@/lib/archivos'
-import { exigeTodoTerminado, SIGUIENTE_ESTADO } from '@/lib/cola'
+import { exigeTodoTerminado, siguienteEstado } from '@/lib/cola'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ARTE, ETIQUETA_ESTADO, ETIQUETA_PIEZAS, ETIQUETA_PRIORIDAD } from '@/lib/etiquetas'
 import { plural, textoONulo } from '@/lib/texto'
@@ -293,9 +293,9 @@ function GestionPedido({ pedido, onEntregado }: { pedido: PedidoPizarron; onEntr
   const yo = usePerfil()
   const refrescar = useRefrescarPedido()
   const [confirmarEntrega, setConfirmarEntrega] = useState(false)
-  const siguiente = SIGUIENTE_ESTADO[pedido.estado_general]
   const sinTerminar = pedido.partidas_pedido.filter((p) => p.estado_produccion !== 'terminado')
-  const faltaTerminar = siguiente !== undefined && exigeTodoTerminado(siguiente) && sinTerminar.length > 0
+  const siguiente = siguienteEstado(pedido.estado_general, pedido.partidas_pedido.length > 0 && sinTerminar.length === 0)
+  const faltaTerminar = siguiente !== null && exigeTodoTerminado(siguiente) && sinTerminar.length > 0
   const faltaResolver = pedido.tiene_cambios_pendientes && siguiente !== 'en_produccion'
 
   const editar = useMutation({

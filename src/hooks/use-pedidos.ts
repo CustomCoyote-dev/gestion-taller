@@ -181,6 +181,12 @@ export function useRefrescarPedido() {
     ])
 }
 
+/** Lo registra la propia base en la bitácora. */
+export async function entregarPedido(id: string) {
+  const { error } = await supabase.rpc('entregar_pedido', { p_pedido_id: id })
+  if (error) throw error
+}
+
 type EventoNuevo = Database['public']['Tables']['bitacora_actividad']['Insert'] & {
   pedido_id: string
   usuario_id: string

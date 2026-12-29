@@ -139,12 +139,25 @@ export function useClientesDelTaller() {
   })
 }
 
+/** Por RPC: el operario no lee la bitácora. Solo llega el último aviso de problema. */
+export function useMotivoPausa(partidaId: string, enPausa: boolean) {
+  return useQuery({
+    queryKey: ['taller', 'motivo', partidaId],
+    enabled: enPausa,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('motivo_pausa', { p_partida_id: partidaId }).abortSignal(signal)
+      if (error) throw error
+      return data
+    },
+  })
+}
+
 function useRefrescarTrabajo() {
   const queryClient = useQueryClient()
   // Admin y encargado también tienen abiertas las pantallas de pedidos.
   return () =>
     Promise.all(
-      ['taller', 'pizarron', 'pedido', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
+      ['taller', 'pizarron', 'pedidos', 'pedido', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
     )
 }
 

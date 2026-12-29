@@ -56,10 +56,14 @@ export function TarjetaPizarron({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          {p.partidas_pedido.length > 1 && (
-            <span className="tabular-nums">
-              {terminados} de {p.partidas_pedido.length} productos terminados
-            </span>
+          {terminados > 0 && terminados === p.partidas_pedido.length ? (
+            <span className="font-medium text-emerald-800">Terminado</span>
+          ) : (
+            p.partidas_pedido.length > 1 && (
+              <span className="tabular-nums">
+                {terminados} de {p.partidas_pedido.length} productos terminados
+              </span>
+            )
           )}
           {p.participantes_pedido.length > 0 && (
             <span className="flex min-w-0 items-center gap-1.5">

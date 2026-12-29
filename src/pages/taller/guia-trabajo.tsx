@@ -2,7 +2,7 @@ import { CircleCheckBig, PackageX, Play, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { Button } from '@/components/ui/button'
-import { useAvance, useMarcarAvance, type Trabajo } from '@/hooks/use-taller'
+import { useAvance, useMarcarAvance, useMotivoPausa, type Trabajo } from '@/hooks/use-taller'
 import { piezasContadas, piezasFaltantes, tareasDe } from '@/lib/avance-taller'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { plural } from '@/lib/texto'
@@ -28,6 +28,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
 
   const terminado = t.estado_produccion === 'terminado'
   const pausado = t.estado_produccion === 'pausado_con_problema'
+  const motivo = useMotivoPausa(t.id, pausado).data
   const contadas = piezasContadas(t)
   const trabajando = enOperacion && !terminado && !pausado && contadas
   const tareas = tareasDe(t)
@@ -52,6 +53,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
             <TriangleAlert className="size-6 shrink-0" aria-hidden />
             En pausa por un problema
           </p>
+          {motivo && <p className="text-lg break-words whitespace-pre-line">{motivo}</p>}
           <Button
             className="h-14 w-full text-lg"
             disabled={avance.isPending}

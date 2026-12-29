@@ -518,6 +518,10 @@ export type Database = {
       participar_en_pedido: { Args: { p_pedido_id: string; p_participa: boolean; p_usuario_id?: string }; Returns: undefined }
       /** admin, encargado y tienda. `p_antes` es la que se veía en pantalla. */
       poner_fecha_entrega: { Args: { p_pedido_id: string; p_antes: string | null; p_fecha: string }; Returns: undefined }
+      /** admin, encargado y tienda. Solo desde `listo_entrega`. */
+      entregar_pedido: { Args: { p_pedido_id: string }; Returns: undefined }
+      /** admin, encargado y operario. Por qué está en pausa; `null` si no lo está. */
+      motivo_pausa: { Args: { p_partida_id: string }; Returns: string | null }
       /** Pausa la partida y registra la alerta. */
       reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
       /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */

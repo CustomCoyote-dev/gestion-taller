@@ -87,6 +87,22 @@ export function enviarPorWhatsApp(documento: DocumentoCliente) {
   }
 }
 
+/** Solo texto, sin archivo. */
+export function abrirWhatsApp(telefono: string | null, mensaje: string) {
+  const url = enlaceWhatsApp(telefono, mensaje)
+  if (esTactil()) window.location.href = enlaceAppWhatsApp(telefono, mensaje)
+  const ventana = esTactil() ? null : window.open(url, '_blank')
+  if (ventana) {
+    ventana.opener = null
+    return
+  }
+  toast.info(telefonoWhatsApp(telefono) ? 'Si no se abrió WhatsApp, usa este botón' : 'El cliente no tiene teléfono: elige el contacto en WhatsApp', {
+    duration: DURACION,
+    closeButton: true,
+    action: { label: 'Abrir WhatsApp', onClick: () => window.open(url, '_blank', 'noopener') },
+  })
+}
+
 export function enviarPorCorreo(documento: DocumentoCliente) {
   const { datos } = documento
   const abrir = () => {

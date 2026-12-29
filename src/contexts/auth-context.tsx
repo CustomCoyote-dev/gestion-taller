@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { borrarBorrador } from '@/lib/borrador-guardado'
 import { supabase } from '@/lib/supabase'
 import type { PerfilUsuario } from '@/types/database'
 
@@ -35,8 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     // Dentro de este callback no se debe llamar a supabase: puede bloquearse.
     const { data } = supabase.auth.onAuthStateChange((evento, nueva) => {
-      // Equipos compartidos: el siguiente usuario no debe heredar datos en memoria.
-      if (evento === 'SIGNED_OUT') queryClient.clear()
+      // Equipos compartidos: el siguiente usuario no debe heredar datos ni pedidos a medias.
+      if (evento === 'SIGNED_OUT') {
+        queryClient.clear()
+        borrarBorrador()
+      }
       setSesion(nueva)
     })
     return () => {

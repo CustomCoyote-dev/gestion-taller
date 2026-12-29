@@ -116,12 +116,13 @@ export function useVersiones(disenoId: string) {
 
 export function useRefrescarBoveda() {
   const queryClient = useQueryClient()
+  // Un archivo nuevo pone el diseño en “Listo” y puede avanzar los pedidos que lo usan.
   return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['disenos'] }),
-      queryClient.invalidateQueries({ queryKey: ['versiones'] }),
-      queryClient.invalidateQueries({ queryKey: ['pizarron'] }),
-    ])
+    Promise.all(
+      ['disenos', 'versiones', 'pizarron', 'pedidos', 'pedido', 'bitacora', 'taller'].map((clave) =>
+        queryClient.invalidateQueries({ queryKey: [clave] }),
+      ),
+    )
 }
 
 /** Único camino para cambiar la vigente: la RPC desmarca la anterior en la misma transacción. */

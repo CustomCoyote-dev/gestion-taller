@@ -38,14 +38,18 @@
 - [x] **Ajuste 2J (Gorras con color y marca):** Las gorras se capturan por color y llevan marca administrable (`/admin/marcas`) o escrita con `Otra…` (`012`) — **APROBADO**
 - [x] **Ajuste 2K (Nombres con ubicación y precio por partes):** Los nombres son una ubicación más, la lista puede quedar pendiente (`trg_candado_nombres`) y el precio se suma por partes (`ubicaciones_precios`, `guardar_precios`, `013` y `014`) — **APROBADO**
 - [x] **Ajuste 2L (Etiqueta cosida y diagramas técnicos SVG/PNG):** Tercer tipo `etiqueta` (`015`), diagrama interactivo/lectura y conversión PNG en ambos PDFs (`ff6dd8d`) — **APROBADO**
-- [x] **Ajuste 2M (Bóveda Pro, `mm`, Madeira y Catálogo en Lote):** Migración `016` (`mm` predeterminado + borrado lógico en `versiones_diseno`), mini-galería en cuadrícula por cliente, fix `"Elegir archivo"`, lectura `.DST` (exacta) / `.EMB` (mejor esfuerzo), hilos Madeira (4 dígitos + paleta de 24 colores) y subida múltiple en `/catalogo-fotos` — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2P (Guía del operario por bordado):** contar piezas, un bordado a la vez con imagen, lugar y archivo juntos, nombres uno por uno — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2Q (Diseños solo en algunos colores):** elegir en qué piezas va cada diseño o etiqueta, cobrarlo solo en esas y verlo en pedido, taller y PDF — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2R (Taller compartido y bóveda por carpetas):** los pedidos llegan completos al taller y cada quien toma el suyo; pedidos sin fecha; bóveda por cliente y tags — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2S (Diseños del taller en cualquier pedido):** carpeta propia del taller y sus diseños disponibles para todos los clientes — *entregado, pendiente de revisión de Antigravity*
-- [x] **Ajuste 2T (Elegir cliente):** lista completa en orden alfabético al tocar la búsqueda, sin clientes recientes — *entregado, pendiente de revisión de Antigravity*
+- [x] **Ajuste 2M (Bóveda Pro, `mm`, Madeira y Catálogo en Lote):** Migración `016` (`mm` predeterminado + borrado lógico en `versiones_diseno`), mini-galería en cuadrícula por cliente, fix `"Elegir archivo"`, lectura `.DST` (exacta) / `.EMB` (mejor esfuerzo), hilos Madeira (4 dígitos + paleta de 24 colores) y subida múltiple en `/catalogo-fotos` (`2974bfa`) — **APROBADO**
+- [x] **Ajuste 2N (Calma Editorial: Presupuesto Limpio, Diagramas 2D y PDFs):** Cargos extra activables bajo demanda (`+ Cobrar ...`), diagramas 2D sin `"Cuello"` en prendas y con colores sincronizados por número de ubicación entre PC/móvil y texto, Hoja de Producción priorizando Cantidad + Marca (sin *"estabilizador"*) y ajuste de paginación en PDFs (`d55170e`) — **APROBADO**
+- [x] **Ajuste 2O (Modo Taller Checklist de Gym, Calendario Heat-Map y Pendientes en Rojo):** Modo Taller guiado tipo checklist con barra de progreso, `encargado_taller` viendo todos los trabajos activos, `"Productos dañados"` en lugar de `"Merma"`, Calendario con celda completa coloreada (Urgente siempre predomina) y acento rojo estricto en todo lo pendiente (`afe2e80`) — **APROBADO**
+- [x] **Ajuste 2P (Guía del operario por bordado):** contar piezas, un bordado a la vez con imagen, lugar y archivo juntos, nombres uno por uno (`d59e9ce`, `017`) — **APROBADO**
+- [x] **Ajuste 2Q (Diseños solo en algunos colores):** elegir en qué piezas va cada diseño o etiqueta, cobrarlo solo en esas y verlo en pedido, taller y PDF (`a45d5e2`, `018`) — **APROBADO**
+- [x] **Ajuste 2R (Taller compartido y bóveda por carpetas):** los pedidos llegan completos al taller y cada quien toma el suyo; pedidos sin fecha; bóveda por cliente y tags (`f958d2f`, `019`, `020`) — **APROBADO** *(con mejora menor no bloqueante en `022`: limitar `participar_en_pedido` a `pedido_en_taller`)*
+- [x] **Ajuste 2S (Diseños del taller en cualquier pedido):** carpeta propia del taller y sus diseños disponibles para todos los clientes (`9d96dce`, `021`) — **APROBADO** *(con mejora menor no bloqueante en `022`: proteger `clientes.es_taller` en trigger)*
+- [x] **Ajuste 2T (Elegir cliente):** lista completa en orden alfabético al tocar la búsqueda, sin clientes recientes (`7a6f445`) — **APROBADO**
+- [x] **Simplificación Definitiva — Bloque A (Flujo automático + `022`):** Archivo vigente → Diseño `"Listo"`, operario inicia/cuenta → `en_produccion`, todo terminado → `listo_entrega` automático, Tienda entrega con aviso de saldo + botón WhatsApp `"Avisar listo"`, borrador en `localStorage`, + blindajes de 2R/2S (`participar_en_pedido`, `es_taller`, `version_orden` en fecha)
+- [ ] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario mostrando motivo de pausa y detalle de `MODIFICADO`
+- [ ] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados
+- [ ] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -255,8 +259,37 @@
 * **Paso Cliente:** la lista está cerrada hasta tocar `Buscar cliente`; entonces muestra a todos de la A a la Z y se filtra al escribir. Al final de la barra, un botón cuadrado cambia el orden: A–Z, Z–A o registrados más recientes.
 * **Verificado:** `npm run build` sin errores y Chromium a 360 y 1280 px. Sin migraciones. Datos temporales borrados.
 
-### Cierre de los Ajustes 2M a 2T (Claude, 2026-12-28) — PENDIENTE DE REVISIÓN
+### Revisión de Ajustes 2M a 2T (Antigravity, 2026-12-28) — APROBADOS (sin correcciones bloqueantes)
 
-* **Documento para revisarlos juntos:** `ENTREGA_AJUSTES_2M_2T.md` (commits, decisiones por validar, límites y pruebas pendientes).
+* **Verificación prioritaria de seguridad en 2R (`019_taller_compartido.sql`):** **CONFIRMADO.** Aunque el operario ahora ve y toma todos los pedidos activos del taller (`mis_partidas_operario()` ya no filtra por asignación), las políticas RLS siguen bloqueando por completo al `operario` en `clientes`, `clientes_fiscales`, `pedidos_entrega`, `solicitudes_cambio`, `bitacora_actividad`, `pedidos_financiero`, `partidas_precios`, `ubicaciones_precios` y `pagos_pedido`. `perfiles_select` solo expone nombres/rol de compañeros participantes (sin correos, teléfonos ni contraseñas).
+* **Auditoría de migraciones `016`–`021`:**
+  * **2M (`016`):** Aprobado. `versiones_vigente_sin_eliminar`, `eliminar_version_diseno()` y `siguiente_version_diseno()` impecables.
+  * **2N (`d55170e`), 2O (`afe2e80`), 2T (`7a6f445`):** Aprobados.
+  * **2P (`017`):** Aprobado. Muy limpio el mecanismo `set_config('taller.avance', ..., true)` para que el operario solo toque `avance_taller`/`estado_piezas`/`notas_recepcion` vía RPC validada.
+  * **2Q (`018`):** Aprobado. `recalcular_importes()` y reapertura selectiva por color en `contar_piezas_taller()` muy sólidos.
+  * **2R (`019`, `020`) y 2S (`021`):** Aprobados con **2 correcciones menores NO bloqueantes** (recomendadas en una migración corta `022_blindaje_2r_2s.sql` antes de crear `taller-produccion`):
+    1. *(2R — `019`):* En `participar_en_pedido()`, validar `pedido_en_taller(p_pedido_id)` en lugar de `estado_general NOT IN ('cotizacion', 'cancelado')`, para impedir que alguien entre o salga de un pedido ya `entregado`.
+    2. *(2S — `021`):* En `proteger_credito_cliente()`, impedir modificar `clientes.es_taller` (cualquier rol en `INSERT`/`UPDATE`) para que nadie pueda apagar accidentalmente la carpeta `Taller` por API.
+    3. *(Opcional en `022`):* En `poner_fecha_entrega()`, si se cambia una fecha que ya existía estando el pedido `en_produccion`/`control_calidad`/`listo_entrega`, subir `version_orden` para invalidar hojas impresas con la fecha anterior.
+* **Las 17 decisiones de la sección 4 de `ENTREGA_AJUSTES_2M_2T.md` quedan VALIDADAS Y APROBADAS.**
+* **Pruebas automáticas:** No bloquear la salida a producción por esto; agendar una suite ligera permanente (Vitest para lógica de precios/colores/medidas + 1 script SQL de verificación RLS del operario) al arrancar Fase 3.
+* **Orden para separar `taller-produccion`:** (1) aplicar `022` en `taller-pruebas` → (2) pruebas reales de Nelson en celular → (3) crear `taller-produccion` aplicando `001`–`022` en orden + desplegar `crear-usuario` y `cambiar-acceso` + crear primer `admin` y datos de `Matriz` + subir fotos de gorras en lote → (4) separar ramas (`pruebas` → `taller-pruebas`, `main` → `taller-produccion`) y alojamiento comercial.
 * **Atención en 2R:** a petición de Nelson, reemplaza dos reglas ya aprobadas: el candado de fecha de la `010` y que el operario viera solo lo asignado.
 * **`REGLAS_DEL_SISTEMA.md` puesto al día:** servicio `vinil`, tipo de ubicación, guía del operario y sin estabilizador.
+
+### Entrega del Bloque A de la Simplificación Definitiva (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** el pedido se quedaba atorado si nadie movía los estados a mano. Ahora sigue al trabajo del taller.
+* **Migración `022_flujo_automatico_y_blindaje.sql`** (aplicada en `taller-pruebas`):
+  * **Diseño:** al subir o marcar vigente un archivo, los productos que ya tienen todos sus archivos pasan a `Listo`. Asignar un diseño sin archivo los regresa a `Pendiente`.
+  * **Trabajo:** al empezar, contar piezas o marcar avance, el pedido pasa a `en_produccion` y Tienda ya no lo edita libremente. Con todo terminado pasa a `listo_entrega`; si un producto se reabre, regresa.
+  * **Entrega:** RPC `entregar_pedido` para admin, Tienda y encargado.
+  * **Blindajes:** nadie entra ni sale de un pedido entregado; nadie cambia `clientes.es_taller`; cambiar una fecha ya puesta con el pedido en producción sube la versión de la orden.
+  * **Motivo de pausa:** RPC `motivo_pausa`, que da al operario solo el último aviso de problema.
+* **Pantallas:** `Avisar por WhatsApp` y `Marcar entregado`, con aviso de saldo y atajo para cobrarlo. El borrador se queda en el equipo y se borra al guardar, abortar o cerrar sesión. La tarjeta de un solo producto ya dice `Terminado`.
+* **Verificado:** `npm run build` sin errores; 30 casos de la `022` en transacción revertida; ciclo completo en Chromium con operario, Tienda y encargado. El operario hizo cero consultas prohibidas. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. La `022` no movió los pedidos que ya existían. `PED-0038`, `PED-0039` y `PED-0041` tienen todo terminado con un estado anterior: se pasan a `Listo` con el botón del pedido.
+  2. Si todo está terminado pero hay un cambio por revisar, el pedido espera. Si el taller lo rechaza, pasa a `Listo` solo.
+  3. En `MODIFICADO`, el operario ve el aviso de preguntar al encargado, no el texto del cambio: Tienda lo escribe libremente y podría incluir precios.
+  4. Las fotos nuevas no caben en el borrador del equipo. Si se cierra la app, avisa que hay que elegirlas otra vez.

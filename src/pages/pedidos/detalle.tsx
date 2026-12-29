@@ -43,6 +43,7 @@ import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/boton
 import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero, DialogoAbono } from '@/pages/pedidos/bloque-financiero'
 import { EntregaPedido } from '@/pages/pedidos/editar-entrega'
+import { EntregaCliente } from '@/pages/pedidos/entrega-cliente'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
 import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
@@ -218,6 +219,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       )}
 
       <div role="group" aria-label="Acciones del pedido" className="flex flex-wrap gap-2">
+        {estado === 'listo_entrega' && <EntregaCliente pedido={pedido} />}
         {falta > 0 && puedeCobrar(yo.rol) ? (
           <Button className="h-11 max-sm:has-[>svg]:px-2" onClick={() => setDialogo('anticipo')}>
             <HandCoins aria-hidden />
