@@ -19,7 +19,7 @@ import { ETIQUETA_PONCHADOR } from '@/lib/etiquetas'
 import { leerBordado, type DatosBordado } from '@/lib/leer-bordado'
 import { supabase } from '@/lib/supabase'
 import { enMayusculas, plural, textoONulo } from '@/lib/texto'
-import { aSecuencia, EditorHilos, hilosDelArchivo, problemaHilos, type FilaHilo } from '@/pages/boveda/editor-hilos'
+import { aSecuencia, EditorHilos, hilosDelArchivo, problemaHilos, sinHilosDelArchivo, type FilaHilo } from '@/pages/boveda/editor-hilos'
 import { PARAMETROS } from '@/pages/boveda/parametros'
 import type { EstadoPonchador, Servicio, UnidadMedida } from '@/types/database'
 
@@ -68,7 +68,7 @@ export function FormularioVersion({
   const [vigente, setVigente] = useState(true)
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const archivoActual = useRef<File | null>(null)
-  /** La que trajo el .EMB, para no confundirla con una elegida a mano. */
+  /** La que salió del archivo de producción, para no confundirla con una elegida a mano. */
   const vistaLeida = useRef<File | null>(null)
   const proporcionDiseno = useProporcionDiseno(diseno)
   // La imagen que se está subiendo manda sobre la versión anterior.
@@ -160,15 +160,18 @@ export function FormularioVersion({
     // Mientras se leía pudo elegirse otro.
     if (archivoActual.current !== archivo) return
     setLectura(datos ? { datos } : { sinDatos: extensionDe(archivo.name) })
-    if (!datos) return
+    if (!datos) {
+      setHilos(sinHilosDelArchivo)
+      return
+    }
     if (datos.puntadas) setPuntadas(String(datos.puntadas))
     if (datos.ancho && datos.alto) {
       setAncho(String(datos.ancho))
       setAlto(String(datos.alto))
       setUnidad('mm')
     }
-    const { colores, codigosMadeira, vistaPrevia: imagen } = datos
-    if (colores) setHilos((filas) => hilosDelArchivo(filas, colores, codigosMadeira))
+    const { colores, hilos: leidos, vistaPrevia: imagen } = datos
+    if (colores) setHilos((filas) => hilosDelArchivo(filas, colores, leidos))
     ponerVistaLeida(imagen)
   }
 
@@ -331,7 +334,7 @@ function AvisoLectura({ lectura }: { lectura: Lectura }) {
         ? 'El .EMB es un formato propietario de Wilcom y este no dejó leer sus datos. Puedes subirlo igual y capturarlos a mano.'
         : 'No se pudieron leer los datos de este archivo. Puedes subirlo igual y capturarlos a mano.'
   } else {
-    const { puntadas, ancho, alto, colores, vistaPrevia } = lectura.datos
+    const { puntadas, ancho, alto, colores, hilos, vistaPrevia } = lectura.datos
     const leido = [
       puntadas && plural(puntadas, 'puntada'),
       ancho && alto && `${ancho} × ${alto} mm`,
@@ -339,6 +342,7 @@ function AvisoLectura({ lectura }: { lectura: Lectura }) {
       vistaPrevia && 'vista previa',
     ].filter(Boolean)
     texto = `Leído del archivo: ${leido.join(' · ')}. Revísalo antes de guardar.`
+    if (vistaPrevia && hilos.length === 0) texto += ' Los colores de la imagen son de muestra: este archivo no guarda los del hilo.'
   }
   return (
     <p role="status" className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">

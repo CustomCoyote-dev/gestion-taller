@@ -38,6 +38,25 @@ const TONOS = new Map([
   ['KAKI', '#b59b6a'],
 ] as [string, string][])
 
+const RGB = COLORES.map(({ nombre, tono }) => {
+  const v = parseInt(tono.slice(1), 16)
+  return { nombre, r: v >> 16, g: (v >> 8) & 0xff, b: v & 0xff }
+})
+
+/** Sin tinte apreciable: blancos, grises y negros. */
+const esNeutro = (r: number, g: number, b: number) => Math.max(r, g, b) - Math.min(r, g, b) <= 16
+const NEUTROS = RGB.filter((c) => esNeutro(c.r, c.g, c.b))
+
+/** El color de la paleta que más se parece a la vista (distancia "redmean"). Componentes de 0 a 255. */
+export function colorMasCercano(r: number, g: number, b: number): string {
+  const distancia = (c: (typeof RGB)[number]) => {
+    const rojo = (c.r + r) / 2
+    return (2 + rojo / 256) * (c.r - r) ** 2 + 4 * (c.g - g) ** 2 + (2 + (255 - rojo) / 256) * (c.b - b) ** 2
+  }
+  // Un gris medio queda "más cerca" del verde militar que de los grises de la paleta.
+  return (esNeutro(r, g, b) ? NEUTROS : RGB).reduce((mejor, c) => (distancia(c) < distancia(mejor) ? c : mejor)).nombre
+}
+
 /** `null` si no se conoce: mejor sin muestra que con una equivocada. */
 export function tonoDe(color: string): string | null {
   return TONOS.get(enMayusculas(color).replace(/\s+/g, ' ')) ?? null

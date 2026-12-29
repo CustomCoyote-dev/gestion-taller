@@ -346,3 +346,16 @@
 * **Por revisar en la base:** los permisos de `entregar_pedido`, `motivo_pausa`, `agregar_producto` y `quitar_producto`, y los triggers de la 022.
 * **Pedidos de antes del flujo automático:** PED-0038, PED-0039 y PED-0041 tienen todo terminado, pero no pasaron solos a `Listo`. Salen en `Necesita atención` y se mueven con `Pasar a “Listo”` dentro del pedido. No se tocaron.
 * **Sin probar:** celulares reales y la app instalada; todo se revisó en Chromium.
+
+### Entrega del Ajuste 2U (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** los `.EMB` del taller traen el color real de cada hilo y no se aprovechaba; los `.DST` no tenían miniatura.
+* **`.EMB`:** cada parada precarga su color, el más parecido de la paleta de 24, y el código Madeira si la carta es Madeira. Los de versiones anteriores de Wilcom no traen `threads`; en esos se lee `sequence list`.
+* **`.DST`:** se leen las puntadas. Dan una vista previa PNG y suplen los campos del encabezado que vengan en cero o dañados. El formato no guarda colores: los de la imagen son de muestra y el aviso lo dice.
+* **Al cambiar de archivo** se reemplazan los hilos que precargó el anterior; lo corregido a mano se queda en su lugar.
+* **Verificado:** `npm run build` sin errores. En Chromium, con los 1,817 `.EMB` y 65 `.DST` de la carpeta del taller: puntadas en todos, color en todas las paradas y vista previa en todos los `.DST`. También encabezados dañados, archivos cortados y el formulario a 360 px. Sin migraciones. No se guardó ninguna versión en `taller-pruebas`.
+* **Decisiones por validar:**
+  1. Un hilo Madeira con color y sin código ya se puede guardar, para completarlo después. Un código incompleto sigue sin aceptarse.
+  2. Los grises, blancos y negros solo se comparan entre sí: un gris medio salía como `Verde militar`.
+  3. 552 `.EMB` no dieron vista previa: esa imagen se elige a mano.
+  4. Con más de 99 paradas (17 archivos con muchos diseños juntos) no se precargan los hilos.

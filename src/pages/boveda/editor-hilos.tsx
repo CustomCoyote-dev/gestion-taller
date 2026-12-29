@@ -2,33 +2,50 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import type { HiloLeido } from '@/lib/leer-bordado'
 import { enMayusculas } from '@/lib/texto'
 import { SelectorColor } from '@/pages/pedidos/selector-color'
 import type { HiloSecuencia } from '@/types/database'
 
-export type FilaHilo = Omit<HiloSecuencia, 'orden'> & { clave: string }
+export type FilaHilo = Omit<HiloSecuencia, 'orden'> & {
+  clave: string
+  /** Vino del archivo y nadie la ha tocado: si se elige otro archivo, se reemplaza. */
+  delArchivo?: boolean
+}
 
 /** La que usa el taller. Sus códigos son siempre de cuatro dígitos. */
 const MADEIRA = 'MADEIRA'
 const esMadeira = (fila: FilaHilo) => enMayusculas(fila.marca) === MADEIRA
 
-export function hiloNuevo(codigo = ''): FilaHilo {
-  return { clave: crypto.randomUUID(), marca: MADEIRA, codigo_hilo: codigo, nombre_color: '' }
+export function hiloNuevo(leido?: HiloLeido): FilaHilo {
+  return {
+    clave: crypto.randomUUID(),
+    marca: MADEIRA,
+    codigo_hilo: leido?.codigoMadeira ?? '',
+    nombre_color: enMayusculas(leido?.color ?? ''),
+    delArchivo: !!leido,
+  }
 }
 
 /** La marca viene puesta: por sí sola no cuenta como captura. */
 const sinLlenar = (f: FilaHilo) => !f.codigo_hilo.trim() && !f.nombre_color.trim() && (esMadeira(f) || !f.marca.trim())
 
-/** Un renglón por color del archivo, sin perder lo que ya se capturó. */
-export function hilosDelArchivo(filas: FilaHilo[], colores: number, codigos: (string | null)[]): FilaHilo[] {
-  const llenas = filas.filter((f) => !sinLlenar(f))
-  if (llenas.length > 0) return [...llenas, ...Array.from({ length: Math.max(0, colores - llenas.length) }, () => hiloNuevo())]
-  return Array.from({ length: colores }, (_, i) => hiloNuevo(codigos[i] ?? ''))
+const capturada = (f: FilaHilo | undefined) => !!f && !f.delArchivo && !sinLlenar(f)
+
+/** Un renglón por parada del archivo. Lo capturado a mano se queda en su lugar. */
+export function hilosDelArchivo(filas: FilaHilo[], colores: number, leidos: HiloLeido[]): FilaHilo[] {
+  const ultima = filas.findLastIndex(capturada)
+  return Array.from({ length: Math.max(colores, ultima + 1) }, (_, i) => (capturada(filas[i]) ? filas[i] : hiloNuevo(leidos[i])))
 }
+
+/** Cuando el archivo nuevo no se entiende, los hilos del anterior ya no valen. */
+export const sinHilosDelArchivo = (filas: FilaHilo[]) => filas.filter((f) => !f.delArchivo)
 
 function problemaCodigo(f: FilaHilo): string | null {
   if (!esMadeira(f) || /^\d{4}$/.test(f.codigo_hilo)) return null
   const n = f.codigo_hilo.length
+  // El archivo casi siempre trae el color sin código: se puede completar después.
+  if (n === 0 && f.nombre_color.trim()) return null
   return n === 0 ? 'falta el código Madeira de 4 dígitos' : `el código Madeira lleva 4 dígitos y tiene ${n}`
 }
 
@@ -66,7 +83,7 @@ export function EditorHilos({ filas, onCambiar }: { filas: FilaHilo[]; onCambiar
     onCambiar(nuevas)
   }
   const cambiar = (clave: string, cambios: Partial<FilaHilo>) =>
-    onCambiar(filas.map((f) => (f.clave === clave ? { ...f, ...cambios } : f)))
+    onCambiar(filas.map((f) => (f.clave === clave ? { ...f, ...cambios, delArchivo: false } : f)))
 
   return (
     <fieldset className="min-w-0 space-y-3">
