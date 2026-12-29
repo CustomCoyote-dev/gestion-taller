@@ -18,9 +18,13 @@ import type {
 export const ETIQUETA_ROL: Record<Rol, string> = {
   admin: 'Administrador',
   tienda: 'Tienda',
-  encargado_taller: 'Encargado de taller',
-  operario: 'Operario',
+  // Ya no se asigna: solo para las cuentas que lo conservan.
+  encargado_taller: 'Taller (encargado)',
+  operario: 'Taller',
 }
+
+/** Los que se pueden elegir. Igual que `ROLES` en la función `crear-usuario`. */
+export const ROLES_ASIGNABLES: readonly Rol[] = ['admin', 'tienda', 'operario']
 
 export const ETIQUETA_ESTACION: Record<EstacionPrincipal, string> = {
   ninguna: 'Ninguna',
@@ -81,7 +85,7 @@ export const ETIQUETA_PIEZAS: Record<EstadoPiezas, string> = {
 export const ETIQUETA_PRODUCCION: Record<EstadoProduccion, string> = {
   en_espera: 'En espera',
   en_proceso: 'En proceso',
-  pausado_con_problema: 'Pausado con problema',
+  pausado_con_problema: 'En pausa',
   terminado: 'Terminado',
 }
 
@@ -110,7 +114,7 @@ export const ETIQUETA_EVENTO: Record<TipoEvento, string> = {
   cambio_estado: 'Cambio de estado',
   archivo_subido: 'Archivo subido',
   aprobacion: 'Aprobación',
-  alerta_problema: 'Problema',
+  alerta_problema: 'Pendiente por…',
   edicion_produccion: 'Cambio en el pedido',
 }
 

@@ -23,6 +23,19 @@ export function renglonesPiezas(matriz: MatrizTallasColores | null, total: numbe
   return renglones.size > 0 ? [...renglones.values()] : [{ clave: 'piezas', color: null, talla: null, cantidad: total }]
 }
 
+/** Por color, con sus tallas: "NEGRO, 12: M 5, L 7". Solo los colores en que va el bordado. */
+export function piezasPorColor(renglones: RenglonPiezas[], colores: string[] | null) {
+  const grupos = new Map<string | null, { color: string | null; cantidad: number; tallas: { talla: string; cantidad: number }[] }>()
+  for (const r of renglones) {
+    if (colores && (r.color === null || !colores.includes(r.color))) continue
+    const g = grupos.get(r.color) ?? { color: r.color, cantidad: 0, tallas: [] }
+    g.cantidad += r.cantidad
+    if (r.talla) g.tallas.push({ talla: r.talla, cantidad: r.cantidad })
+    grupos.set(r.color, g)
+  }
+  return [...grupos.values()]
+}
+
 export type NombrePorHacer = NombreLista & { clave: ClaveAvance }
 
 export type Tarea = {
@@ -115,12 +128,6 @@ export const seReabren = (t: Trabajo, faltan: Record<string, number>) => {
   return tareasDe(t).some((x) => x.tipo !== 'nombres' && x.hecha && faltantesEn(llegaron, x.ubicacion?.colores ?? null) > 0)
 }
 
-/** Las que el conteo del taller dejó anotadas como faltantes. */
+/** En pedidos de antes, las que el conteo del taller dejó anotadas como faltantes. */
 export const piezasFaltantes = (t: Trabajo) =>
   Object.values(t.avance_taller.piezas?.faltan ?? {}).reduce((a, b) => a + b, 0)
-
-/** Se cuenta otra vez si cambió la cantidad pedida, o si recepción ya puso en verde lo que aquí faltaba. */
-export const piezasContadas = (t: Trabajo) =>
-  t.estado_produccion === 'terminado' ||
-  (t.avance_taller.piezas?.total === t.cantidad_total_piezas &&
-    !(piezasFaltantes(t) > 0 && t.estado_piezas === 'completo_en_taller'))

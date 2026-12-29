@@ -29,8 +29,9 @@ export function DetalleDiseno({
   onCerrar: () => void
 }) {
   const { rol } = usePerfil()
-  const soloVigente = rol === 'operario'
-  const puedeVersionar = rol === 'admin' || rol === 'encargado_taller'
+  const esOperario = rol === 'operario'
+  const puedeVersionar = rol !== 'tienda'
+  const puedeEliminar = rol === 'admin' || rol === 'encargado_taller'
   const versiones = useVersiones(diseno.id)
   const marcar = useMarcarVigente()
   const eliminar = useEliminarVersion()
@@ -49,7 +50,7 @@ export function DetalleDiseno({
   } else if (versiones.data.length === 0) {
     historial = (
       <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
-        {soloVigente ? 'Todavía no hay versión vigente. Avisa al encargado.' : 'Este diseño todavía no tiene versiones de producción.'}
+        Este diseño todavía no tiene versiones de producción.
       </p>
     )
   } else {
@@ -61,7 +62,7 @@ export function DetalleDiseno({
               version={v}
               servicio={diseno.tipo_servicio}
               onMarcar={puedeVersionar && !v.es_vigente ? () => marcar.mutate(v) : undefined}
-              onEliminar={puedeVersionar && !v.es_vigente ? () => setPorEliminar(v) : undefined}
+              onEliminar={puedeEliminar && !v.es_vigente ? () => setPorEliminar(v) : undefined}
               ocupada={marcar.isPending || eliminar.isPending}
             />
           </li>
@@ -109,7 +110,7 @@ export function DetalleDiseno({
                   </BotonDescargar>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {soloVigente ? 'Sin referencia.' : 'Agrégala con “Editar”.'}
+                    {esOperario ? 'Sin referencia.' : 'Agrégala con “Editar”.'}
                   </p>
                 )}
                 {acciones}
@@ -118,7 +119,7 @@ export function DetalleDiseno({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-semibold">{soloVigente ? 'Versión vigente' : 'Historial de versiones'}</h3>
+              <h3 className="font-semibold">Historial de versiones</h3>
               {puedeVersionar && (
                 <Button className="h-11" onClick={() => setSubiendo(true)}>
                   <Upload aria-hidden />
@@ -128,8 +129,8 @@ export function DetalleDiseno({
             </div>
             {rol === 'tienda' && (
               <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
-                Aquí puedes consultar y descargar. Las versiones de producción (.EMB y vectores) las sube el Encargado de
-                Taller o un Administrador.
+                Aquí puedes consultar y descargar. Las versiones de producción (.EMB y vectores) las sube Taller o un
+                administrador.
               </p>
             )}
             {historial}
@@ -207,7 +208,7 @@ function FilaVersion({
           <details className="group text-sm">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
               <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
-              Secuencia de hilos ({v.secuencia_hilos.length})
+              Secuencia de bordado ({v.secuencia_hilos.length})
             </summary>
             <ol className="space-y-1">
               {v.secuencia_hilos.map((h) => (

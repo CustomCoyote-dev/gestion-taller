@@ -83,8 +83,8 @@ function Problema({ partida }: { partida: PartidaDetalle }) {
     <div className="flex items-start gap-2 rounded-md bg-destructive p-3 text-white">
       <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
       <p className="min-w-0 break-words whitespace-pre-line">
-        <span className="font-semibold">{partida.tipo_producto} en pausa con problema</span>
-        {motivo && `: ${motivo}`}
+        <span className="font-semibold">{partida.tipo_producto} en pausa{motivo && '. Pendiente por: '}</span>
+        {motivo}
       </p>
     </div>
   )

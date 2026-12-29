@@ -170,11 +170,11 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
       {p.nombres.length > 0 && !p.ubicaciones.some((u) => u.tipo === 'nombres') && (
         <>
           <TablaNombres nombres={p.nombres} tamano={12} />
-          <Text style={[e.negrita, { color: COLOR.rojo }]}>Falta decir dónde van los nombres. Pregunta al encargado.</Text>
+          <Text style={[e.negrita, { color: COLOR.rojo }]}>Falta decir dónde van los nombres. Pregunta a un administrador.</Text>
         </>
       )}
       {p.ubicaciones.length === 0 && (
-        <Text style={[e.negrita, { color: COLOR.rojo }]}>Sin ubicaciones capturadas. Pregunta al encargado.</Text>
+        <Text style={[e.negrita, { color: COLOR.rojo }]}>Sin ubicaciones capturadas. Pregunta a un administrador.</Text>
       )}
       {p.ubicaciones.map((u, i) => {
         if (u.tipo === 'nombres') return <UbicacionNombres key={i} ubicacion={u} numero={i + 1} partida={p} />
@@ -203,7 +203,7 @@ function UbicacionEtiqueta({ ubicacion: u, numero }: PropsUbicacion) {
         </Text>
         <Text>
           <Text style={e.negrita}>Cómo es y cómo se cose: </Text>
-          {u.instrucciones ?? 'Sin capturar. Pregunta al encargado.'}
+          {u.instrucciones ?? 'Sin capturar. Pregunta a un administrador.'}
         </Text>
       </View>
     </View>
@@ -261,7 +261,7 @@ function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servic
               <NombreExacto nombre={u.archivo.nombre} />
             </>
           ) : (
-            <Text style={[e.negrita, { color: COLOR.rojo }]}>SIN ARCHIVO VIGENTE. No empezar: avisa al encargado.</Text>
+            <Text style={[e.negrita, { color: COLOR.rojo }]}>SIN ARCHIVO VIGENTE. No empezar: avisa a un administrador.</Text>
           )}
           {u.medidasArchivo && <Dato nombre="Medida del archivo">{u.medidasArchivo}</Dato>}
           {bordado && u.archivo && (
@@ -285,13 +285,13 @@ function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servic
       {bordado && u.hilos.length > 0 && (
         <Tabla
           tamano={11}
-          encabezado={<Text style={e.negrita}>Secuencia de hilos: {u.ubicacion}</Text>}
+          encabezado={<Text style={e.negrita}>Secuencia de bordado: {u.ubicacion}</Text>}
           columnas={['Orden', 'Marca', 'Código', 'Color']}
           anchos={[1, 3, 2, 4]}
           filas={u.hilos.map((h) => [String(h.orden), h.marca || '—', h.codigo || '—', h.color || '—'])}
         />
       )}
-      {bordado && u.archivo && u.hilos.length === 0 && <Text style={e.negrita}>Secuencia de hilos sin capturar</Text>}
+      {bordado && u.archivo && u.hilos.length === 0 && <Text style={e.negrita}>Secuencia de bordado sin capturar</Text>}
       {servicio !== 'bordado' && u.parametros.length > 0 && (
         <Tabla
           tamano={11}

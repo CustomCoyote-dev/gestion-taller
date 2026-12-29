@@ -1,5 +1,6 @@
 import { CloudOff, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Campana } from '@/components/campana'
 import { MenuUsuario } from '@/components/menu-usuario'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ export function EncabezadoPagina({ titulo, accion }: { titulo: string; accion?: 
       <h1 className="min-w-0 text-xl font-semibold break-words lg:text-2xl">{titulo}</h1>
       <div className="flex shrink-0 items-center gap-1.5 empty:hidden">
         {accion}
+        <Campana className="lg:hidden" />
         <MenuUsuario />
       </div>
     </div>

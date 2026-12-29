@@ -9,13 +9,13 @@ import type {
   EstadoArte,
   EstadoGeneral,
   EstadoPiezas,
-  EstadoProduccion,
   MatrizTallasColores,
   MetodoPago,
   OrigenMercancia,
   Prioridad,
   Rol,
   Servicio,
+  PartidaPedido,
   TipoUbicacion,
   UnidadMedida,
 } from '@/types/database'
@@ -103,15 +103,21 @@ export function puedeAsignarDiseno(rol: Rol, estado: EstadoGeneral) {
 /** Tallas, cantidades y ubicaciones: mismos permisos que los diseños. */
 export const puedeEditarPartida = puedeAsignarDiseno
 
-/** Agregar o quitar productos: solo mientras nadie ha empezado. Igual que `exigir_pedido_sin_empezar` en la base. */
+/** Agregar o quitar productos: solo mientras nadie ha empezado. En pausa sin haber empezado no cuenta. Igual que `exigir_pedido_sin_empezar` en la base. */
 export function puedeCambiarProductos(
   rol: Rol,
-  p: { estado_general: EstadoGeneral; partidas_pedido: { estado_produccion: EstadoProduccion }[] },
+  p: { estado_general: EstadoGeneral; partidas_pedido: Pick<PartidaPedido, 'estado_produccion' | 'primera_pieza_verificada' | 'avance_taller'>[] },
 ) {
   return (
     rol !== 'operario' &&
     !congeladoParaTienda(p.estado_general) &&
-    p.partidas_pedido.every((x) => x.estado_produccion === 'en_espera')
+    p.partidas_pedido.every(
+      (x) =>
+        x.estado_produccion === 'en_espera' ||
+        (x.estado_produccion === 'pausado_con_problema' &&
+          !x.primera_pieza_verificada &&
+          Object.keys(x.avance_taller).length === 0),
+    )
   )
 }
 

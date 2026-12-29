@@ -1,22 +1,23 @@
 import { Check, CircleCheckBig, Undo2 } from 'lucide-react'
 import { BotonDescargar } from '@/components/boton-descargar'
-import { NumeroUbicacion, VistaUbicacion } from '@/components/diagrama-producto'
+import { NumeroUbicacion, tieneVista, VistaUbicacion } from '@/components/diagrama-producto'
 import { InsigniaEtiqueta } from '@/components/insignias-pedido'
 import { Miniatura } from '@/components/miniatura'
 import { NombreColor } from '@/components/muestra-color'
 import { Button } from '@/components/ui/button'
 import type { Trabajo } from '@/hooks/use-taller'
 import { nombreProduccion } from '@/lib/archivos'
-import type { NombrePorHacer, Tarea } from '@/lib/avance-taller'
+import { piezasPorColor, renglonesPiezas, type NombrePorHacer, type Tarea } from '@/lib/avance-taller'
 import { tonoUbicacion } from '@/lib/colores-ubicacion'
 import { textoMedidas } from '@/lib/medidas'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { UNITALLA } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
+import { CodigosMadeira, sinCodigoMadeira } from '@/pages/taller/codigos-madeira'
 import { leerParametros, TITULO_PARAMETROS } from '@/pages/boveda/parametros'
 
-/** Un bordado completo: qué es, dónde va, en cuáles piezas y su archivo. */
+/** Un bordado completo, en el orden en que se necesita: dónde va, el diseño, los códigos que falten y las piezas. */
 export function TarjetaTarea({
   trabajo: t,
   tarea,
@@ -25,6 +26,7 @@ export function TarjetaTarea({
   onElegir,
   onPrimeraPieza,
   guardando,
+  enOperacion,
 }: {
   trabajo: Trabajo
   tarea: Tarea
@@ -35,6 +37,8 @@ export function TarjetaTarea({
   onElegir?: () => void
   onPrimeraPieza: () => void
   guardando: boolean
+  /** El pedido está en el taller: se pueden completar códigos aunque no se haya empezado. */
+  enOperacion: boolean
 }) {
   const u = tarea.ubicacion
   const diseno = u?.disenos_boveda
@@ -42,6 +46,8 @@ export function TarjetaTarea({
   const ruta = vigente?.archivo_produccion_path
   const medidas = u && textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida)
   const hilos = [...(vigente?.secuencia_hilos ?? [])].sort((a, b) => a.orden - b.orden)
+  const sinCodigo = hilos.filter(sinCodigoMadeira)
+  const puntadas = vigente?.conteo_puntadas ? `${vigente.conteo_puntadas.toLocaleString('es-MX')} puntadas` : null
   const parametros = leerParametros(t.servicio, vigente?.perfil_material_parametros ?? null)
   const faltan = tarea.tipo === 'nombres' ? nombresFaltantes(t) : 0
   const nombresHechos = tarea.nombres.filter((n) => t.avance_taller[n.clave]).length
@@ -70,36 +76,38 @@ export function TarjetaTarea({
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className={cn('grid gap-3', tarea.tipo === 'diseno' ? 'grid-cols-2' : 'grid-cols-1', tarea.hecha && 'max-w-64')}>
-          {tarea.tipo === 'diseno' && (
-            <Miniatura
-              ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
-              alt={`Diseño ${diseno?.nombre_diseno ?? ''}`}
-              className={tarea.hecha ? 'h-24' : 'h-36 lg:h-44'}
-            />
-          )}
+      <div className={cn('grid gap-4', tarea.tipo === 'diseno' && tieneVista(t.tipo_producto, tarea.titulo) && 'sm:grid-cols-2')}>
+        <section aria-label="Dónde va" className="min-w-0 space-y-2 empty:hidden">
           <VistaUbicacion
             tipo={t.tipo_producto}
             ubicacion={tarea.titulo}
             numero={tarea.numero}
             clase={tarea.tipo}
-            className={cn('w-full rounded-md border bg-white p-1', tarea.hecha ? 'h-24' : 'h-36 lg:h-44')}
+            className={cn('w-full rounded-md border bg-white p-1', tarea.hecha ? 'h-24' : 'h-48 lg:h-56')}
           />
-        </div>
-
-        <div className="min-w-0 space-y-2 text-lg">
-          <Piezas tarea={tarea} total={t.cantidad_total_piezas} />
-          {tarea.sinLlegar > 0 && !tarea.hecha && (
-            <p className="font-medium text-red-800">
-              {tarea.sinLlegar === tarea.piezas ? 'Todavía no llegan' : `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`}
+          {tarea.tipo === 'etiqueta' && <InsigniaEtiqueta className="px-3 py-1 text-base" />}
+          {!tarea.hecha && u?.instrucciones_especificas && (
+            <p className="rounded-md bg-secondary p-3 text-lg break-words whitespace-pre-line text-secondary-foreground">
+              {u.instrucciones_especificas}
             </p>
           )}
-          {tarea.tipo === 'diseno' && <p className="break-words">{diseno?.nombre_diseno ?? 'Sin diseño'}</p>}
-          {tarea.tipo === 'etiqueta' && <InsigniaEtiqueta className="px-3 py-1 text-base" />}
-          {medidas && <p className="font-semibold">{medidas}</p>}
-          {tarea.tipo === 'diseno' &&
-            (diseno && vigente && ruta ? (
+          {!tarea.hecha && tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && (
+            <p className="text-lg font-medium text-red-800">Sin instrucciones de la etiqueta. Pregunta a tienda cómo va.</p>
+          )}
+          {!u && !tarea.hecha && <p className="text-lg font-medium text-red-800">Falta decir dónde van. Pregunta a tienda.</p>}
+          {tarea.tipo !== 'diseno' && medidas && <p className="text-lg font-semibold">{medidas}</p>}
+        </section>
+
+        {tarea.tipo === 'diseno' && (
+          <section aria-label="Diseño" className="min-w-0 space-y-2 text-lg">
+            <Miniatura
+              ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
+              alt={`Diseño ${diseno?.nombre_diseno ?? ''}`}
+              className={cn('w-full', tarea.hecha ? 'h-24' : 'h-48 lg:h-56')}
+            />
+            <p className="break-words">{diseno?.nombre_diseno ?? 'Sin diseño'}</p>
+            {(medidas || puntadas) && <p className="font-semibold">{[medidas, puntadas].filter(Boolean).join(' · ')}</p>}
+            {diseno && vigente && ruta ? (
               <BotonDescargar
                 variante={actual ? 'default' : 'outline'}
                 className="h-14 w-full text-lg"
@@ -109,28 +117,17 @@ export function TarjetaTarea({
                 Descargar diseño
               </BotonDescargar>
             ) : (
-              <p className="font-medium text-red-800">Todavía no hay archivo. Avisa al encargado.</p>
-            ))}
-        </div>
+              <p className="font-medium text-red-800">Todavía no hay archivo. Súbelo en la Bóveda o avisa con “Pendiente por…”.</p>
+            )}
+          </section>
+        )}
       </div>
 
       {!tarea.hecha && (
         <>
-          {u?.instrucciones_especificas && (
-            <p className="rounded-md bg-secondary p-3 text-lg break-words whitespace-pre-line text-secondary-foreground">
-              {u.instrucciones_especificas}
-            </p>
-          )}
-          {tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && (
-            <p className="text-lg font-medium text-red-800">Sin instrucciones de la etiqueta. Pregunta al encargado cómo va.</p>
-          )}
-          {!u && <p className="text-lg font-medium text-red-800">Falta decir dónde van. Pregunta al encargado.</p>}
           {t.servicio === 'bordado' && hilos.length > 0 && (
             <div>
-              <h4 className="pb-1 font-semibold">
-                Hilos, en orden
-                {vigente?.conteo_puntadas ? ` · ${vigente.conteo_puntadas.toLocaleString('es-MX')} puntadas` : ''}
-              </h4>
+              <h4 className="pb-1 font-semibold">Secuencia de bordado</h4>
               <ol className="flex flex-wrap gap-2">
                 {hilos.map((h) => (
                   <li key={h.orden} className="flex min-w-0 gap-2 rounded-md border bg-card px-3 py-2">
@@ -160,8 +157,20 @@ export function TarjetaTarea({
             </div>
           )}
           {vigente?.notas_tecnicas && <p className="break-words whitespace-pre-line">Notas técnicas: {vigente.notas_tecnicas}</p>}
+          {t.servicio === 'bordado' && enOperacion && vigente && sinCodigo.length > 0 && (
+            <CodigosMadeira partidaId={t.id} versionId={vigente.id} hilos={sinCodigo} />
+          )}
         </>
       )}
+
+      <section aria-label="Piezas" className="space-y-1 text-lg">
+        <Piezas trabajo={t} tarea={tarea} />
+        {tarea.sinLlegar > 0 && !tarea.hecha && (
+          <p className="font-medium text-red-800">
+            {tarea.sinLlegar === tarea.piezas ? 'Todavía no llegan' : `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`}
+          </p>
+        )}
+      </section>
 
       {faltan > 0 && (
         <p className="text-lg font-medium text-red-800">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
@@ -243,25 +252,37 @@ function textoListo({ piezas, sinLlegar, ubicacion }: Tarea): string {
   return ubicacion?.colores ? `listo en las ${piezas}` : 'listo en todas'
 }
 
-/** En cuáles piezas va. Los nombres dicen de qué color es la prenda; lo demás va en todas. */
-function Piezas({ tarea, total }: { tarea: Tarea; total: number }) {
-  const colores = tarea.ubicacion?.colores
-  if (colores) {
+/** En cuáles piezas va, por color y talla. Los nombres dicen de qué color es la prenda. */
+function Piezas({ trabajo: t, tarea }: { trabajo: Trabajo; tarea: Tarea }) {
+  const total = t.cantidad_total_piezas
+  if (tarea.tipo !== 'nombres') {
+    const colores = tarea.ubicacion?.colores ?? null
+    const grupos = piezasPorColor(renglonesPiezas(t.matriz_tallas_colores, total), colores)
     return (
-      <div>
-        <p className="text-xl font-bold">Solo en {plural(tarea.piezas, 'pieza')}</p>
-        <ul className="flex flex-wrap gap-x-4 font-medium">
-          {colores.map((c) => (
-            <li key={c}>
-              <NombreColor color={c} />
-            </li>
-          ))}
+      <div className="space-y-1">
+        <p className="text-xl font-bold">
+          {colores ? `Solo en ${plural(tarea.piezas, 'pieza')}` : total === 1 ? 'En la única pieza' : `En las ${total} piezas`}
+          {t.marca && ` · ${t.marca}`}
+        </p>
+        <ul className="space-y-1 empty:hidden">
+          {grupos
+            .filter((g) => g.color || g.tallas.length > 0)
+            .map((g) => (
+              <li key={g.color ?? ''} className="flex flex-wrap items-center gap-x-3">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span className="font-bold tabular-nums">{g.cantidad}</span>
+                  {g.color && <NombreColor color={g.color} />}
+                </span>
+                {g.tallas.map((x) => (
+                  <span key={x.talla} className="tabular-nums">
+                    {x.talla}: <span className="font-semibold">{x.cantidad}</span>
+                  </span>
+                ))}
+              </li>
+            ))}
         </ul>
       </div>
     )
-  }
-  if (tarea.tipo !== 'nombres') {
-    return <p className="text-xl font-bold">{total === 1 ? 'En la única pieza' : `En las ${total} piezas`}</p>
   }
   const porColor = new Map<string, number>()
   for (const n of tarea.nombres) if (n.color) porColor.set(n.color, (porColor.get(n.color) ?? 0) + 1)

@@ -12,7 +12,7 @@ const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
 /** De lo más a lo menos urgente: el día toma el primero que tenga alguno de sus pedidos. Texto y fondo cumplen AA. */
 const TONOS = [
-  { clave: 'rojo', color: 'bg-red-600 text-white hover:bg-red-700', texto: 'Urgente, vencido, modificado o con problema' },
+  { clave: 'rojo', color: 'bg-red-600 text-white hover:bg-red-700', texto: 'Urgente, vencido, modificado o pendiente' },
   { clave: 'ambar', color: 'bg-amber-400 text-amber-950 hover:bg-amber-500', texto: 'Falta diseño, piezas o nombres' },
   { clave: 'azul', color: 'bg-sky-700 text-white hover:bg-sky-800', texto: 'En el taller, sin pendientes' },
   { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Listo o entregado' },

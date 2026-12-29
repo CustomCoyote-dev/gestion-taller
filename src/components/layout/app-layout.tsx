@@ -2,6 +2,7 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Suspense, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { AvisoVersion } from '@/components/aviso-version'
+import { Campana } from '@/components/campana'
 import { FranjaSinConexion, IndicadorConexion } from '@/components/indicador-conexion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -95,6 +96,9 @@ function BarraLateral({ secciones, activa }: PropsBarra) {
         </Button>
       </div>
 
+      <div className="px-3">
+        <Campana className={cn('w-full', !colapsada && 'justify-start px-3')} conTexto={!colapsada} />
+      </div>
       <nav aria-label="Principal" className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
         {secciones.map(({ ruta, etiqueta, icono: Icono }) => (
           <Link

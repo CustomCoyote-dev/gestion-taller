@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Campana } from '@/components/campana'
 import { Button } from '@/components/ui/button'
 
 /** Una sola fila: regresar, título con sus insignias y, a la derecha, el menú. */
@@ -29,6 +30,7 @@ export function EncabezadoDetalle({
         <h1 className="min-w-0 text-xl font-semibold break-words lg:text-2xl">{titulo}</h1>
         {insignias}
       </div>
+      <Campana className="lg:hidden" />
       {accion}
     </header>
   )

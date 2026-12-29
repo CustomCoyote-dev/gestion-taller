@@ -1,14 +1,15 @@
-import { CircleCheckBig, PackageX, Play, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { CircleCheckBig, PackageX, TriangleAlert } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { Button } from '@/components/ui/button'
 import { useAvance, useMarcarAvance, useMotivoPausa, type Trabajo } from '@/hooks/use-taller'
-import { piezasContadas, piezasFaltantes, tareasDe } from '@/lib/avance-taller'
+import { piezasFaltantes, tareasDe } from '@/lib/avance-taller'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
-import { ConteoPiezas } from '@/pages/taller/conteo-piezas'
-import { DialogoDanados, DialogoProblema } from '@/pages/taller/dialogos-taller'
+import { AvisoPiezas, DatosPrenda } from '@/pages/taller/avisos-piezas'
+import { BotonEmpezar } from '@/pages/taller/boton-empezar'
+import { DialogoDanados, DialogoPendiente } from '@/pages/taller/dialogos-taller'
 import { TarjetaTarea } from '@/pages/taller/tarjeta-tarea'
 import type { Servicio } from '@/types/database'
 
@@ -18,19 +19,20 @@ const TITULO: Record<Servicio, string> = {
   vinil: 'Qué hay que poner',
 }
 
-/** El trabajo en el orden en que se hace: contar las piezas, un bordado a la vez y terminar. */
+/** El trabajo en el orden en que se hace: empezar, un bordado a la vez y terminar. */
 export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enOperacion: boolean }) {
   const avance = useAvance(t.id)
   const marcar = useMarcarAvance(t.id)
-  const [dialogo, setDialogo] = useState<'problema' | 'terminar' | 'danados' | null>(null)
+  const [dialogo, setDialogo] = useState<'pendiente' | 'terminar' | 'danados' | null>(null)
   const [elegida, setElegida] = useState<string | null>(null)
   const cerrar = () => setDialogo(null)
+  const queHacer = useRef<HTMLElement>(null)
+  const verQueHacer = () => queHacer.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   const terminado = t.estado_produccion === 'terminado'
   const pausado = t.estado_produccion === 'pausado_con_problema'
   const motivo = useMotivoPausa(t.id, pausado).data
-  const contadas = piezasContadas(t)
-  const trabajando = enOperacion && !terminado && !pausado && contadas
+  const trabajando = enOperacion && t.estado_produccion === 'en_proceso'
   const tareas = tareasDe(t)
   const porHacer = tareas.filter((x) => !x.hecha)
   const actual = trabajando ? (porHacer.find((x) => x.id === elegida) ?? porHacer[0]) : undefined
@@ -39,38 +41,34 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
 
   const primeraPieza = () =>
     avance.mutate({
-      cambios: { primera_pieza_verificada: true, ...(t.estado_produccion === 'en_espera' && { estado_produccion: 'en_proceso' }) },
+      cambios: { primera_pieza_verificada: true },
       aviso: 'Primera pieza correcta. Sigue con las demás',
     })
 
   return (
     <div className="space-y-5">
-      <Progreso hechos={(contadas ? 1 : 0) + tareas.length - porHacer.length} total={tareas.length + 1} terminado={terminado} />
+      <Progreso hechos={tareas.length - porHacer.length} total={tareas.length} terminado={terminado} />
 
       {pausado && enOperacion && (
         <div className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4">
           <p className="flex items-center gap-2 text-lg font-semibold text-red-800">
             <TriangleAlert className="size-6 shrink-0" aria-hidden />
-            En pausa por un problema
+            En pausa. Pendiente por:
           </p>
           {motivo && <p className="text-lg break-words whitespace-pre-line">{motivo}</p>}
-          <Button
-            className="h-14 w-full text-lg"
-            disabled={avance.isPending}
-            onClick={() => avance.mutate({ cambios: { estado_produccion: 'en_proceso' }, aviso: 'Trabajo en proceso' })}
-          >
-            <Play aria-hidden />
-            Reanudar trabajo
-          </Button>
+          <BotonEmpezar pausado partidaId={t.id} producto={t.tipo_producto} onEmpezado={verQueHacer} />
         </div>
       )}
 
-      <ConteoPiezas trabajo={t} editable={enOperacion && !terminado && !pausado} />
+      {enOperacion && t.estado_produccion === 'en_espera' && (
+        <BotonEmpezar pausado={false} partidaId={t.id} producto={t.tipo_producto} className="h-16 text-xl" onEmpezado={verQueHacer} />
+      )}
+      {enOperacion && <AvisoPiezas trabajo={t} editable />}
 
-      <section aria-label="Bordados" className="space-y-3">
+      <section ref={queHacer} aria-label={TITULO[t.servicio]} className="scroll-mt-4 space-y-3">
         <h2 className="text-xl font-semibold">{TITULO[t.servicio]}</h2>
         {tareas.length === 0 && (
-          <p className="text-lg font-medium text-red-800">No hay nada capturado. Pregunta al encargado antes de empezar.</p>
+          <p className="text-lg font-medium text-red-800">No hay nada capturado. Pregunta a tienda antes de empezar.</p>
         )}
         <ol className="space-y-4">
           {tareas.map((x) => (
@@ -80,6 +78,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
               tarea={x}
               actual={x === actual}
               guardando={avance.isPending}
+              enOperacion={enOperacion}
               onMarcar={trabajando ? (cambios) => marcar.mutate(cambios) : undefined}
               onElegir={trabajando ? () => setElegida(x.id) : undefined}
               onPrimeraPieza={primeraPieza}
@@ -87,6 +86,8 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
           ))}
         </ol>
       </section>
+
+      <DatosPrenda trabajo={t} />
 
       {trabajando && porHacer.length === 0 && (
         <section aria-label="Terminar" className="space-y-3 rounded-xl border-2 border-emerald-700 bg-card p-4">
@@ -109,7 +110,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
         </section>
       )}
 
-      {/* Siempre a la mano: un problema puede salir en cualquier momento. */}
+      {/* Siempre a la mano: algo puede faltar en cualquier momento. */}
       {enOperacion && (
         <div className="grid grid-cols-2 gap-3">
           <Button variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setDialogo('danados')}>
@@ -120,10 +121,10 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
             variant="outline"
             className="h-auto min-h-12 whitespace-normal text-destructive"
             disabled={pausado}
-            onClick={() => setDialogo('problema')}
+            onClick={() => setDialogo('pendiente')}
           >
             <TriangleAlert aria-hidden />
-            {pausado ? 'Problema reportado' : 'Reportar problema'}
+            {pausado ? 'Ya se avisó' : 'Pendiente por…'}
           </Button>
         </div>
       )}
@@ -134,14 +135,16 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
         descripcion={
           sinLlegar > 0
             ? `Anotaste que ${sinLlegar === 1 ? 'falta' : 'faltan'} ${plural(sinLlegar, 'pieza')} por llegar. Termina solo si ya no se van a hacer.`
-            : 'Confirma que todas las piezas están listas.'
+            : t.estado_piezas !== 'completo_en_taller'
+              ? 'Recepción no ha marcado las piezas completas. Termina solo si ya se hicieron todas.'
+              : 'Confirma que todas las piezas están listas.'
         }
         textoConfirmar="Sí, terminé"
         destructiva={false}
         onConfirmar={() => avance.mutate({ cambios: { estado_produccion: 'terminado' }, aviso: 'Trabajo terminado' })}
         onCerrar={cerrar}
       />
-      {dialogo === 'problema' && <DialogoProblema trabajo={t} onCerrar={cerrar} />}
+      {dialogo === 'pendiente' && <DialogoPendiente trabajo={t} onCerrar={cerrar} />}
       {dialogo === 'danados' && <DialogoDanados trabajo={t} onCerrar={cerrar} />}
     </div>
   )

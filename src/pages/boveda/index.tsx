@@ -134,7 +134,7 @@ export default function PaginaBoveda() {
         }
         acciones={botonNuevo}
       >
-        {soloConsulta ? 'Tienda o el encargado suben los logos.' : cliente?.es_taller ? 'Los que guardes aquí se podrán usar en el pedido de cualquier cliente.' : 'Guarda un logo para tener sus versiones siempre a la mano.'}
+        {soloConsulta ? 'Tienda o un administrador suben los logos.' : cliente?.es_taller ? 'Los que guardes aquí se podrán usar en el pedido de cualquier cliente.' : 'Guarda un logo para tener sus versiones siempre a la mano.'}
       </PantallaMensaje>
     )
   } else if (carpetas.length + visibles.length === 0) {

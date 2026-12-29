@@ -41,7 +41,7 @@ export function TarjetaTaller({
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-2xl font-bold">{p.folio}</span>
           {conEstado && <InsigniaEstado estado={p.estado_general} />}
-          {problema && <Badge variant="destructive">PROBLEMA</Badge>}
+          {problema && <Badge variant="destructive">PENDIENTE</Badge>}
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           <InsigniaUrgente pedido={p} />
         </span>

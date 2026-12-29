@@ -46,11 +46,14 @@
 - [x] **Ajuste 2R (Taller compartido y bóveda por carpetas):** los pedidos llegan completos al taller y cada quien toma el suyo; pedidos sin fecha; bóveda por cliente y tags (`f958d2f`, `019`, `020`) — **APROBADO** *(con mejora menor no bloqueante en `022`: limitar `participar_en_pedido` a `pedido_en_taller`)*
 - [x] **Ajuste 2S (Diseños del taller en cualquier pedido):** carpeta propia del taller y sus diseños disponibles para todos los clientes (`9d96dce`, `021`) — **APROBADO** *(con mejora menor no bloqueante en `022`: proteger `clientes.es_taller` en trigger)*
 - [x] **Ajuste 2T (Elegir cliente):** lista completa en orden alfabético al tocar la búsqueda, sin clientes recientes (`7a6f445`) — **APROBADO**
-- [x] **Simplificación Definitiva — Bloque A (Flujo automático + `022`):** Archivo vigente → Diseño `"Listo"`, operario inicia/cuenta → `en_produccion`, todo terminado → `listo_entrega` automático, Tienda entrega con aviso de saldo + botón WhatsApp `"Avisar listo"`, borrador en `localStorage`, + blindajes de 2R/2S (`participar_en_pedido`, `es_taller`, `version_orden` en fecha)
-- [x] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario mostrando motivo de pausa y detalle de `MODIFICADO`
-- [x] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados
-- [x] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Simplificación Definitiva — Bloque A (Flujo automático + `022`):** Archivo vigente → Diseño `"Listo"`, operario inicia/cuenta → `en_produccion`, todo terminado → `listo_entrega` automático, Tienda entrega con aviso de saldo + botón WhatsApp `"Avisar listo"`, borrador en `localStorage`, + blindajes de 2R/2S (`82a1fbf`, `022`) — **APROBADO**
+- [x] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario (`2d37432`) — **APROBADO**
+- [x] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados (`cdddfb4`, `023`) — **APROBADO**
+- [x] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada (`9294a09`) — **APROBADO**
+- [x] **Ajuste 2U (Lectura `.EMB`/`.DST` con archivos reales):** Colores automáticos desde `.EMB` (`threads` + `sequence list`), vista previa PNG y respaldo real en `.DST` (`80faba2`) — **APROBADO**
+- [x] **Diagramas estilo tech-pack** (`1e021b0`) — *pendiente de revisión*
+- [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`024`) — *pendiente de revisión*
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`024`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -340,13 +343,13 @@
   4. Dos clientes ya tenían `Requiere factura` encendido: se conserva en la base, solo se ocultó.
   5. Los avisos de la base sobre cambios (“ya entró a producción”) y la bitácora anterior conservan sus palabras.
 
-### Entrega final de la Simplificación Definitiva, bloques A–D — PARA REVISIÓN DE ANTIGRAVITY
+### Revisión de la Simplificación Definitiva — Bloques A a D (`82a1fbf`, `2d37432`, `cdddfb4`, `9294a09`, `022`, `023`) — APROBADO (sin correcciones bloqueantes)
 
-* **Documento para revisar todo junto:** `ENTREGA_SIMPLIFICACION_A_D.md`.
-* **Migraciones aplicadas en `taller-pruebas`:** `022_flujo_automatico_y_blindaje.sql` y `023_agregar_y_quitar_productos.sql`.
-* **Por revisar en la base:** los permisos de `entregar_pedido`, `motivo_pausa`, `agregar_producto` y `quitar_producto`, y los triggers de la 022.
-* **Pedidos de antes del flujo automático:** Nelson ya los movió. PED-0038 está en `Entregado`; PED-0039 y PED-0041, en `Listo`.
-* **Sin probar:** celulares reales y la app instalada; todo se revisó en Chromium.
+* **Migración `022_flujo_automatico_y_blindaje.sql`:** Seguridad y concurrencia verificadas línea por línea. `avanzar_pedido_desde_partida()` bloquea el pedido con `FOR UPDATE` evitando condiciones de carrera si dos operarios terminan a la vez; `recalcular_arte_partida()` usa `ORDER BY 1` previniendo deadlocks; `pedido_listo_sin_cambios()` espera correctamente a que un cambio aceptado tenga `aplicado_en`; `entregar_pedido()` y `motivo_pausa()` mantienen blindaje estricto por rol (el operario solo lee el último `alerta_problema` de una partida en pausa activa, sin abrir `bitacora_actividad`); los 3 blindajes de 2R/2S (`participar_en_pedido`, `es_taller`, `poner_fecha_entrega`) quedaron bien aplicados.
+* **Migración `023_agregar_y_quitar_productos.sql`:** `exigir_pedido_sin_empezar()` centraliza bloqueo `FOR UPDATE` y estado sin iniciar; `agregar_producto()` es idempotente por UUID, ignora precios para `encargado_taller` y usa `taller.captura` para respetar el semáforo elegido; `quitar_producto()` impide eliminar el único producto, recalcula totales, ajusta `anticipo_requerido` al nuevo total y revierte `listo_para_producir` si correspondía.
+* **Bloques B y D (Unificación de `Pedidos` y 5 estados humanos):** Navegación plana (4 botones en móvil, 2 para operario), redirecciones compatibles para `/pizarron`, `/taller` y QR, y cero consultas prohibidas del operario.
+* **Las 19 decisiones de la sección 4 de `ENTREGA_SIMPLIFICACION_A_D.md` (1–17 de A–D y 18–19 de 2U) quedan VALIDADAS Y APROBADAS.**
+* **Listo para paso a producción (`taller-produccion`):** tras las pruebas finales de Nelson en celular real (incluida subida de `.EMB`/`.DST`), aplicar en orden **`001` a `023`**, desplegar `crear-usuario` y `cambiar-acceso`, crear el primer `admin`, separar ramas (`pruebas` → `taller-pruebas`, `main` → `taller-produccion`) y configurar alojamiento comercial. Operar 2 semanas reales antes de Fase 3.
 
 ### Revisión del Ajuste 2U (`80faba2`) — APROBADO (sin correcciones bloqueantes)
 
@@ -356,3 +359,38 @@
   2. Comparar blancos/grises/negros solo entre neutros: aprobado.
   3. Colores de muestra en vista previa `.DST` con aviso al subirlo (sin nota en la miniatura guardada): aprobado.
 * **Pendiente manual en `taller-pruebas`:** subir 1 `.EMB` y 1 `.DST` reales desde la pantalla de Bóveda en https://gestion-taller-gules.vercel.app (y probar en celular real).
+
+### Entrega de los Diagramas tech-pack (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Commit `1e021b0`, sin migración.** Es la edición de Antigravity en `diagrama-producto.tsx`. Único cambio encima: la línea de la espalda del chaleco salía de la silueta.
+* **Verificado:** los 9 productos en Chromium a 360 y 1280 px, elegir y cambiar zona en un pedido real, y los dos PDF con gorra y playera, sin cortes ni desbordes.
+
+### Entrega del Ajuste 2Y: 3 roles, Modo Taller y campana (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Migración `024_modo_taller_y_campana.sql`,** aplicada directo en `taller-pruebas` (sin `supabase db push`).
+* **3 roles:** `operario` se ve como `Taller` en toda la app. Usuarios ofrece Administrador, Tienda y Taller. La base rechaza asignar `encargado_taller`; las cuentas que lo tienen siguen funcionando.
+* **Taller sube versiones** (`.emb .dst .svg .ai .dxf`) y marca la vigente. Solo en la carpeta del diseño, a su nombre y sin poder apuntar a archivos de otro diseño.
+* **Modo Taller:** `Pendientes`, `En curso` y `Terminados`. `Empezar` sustituye el conteo de piezas. Orden: ubicación, diseño, código Madeira, piezas.
+* **`Pendiente por…`** (`pendiente_por`) sustituye a `Reportar problema`.
+* **`completar_codigo_madeira`:** exactamente 4 dígitos, versión vigente, diseño de un pedido en el taller y color igual al de la pantalla. La bitácora guarda quién lo capturó.
+* **Campana:** tabla `notificaciones`, tres avisos y revisión cada 60 segundos.
+* **Corregido de la 023:** pausar un producto que no se empezó ya no impide agregar o quitar productos.
+* **Corregido de los diagramas:** en la guía, los letreros `DERECHA` e `IZQUIERDA` salían cortados.
+* **Pedidos anteriores con faltantes anotados** (hoy PED-0040): la guía dice qué falta y ofrece `Ya llegaron todas`.
+* **Verificado:**
+  * `npm run build` sin errores de TypeScript.
+  * 97 pruebas de permisos en transacción revertida, antes y después de aplicar. Tras subir versiones y capturar códigos, `operario` sigue leyendo 0 filas de las 9 tablas protegidas.
+  * Chromium a 360 y 1280 px con Administrador, Tienda y Taller, más una sesión de encargado anterior. Incluye subir un `.DST` y un `.EMB` reales como Taller, 0 consultas prohibidas y sin errores de consola.
+  * Datos, archivos, avisos y cuentas temporales borrados; la base quedó igual que antes de las pruebas.
+* **Pendiente:** publicar la función `crear-usuario`. El código ya no acepta `encargado_taller`, pero la versión publicada es la anterior. Mientras tanto la base lo rechaza, con un mensaje menos claro.
+* **Sin probar:** celulares reales y la app instalada.
+* **Decisiones por validar:**
+  1. `Pendiente por…` tiene dos botones: `Avisar y seguir` y `Avisar y pausar`.
+  2. Taller puede subir la imagen de vista previa además del archivo de producción, pero no PDF ni referencias.
+  3. Taller ve todo el historial de versiones, con fecha y sin autor, y no puede eliminar.
+  4. Un encargado anterior se ve como `Taller (encargado)` y recibe avisos de pedido nuevo y de `Pendiente por…`.
+  5. Sin encargados, solo Administrador cambia el semáforo de piezas y resuelve las solicitudes de cambio.
+  6. Un código Madeira equivocado se corrige subiendo otra versión.
+  7. Un `.DST` no trae colores: si nadie captura los hilos, no hay códigos que completar.
+  8. El aviso de pedido nuevo sale una sola vez por pedido, cuando un producto tiene diseño y piezas listos.
+  9. La campana no suena ni avisa con la app cerrada.

@@ -15,7 +15,7 @@ const TODAS = [...REFERENCIA, ...PRODUCCION]
 export type UsoArchivo = 'referencia' | 'produccion' | 'vista_previa' | 'foto'
 
 export const AVISO_SOLO_TALLER =
-  'Los archivos de ponchado (.EMB/.DST) y los vectores (.SVG/.AI/.DXF) debe subirlos el Encargado de Taller o un Administrador.'
+  'Los archivos de ponchado (.EMB/.DST) y los vectores (.SVG/.AI/.DXF) los sube Taller o un administrador.'
 
 /**
  * Valor de `accept`. Referencia incluye también las extensiones de producción
@@ -53,12 +53,14 @@ export function esImagen(ruta: string): boolean {
 /** Devuelve el motivo del rechazo, o `null` si el archivo se puede subir. */
 export function validarArchivo(archivo: File, rol: Rol, uso: UsoArchivo): string | null {
   const extension = extensionDe(archivo.name)
-  const esAdminOTaller = rol === 'admin' || rol === 'encargado_taller'
+  const produce = rol !== 'tienda'
 
-  if (!esAdminOTaller && (uso === 'produccion' || PRODUCCION.includes(extension))) {
+  if (!produce && (uso === 'produccion' || PRODUCCION.includes(extension))) {
     return `${AVISO_SOLO_TALLER} Tú puedes subir una imagen (PNG, JPG, WebP) o un PDF como referencia.`
   }
-  const permitidas = uso === 'vista_previa' || uso === 'foto' ? RASTER : esAdminOTaller ? TODAS : REFERENCIA
+  // Igual que `puede_subir_archivo()`: Taller sube producción y su vista previa, no referencias.
+  const permitidas =
+    uso === 'vista_previa' || uso === 'foto' ? RASTER : rol === 'operario' ? PRODUCCION : produce ? TODAS : REFERENCIA
   if (!permitidas.includes(extension)) {
     return `Este tipo de archivo no se puede subir. Usa: ${permitidas.map((e) => `.${e}`).join(', ')}`
   }

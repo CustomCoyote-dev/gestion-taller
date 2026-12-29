@@ -24,6 +24,9 @@ export function Participantes({
   const estoy = participantes.some((p) => p.usuario_id === yo.id)
   const porAgregar = operarios.data?.filter((o) => !participantes.some((p) => p.usuario_id === o.id)) ?? []
 
+  // Todavía no hay nadie: con “Empezar” queda anotado quien lo toma.
+  if (yo.rol === 'operario' && participantes.length === 0 && !terminado) return null
+
   return (
     <section aria-label="Quién trabaja en este pedido" className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-semibold">
@@ -73,11 +76,11 @@ export function Participantes({
           className="h-14 w-full text-lg"
           disabled={participar.isPending}
           onClick={() =>
-            participar.mutate({ participa: true, aviso: terminado ? 'Quedó anotado que participaste' : 'Listo: ya está en tus trabajos' })
+            participar.mutate({ participa: true, aviso: terminado ? 'Quedó anotado que participaste' : 'Listo: ya apareces en este pedido' })
           }
         >
           <HandHelping aria-hidden />
-          {terminado ? 'Yo también participé' : participantes.length > 0 ? 'Ayudar en este pedido' : 'Trabajar en este pedido'}
+          {terminado ? 'Yo también participé' : 'Ayudar en este pedido'}
         </Button>
       )}
       {gestiona && (porAgregar.length > 0 || !estoy) && (

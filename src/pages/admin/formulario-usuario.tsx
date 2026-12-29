@@ -18,7 +18,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { mensajeError, mensajeErrorFuncion } from '@/lib/errores'
-import { ETIQUETA_ESTACION, ETIQUETA_ROL } from '@/lib/etiquetas'
+import { ETIQUETA_ESTACION, ETIQUETA_ROL, ROLES_ASIGNABLES } from '@/lib/etiquetas'
 import { supabase } from '@/lib/supabase'
 import type { EstacionPrincipal, PerfilUsuario, Rol } from '@/types/database'
 
@@ -42,6 +42,9 @@ export function FormularioUsuario({ usuario, onCerrar }: { usuario: PerfilUsuari
   const ocultarSucursal = porDefecto !== null && (!usuario?.sucursal_id || usuario.sucursal_id === porDefecto.id)
   const sucursalId = ocultarSucursal ? porDefecto.id : sucursalElegida
   const opcionesSucursal = sucursales.todas.filter((s) => s.activa || s.id === usuario?.sucursal_id)
+
+  // Un encargado que ya existía conserva su rol hasta que se le cambie.
+  const opcionesRol = usuario && !ROLES_ASIGNABLES.includes(usuario.rol) ? [...ROLES_ASIGNABLES, usuario.rol] : ROLES_ASIGNABLES
 
   const guardar = useMutation({
     mutationFn: async () => {
@@ -162,9 +165,9 @@ export function FormularioUsuario({ usuario, onCerrar }: { usuario: PerfilUsuari
                 onChange={(e) => setRol(e.target.value as Rol)}
               >
                 {!rol && <OpcionTitulo>Elige un rol</OpcionTitulo>}
-                {Object.entries(ETIQUETA_ROL).map(([valor, texto]) => (
+                {opcionesRol.map((valor) => (
                   <NativeSelectOption key={valor} value={valor}>
-                    {texto}
+                    {ETIQUETA_ROL[valor]}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

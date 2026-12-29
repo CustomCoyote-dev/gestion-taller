@@ -195,7 +195,7 @@ export function FormularioVersion({
         uso="produccion"
         requerido={!esperaPonchador}
         etiqueta="Archivo de producción"
-        ayuda={`${EXTENSIONES[servicio]}. Se guarda tal cual, sin modificarlo.`}
+        ayuda={`${servicio === 'vinil' && yo.rol === 'operario' ? EXTENSIONES.laser : EXTENSIONES[servicio]}. Se guarda tal cual, sin modificarlo.`}
         archivo={produccion}
         onElegir={(archivo) => void elegirProduccion(archivo)}
       />
@@ -239,25 +239,28 @@ export function FormularioVersion({
             }}
           />
           <EditorHilos filas={hilos} onCambiar={setHilos} />
-          <Campo
-            etiqueta="Estado con el ponchador"
-            ayuda={esperaPonchador ? 'Puedes guardar sin archivo de producción mientras el ponchador lo entrega.' : undefined}
-          >
-            {(a) => (
-              <NativeSelect
-                {...a}
-                className="h-11"
-                value={ponchador}
-                onChange={(e) => setPonchador(e.target.value as EstadoPonchador)}
-              >
-                {Object.entries(ETIQUETA_PONCHADOR).map(([valor, texto]) => (
-                  <NativeSelectOption key={valor} value={valor}>
-                    {texto}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            )}
-          </Campo>
+          {/* Taller sube el archivo ya hecho; el trato con el ponchador es de administración. */}
+          {yo.rol !== 'operario' && (
+            <Campo
+              etiqueta="Estado con el ponchador"
+              ayuda={esperaPonchador ? 'Puedes guardar sin archivo de producción mientras el ponchador lo entrega.' : undefined}
+            >
+              {(a) => (
+                <NativeSelect
+                  {...a}
+                  className="h-11"
+                  value={ponchador}
+                  onChange={(e) => setPonchador(e.target.value as EstadoPonchador)}
+                >
+                  {Object.entries(ETIQUETA_PONCHADOR).map(([valor, texto]) => (
+                    <NativeSelectOption key={valor} value={valor}>
+                      {texto}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </Campo>
+          )}
         </>
       ) : (
         <>

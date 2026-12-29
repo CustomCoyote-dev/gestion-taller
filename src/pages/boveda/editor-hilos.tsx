@@ -87,7 +87,7 @@ export function EditorHilos({ filas, onCambiar }: { filas: FilaHilo[]; onCambiar
 
   return (
     <fieldset className="min-w-0 space-y-3">
-      <legend className="mb-2 text-sm font-medium">Secuencia de hilos</legend>
+      <legend className="mb-2 text-sm font-medium">Secuencia de bordado</legend>
       {filas.length === 0 && <p className="text-sm text-muted-foreground">Agrega los hilos en el orden en que se bordan.</p>}
       <ol className="space-y-3">
         {filas.map((fila, i) => {

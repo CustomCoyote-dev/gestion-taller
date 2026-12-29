@@ -52,6 +52,17 @@ export const conProblema = (p: { partidas_pedido: Pick<PartidaPedido, 'estado_pr
 export const todoTerminado = (p: { partidas_pedido: Pick<PartidaPedido, 'estado_produccion'>[] }) =>
   p.partidas_pedido.length > 0 && p.partidas_pedido.every((x) => x.estado_produccion === 'terminado')
 
+/** Alguien ya trabaja o trabajó en él. En pausa solo cuenta si ya había entrado a producción. */
+export const empezado = (p: Pick<Pedido, 'estado_general'> & { partidas_pedido: Pick<PartidaPedido, 'estado_produccion'>[] }) =>
+  p.partidas_pedido.some(
+    (x) =>
+      x.estado_produccion === 'en_proceso' ||
+      x.estado_produccion === 'terminado' ||
+      (x.estado_produccion === 'pausado_con_problema' &&
+        p.estado_general !== 'en_preparacion' &&
+        p.estado_general !== 'listo_para_producir'),
+  )
+
 /** Falta diseño, piezas o nombres en algún producto sin terminar. */
 export const conPendientes = (p: PedidoCola) =>
   p.partidas_pedido.some(

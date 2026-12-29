@@ -31,7 +31,9 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 
 > **Regla crítica de blindaje de columnas:** En PostgreSQL, RLS filtra filas, no columnas. Por ello, los datos fiscales (`clientes_fiscales`) y los datos económicos (`pedidos_financiero`, `partidas_precios`, `pagos_pedido`) viven en **tablas separadas** con políticas RLS propias que bloquean por completo al rol `operario`. Así es técnicamente imposible filtrar precios o RFC al navegador del operario.
 
-| Módulo / Acción | Administrador (`admin`) | Tienda / Mostrador (`tienda`) | Encargado de Taller (`encargado_taller`) | Operario (`operario`) |
+> **Tres roles visibles:** *Administrador*, *Tienda* y *Taller*. *Taller* es el rol `operario` de la base, con todo su RLS. `encargado_taller` ya no se asigna (lo impiden la base y la app); las cuentas que lo tienen siguen funcionando y se ven como *Taller (encargado)*.
+
+| Módulo / Acción | Administrador (`admin`) | Tienda / Mostrador (`tienda`) | Encargado, solo cuentas anteriores (`encargado_taller`) | Taller (`operario`) |
 | :--- | :---: | :---: | :---: | :---: |
 | Gestionar usuarios, sucursales y catálogo base | Sí | No | No | No |
 | Ver/crear/editar clientes (datos comerciales) | Sí | Sí | Solo lectura | No (solo nombre/empresa en su orden) |
@@ -40,8 +42,10 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Crear cotizaciones y levantar pedidos nuevos | Sí | Sí | Sí | No |
 | Agregar o quitar productos (nadie ha empezado el pedido) | Sí | Sí | Sí | No |
 | Editar especificaciones cuando el pedido está *En trabajo* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
-| Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Solo consulta de bóveda y descarga vigente |
-| Mover el pedido en el taller (semáforos, `Urgente`, participantes, avance) | Sí | No | Sí | Toma pedidos y reporta avance |
+| Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Sí: `.emb .dst .svg .ai .dxf` y vista previa. No elimina versiones |
+| Completar un código Madeira que falte (RPC `completar_codigo_madeira`) | Sí | No | Sí | Sí, sin `UPDATE` directo |
+| Recibir avisos en la campana (solo los propios) | Sí | Sí | Sí | Sí, sin cliente ni precios |
+| Mover el pedido en el taller (semáforos, `Urgente`, participantes, avance) | Sí | No | Sí | `Empezar`, avance y `Pendiente por…` |
 | Entregar un pedido que está *Listo* | Sí | Sí | Sí | No |
 | Ver los pedidos del taller y reportar avance | Sí | No | Sí | Todos los del taller |
 | Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
@@ -205,6 +209,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
+* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
 * **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
 
@@ -237,17 +242,20 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * Si se reabre un producto terminado de un pedido *Listo*, el pedido regresa a *En trabajo*.
 * Cambiar una fecha ya puesta, con el pedido *En trabajo* o *Listo*, sube `version_orden`.
 
-**Productos (migración `023`):** se agregan o quitan con `agregar_producto` y `quitar_producto`, solo antes de que el taller empiece y con todos los productos en espera. Un pedido nunca se queda sin productos. La base recalcula los importes, y la bitácora lo anota **sin precios**.
+**Productos (migración `023`):** se agregan o quitan con `agregar_producto` y `quitar_producto`, solo antes de que el taller empiece. Un producto en pausa que nunca se empezó no lo impide (`024`). Un pedido nunca se queda sin productos. La base recalcula los importes, y la bitácora lo anota **sin precios**.
 
 1. **Compuerta de liberación (*Release Gate*):** Un pedido no puede pasar de `cotizacion` a `en_preparacion` sin registrar `aprobacion_cliente = true` (y anticipo pagado ≥ `anticipo_requerido`, salvo que `clientes.credito_autorizado = true`).
 2. **Promoción automática por Semáforo Dual:**
    * Una partida está lista para taller **únicamente** cuando `estado_arte = 'listo'` **Y** `estado_piezas = 'completo_en_taller'`.
    * Cuando al menos una partida cumple ambos semáforos en verde y el pedido está en `en_preparacion`, el pedido se promueve automáticamente a `listo_para_producir` (la gente sigue viendo *Preparando*).
 3. **Sub-órdenes por estación:** Si un pedido combina **chamarras bordadas** y **termos con láser**, el pedido se ve completo en el taller, con todos sus productos. El pedido general solo puede pasar a `listo_entrega` cuando **todas** sus partidas activas están en `terminado`.
-4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación del `encargado_taller` (incrementando `version_orden`).
+4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación de un administrador (o de un `encargado_taller` anterior) (incrementando `version_orden`).
 5. **Versionado único en Bóveda:** Al subir un nuevo `.EMB` o vector y marcarlo como `es_vigente = true`, la función SQL desmarca automáticamente la versión anterior, conservándola en historial sin borrarla.
 6. **Atajo para ponchador externo:** En partidas de bordado con arte nuevo, el botón **"Generar ficha para ponchador"** copia texto estructurado (Folio, Prenda, Ubicación, Medida exacta, Tela y enlace firmado al logo) y marca `estado_ponchador = 'enviado'` + `fecha_envio_ponchador = now()`.
 7. **Verificación de primera pieza:** Antes de marcar una partida como `terminado`, es obligatorio marcar `primera_pieza_verificada = true`.
+8. **Empezar (Taller):** no hay paso de contar piezas. `Empezar` pasa el producto a `en_proceso`, anota a la persona y congela el pedido para tienda, aunque falten piezas.
+9. **Pendiente por… (`pendiente_por`):** el taller dice qué falta y decide si sigue o pausa. Avisa a tienda y administradores, y queda en la bitácora.
+10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) y de pedido nuevo por hacer (taller). La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
 
 ---
 
@@ -269,7 +277,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * **Control de vigencia:** Fecha/hora de impresión + `ultima_modificacion_en` + `v{version_orden}`.
 * Responsable asignado, desglose de tallas/colores, origen de mercancía y notas de recepción.
 * Foto del producto + vista previa del logo + ubicación y medidas exactas.
-* *Bordado:* Nombre exacto del `.EMB` vigente, puntadas y tabla numerada de secuencia de hilos.
+* *Bordado:* Nombre exacto del `.EMB` vigente, puntadas y tabla numerada de la secuencia de bordado.
 * *Láser:* Nombre exacto del vector vigente y perfil/parámetros de máquina.
 * Casillas físicas: `[ ] Primera pieza verificada`, `[ ] Producción completa`, `[ ] Limpieza/CC`, `[ ] Contado y empacado`.
 
@@ -284,19 +292,19 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
   * **Buscador + Filtros estilo Mercado Libre:** barra superior compacta con campo de búsqueda + botón `Filtros` (con contador) que abre panel desplegable, más chips removibles.
   * **Mayúsculas automáticas:** normalizar a MAYÚSCULAS campos de catálogo/repetitivos (`Color`, `Talla`, `Marca/Código/Color de hilo`, `Tipo de vinil`, `RFC`). **Excepción obligatoria:** los **nombres personalizados** (`lista_personalizacion.texto`) se respetan **tal cual los escribe el cliente** (mayúsculas/minúsculas exactas para bordado/grabado).
   * **Medidas proporcionales:** al capturar ancho/alto de un logo, ofrecer candado proporcional automático (usando relación de aspecto del diseño) y permitir definir solo un lado mostrando el otro como **"Proporcional"**.
-* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 4 botones fijos (sin menú "Más")**: `Pedidos`, `Bóveda`, `Clientes` y `Ajustes`; el operario solo ve `Pedidos` y `Bóveda`, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Diagnóstico`) en `/ajustes`.
+* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 4 botones fijos (sin menú "Más")**: `Pedidos`, `Bóveda`, `Clientes` y `Ajustes`; Taller solo ve `Pedidos` y `Bóveda`, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Diagnóstico`) en `/ajustes`.
 * **Accesibilidad:** Contraste mínimo WCAG AA (4.5:1), botones claros con ícono + verbo de acción.
 * **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (rojo: sigue pendiente) y *Error* (mensaje claro en español).
 * **Pantallas principales:**
   1. **`Pedidos` (única sección, según el rol):**
      * *Tienda:* `Por cobrar / aprobar`, `En taller`, `Para entregar`.
-     * *Encargado:* `Necesita atención`, `En trabajo`, `Listos`, y Calendario.
+     * *Encargado (cuentas anteriores):* `Necesita atención`, `En trabajo`, `Listos`, y Calendario.
      * *Admin:* cambia entre la vista de Tienda y la de Taller.
-     * *Operario:* `Míos` y `Disponibles`, con su propia consulta, sin precios ni cliente.
+     * *Taller:* `Pendientes` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.
      * `Historial` reúne entregados y cancelados. Todas las acciones están dentro del pedido. `/pizarron` y `/taller` llevan aquí.
   2. **Asistente de Nuevo Pedido (Wizard 4 pasos):** a la vista solo lo indispensable; lo demás, plegado en `Más detalles`. Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
-  3. **Guía de trabajo (Operario — Tablet/Celular):** Botones grandes (≥ 48 px), pedidos completos que cada quien toma de `Pedidos`, guía por producto (contar piezas, un bordado a la vez con su imagen, medidas, hilos y archivo vigente, *Primera pieza verificada* y nombres uno por uno), `Reportar problema` y `Terminar trabajo`. Cero precios.
-  4. **Bóveda de Logos por Cliente:** Buscador y carpetas por cliente, con el Taller primero. La búsqueda también encuentra por nombre de diseño y por tag. Accesible para todos los roles (`operario` en solo lectura + descarga de versión vigente, sin datos comerciales/fiscales). Al abrir un diseño: descarga de la versión vigente e historial.
+  3. **Guía de trabajo (Taller — Tablet/Celular):** Botones grandes (≥ 48 px) y `Empezar` por producto. Cada bordado va en este orden: ubicación con diagrama; diseño con descarga, medidas, puntadas y *Secuencia de bordado*; código Madeira si falta; y piezas por color y modelo. Después, *Primera pieza verificada*, nombres uno por uno, `Pendiente por…` y `Terminar trabajo`. Cero precios.
+  4. **Bóveda de Logos por Cliente:** Buscador y carpetas por cliente, con el Taller primero. La búsqueda también encuentra por nombre de diseño y por tag. Accesible para todos los roles (Taller consulta el historial, sube versiones y marca la vigente, sin datos comerciales/fiscales). Al abrir un diseño: descarga de la versión vigente e historial.
 
 ---
 

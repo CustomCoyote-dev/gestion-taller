@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { useAvance, useReportarProblema, type Trabajo } from '@/hooks/use-taller'
+import { useAvance, usePendientePor, type Trabajo } from '@/hooks/use-taller'
 import { mensajeError } from '@/lib/errores'
 import { textoONulo } from '@/lib/texto'
 
@@ -71,54 +71,66 @@ export function DialogoDanados({ trabajo: t, onCerrar }: { trabajo: Trabajo; onC
   )
 }
 
-export function DialogoProblema({ trabajo, onCerrar }: { trabajo: Trabajo; onCerrar: () => void }) {
-  const reportar = useReportarProblema(trabajo.id)
+const MOTIVOS = ['Faltan piezas', 'Falta hilo', 'Falta el archivo', 'Falla de la máquina', 'Duda para tienda']
+
+export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; onCerrar: () => void }) {
+  const avisar = usePendientePor(t.id)
   const [motivo, setMotivo] = useState('')
+  const terminado = t.estado_produccion === 'terminado'
+  const enviar = (pausar: boolean) => avisar.mutate({ motivo: motivo.trim(), pausar }, { onSuccess: onCerrar })
+  const bloqueado = avisar.isPending || !motivo.trim()
 
   return (
-    <Dialog open onOpenChange={(abierto) => !abierto && !reportar.isPending && onCerrar()}>
+    <Dialog open onOpenChange={(abierto) => !abierto && !avisar.isPending && onCerrar()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl">¿Qué problema hay?</DialogTitle>
-          <DialogDescription className="text-base">
-            El trabajo quedará en pausa y el encargado verá tu mensaje.
-          </DialogDescription>
+          <DialogTitle className="text-xl">Pendiente por…</DialogTitle>
+          <DialogDescription className="text-base">Tienda y el administrador reciben el aviso.</DialogDescription>
         </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            reportar.mutate(motivo.trim(), { onSuccess: onCerrar })
-          }}
-        >
-          <Campo etiqueta="Motivo">
+        <div className="space-y-4">
+          <div role="group" aria-label="Motivos frecuentes" className="flex flex-wrap gap-2">
+            {MOTIVOS.map((m) => (
+              <Button
+                key={m}
+                type="button"
+                variant={motivo.startsWith(m) ? 'default' : 'outline'}
+                aria-pressed={motivo.startsWith(m)}
+                className="h-12"
+                disabled={avisar.isPending}
+                onClick={() => {
+                  // Cambiar de motivo conserva el detalle que ya se escribió.
+                  const previo = MOTIVOS.find((x) => motivo.startsWith(x))
+                  const detalle = previo ? motivo.slice(previo.length) : motivo.trim() && `: ${motivo.trim()}`
+                  setMotivo((m + detalle).slice(0, 500))
+                }}
+              >
+                {m}
+              </Button>
+            ))}
+          </div>
+          <Campo etiqueta="Qué falta">
             {(a) => (
               <Textarea
                 {...a}
-                autoFocus
-                className="min-h-28 text-base md:text-base"
-                placeholder="Ejemplo: se rompió la aguja, falta hilo azul"
+                maxLength={500}
+                className="min-h-24 text-base md:text-base"
+                placeholder="Ejemplo: llegaron 28 de 30 gorras"
                 value={motivo}
-                disabled={reportar.isPending}
+                disabled={avisar.isPending}
                 onChange={(e) => setMotivo(e.target.value)}
               />
             )}
           </Campo>
-          <MensajeError mensaje={reportar.error && mensajeError(reportar.error)} />
-          <DialogFooter className="gap-3">
-            <Button type="button" variant="outline" className="h-14 text-base" disabled={reportar.isPending} onClick={onCerrar}>
-              Volver
+          <MensajeError mensaje={avisar.error && mensajeError(avisar.error)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button type="button" className="h-14 text-base" disabled={bloqueado} onClick={() => enviar(false)}>
+              {terminado ? 'Solo avisar' : 'Avisar y seguir'}
             </Button>
-            <Button
-              type="submit"
-              variant="destructive"
-              className="h-14 text-base"
-              disabled={reportar.isPending || !motivo.trim()}
-            >
-              {reportar.isPending ? 'Enviando…' : 'Pausar y avisar'}
+            <Button type="button" variant="destructive" className="h-14 text-base" disabled={bloqueado} onClick={() => enviar(true)}>
+              {terminado ? 'Avisar y reabrir' : 'Avisar y pausar'}
             </Button>
-          </DialogFooter>
-        </form>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   )

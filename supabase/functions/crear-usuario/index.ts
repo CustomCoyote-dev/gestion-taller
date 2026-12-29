@@ -6,7 +6,8 @@
 //   4xx/5xx { error: "mensaje en español" }
 import { createClient } from '@supabase/supabase-js'
 
-const ROLES = ['admin', 'tienda', 'encargado_taller', 'operario']
+// `operario` es “Taller” en la app. `encargado_taller` ya no se crea (la base también lo rechaza).
+const ROLES = ['admin', 'tienda', 'operario']
 const ESTACIONES = ['bordado', 'laser', 'vinil', 'ambas', 'todas', 'ninguna']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

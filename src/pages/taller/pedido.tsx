@@ -1,5 +1,5 @@
 import { ChevronRight, SearchX, TriangleAlert } from 'lucide-react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { IconoServicio } from '@/components/icono-servicio'
 import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { useClientesDelTaller, usePedidoTaller, type PedidoDelTaller } from '@/hooks/use-taller'
+import { enTaller } from '@/lib/cola'
 import { plural } from '@/lib/texto'
+import { BotonEmpezar } from '@/pages/taller/boton-empezar'
 
 /** El pedido completo en el taller: todos sus productos y quién trabaja en él. También lo abre el QR. */
 export default function PaginaPedidoTaller() {
@@ -49,6 +51,7 @@ export default function PaginaPedidoTaller() {
 function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
   const yo = usePerfil()
   const esOperario = yo.rol === 'operario'
+  const navegar = useNavigate()
   const cliente = useClientesDelTaller().data?.[p.id]
   const terminados = p.partidas_pedido.filter((x) => x.estado_produccion === 'terminado').length
   const terminado = terminados === p.partidas_pedido.length
@@ -83,10 +86,10 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
         </h2>
         <ul className="space-y-3">
           {p.partidas_pedido.map((x) => (
-            <li key={x.id}>
+            <li key={x.id} className="rounded-xl border bg-card shadow-sm">
               <Link
                 to={`/taller/${x.id}`}
-                className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="flex items-center gap-3 rounded-xl p-4 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <span className="min-w-0 flex-1 space-y-2">
                   <span className="block text-lg font-semibold break-words">
@@ -101,6 +104,16 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
                 </span>
                 <ChevronRight className="size-8 shrink-0 text-muted-foreground" aria-hidden />
               </Link>
+              {enTaller(p) && (x.estado_produccion === 'en_espera' || x.estado_produccion === 'pausado_con_problema') && (
+                <div className="px-4 pb-4">
+                  <BotonEmpezar
+                    partidaId={x.id}
+                    producto={x.tipo_producto}
+                    pausado={x.estado_produccion === 'pausado_con_problema'}
+                    onEmpezado={() => void navegar(`/taller/${x.id}`)}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -118,7 +131,7 @@ export function AvisoModificado() {
     <p className="flex items-start gap-3 rounded-md bg-destructive p-4 text-lg text-white">
       <TriangleAlert className="mt-1 size-6 shrink-0" aria-hidden />
       <span className="min-w-0">
-        <span className="font-bold">MODIFICADO.</span> Tienda pidió un cambio en este pedido. Pregunta al encargado antes de seguir.
+        <span className="font-bold">MODIFICADO.</span> Tienda pidió un cambio en este pedido. Pregunta a un administrador antes de seguir.
       </span>
     </p>
   )

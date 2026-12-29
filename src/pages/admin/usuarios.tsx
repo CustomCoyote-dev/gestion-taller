@@ -13,7 +13,7 @@ import { Card } from '@/components/ui/card'
 import { usePerfil } from '@/contexts/auth-context'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { mensajeError } from '@/lib/errores'
-import { ETIQUETA_ESTACION, ETIQUETA_ROL } from '@/lib/etiquetas'
+import { ETIQUETA_ESTACION, ETIQUETA_ROL, ROLES_ASIGNABLES } from '@/lib/etiquetas'
 import { supabase } from '@/lib/supabase'
 import { sinAcentos } from '@/lib/texto'
 import { FormularioAcceso } from '@/pages/admin/formulario-acceso'
@@ -21,7 +21,7 @@ import { FormularioUsuario } from '@/pages/admin/formulario-usuario'
 import type { PerfilUsuario } from '@/types/database'
 
 const FILTROS: Filtro<'rol' | 'estado'>[] = [
-  { clave: 'rol', etiqueta: 'Rol', opciones: opcionesDe(ETIQUETA_ROL) },
+  { clave: 'rol', etiqueta: 'Rol', opciones: opcionesDe(Object.fromEntries(ROLES_ASIGNABLES.map((r) => [r, ETIQUETA_ROL[r]]))) },
   { clave: 'estado', etiqueta: 'Estado', opciones: opcionesDe({ activo: 'Activos', inactivo: 'Inactivos' }) },
 ]
 const SIN_FILTROS = { rol: '', estado: '' }
@@ -81,7 +81,7 @@ export default function PaginaUsuarios() {
   const visibles = (usuarios.data ?? []).filter(
     (u) =>
       sinAcentos(`${u.nombre_completo} ${correos.data?.[u.id] ?? ''}`).includes(buscado) &&
-      (filtros.rol === '' || u.rol === filtros.rol) &&
+      (filtros.rol === '' || u.rol === filtros.rol || (filtros.rol === 'operario' && u.rol === 'encargado_taller')) &&
       (filtros.estado === '' || u.activo === (filtros.estado === 'activo')),
   )
 

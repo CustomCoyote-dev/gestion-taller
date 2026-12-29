@@ -28,7 +28,7 @@ export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
             <InsigniaUrgente pedido={p} />
             {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
             {p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema') && (
-              <Badge variant="destructive">PROBLEMA</Badge>
+              <Badge variant="destructive">PENDIENTE</Badge>
             )}
           </div>
           <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>

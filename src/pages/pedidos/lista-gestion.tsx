@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, ClipboardList, History, Plus, SearchX, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, ClipboardList, History, Plus, SearchX, UserPlus, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BarraFiltros } from '@/components/barra-filtros'
@@ -188,8 +188,8 @@ export function PedidosGestion() {
                 className="h-11 gap-1 bg-card has-[>svg]:px-2.5 max-sm:has-[>svg]:px-2"
                 onClick={() => setCreandoCliente(true)}
               >
-                <Plus aria-hidden />
-                Cliente
+                <UserPlus aria-hidden />
+                <span className="max-sm:sr-only">Cliente</span>
               </Button>
             )}
             {botonNuevo}

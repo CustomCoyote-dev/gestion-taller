@@ -658,6 +658,10 @@ export function DiagramaProducto({
   )
 }
 
+/** ¿Hay dibujo para esa ubicación? Las escritas a mano no lo tienen. */
+export const tieneVista = (tipo: string, ubicacion: string) =>
+  DIBUJOS[tipo]?.vistas.some((v) => v.zonas.some((z) => igual(z.nombre, ubicacion))) ?? false
+
 /** Solo la vista donde va una ubicación, en grande. `null` si no está en el dibujo. */
 export function VistaUbicacion({
   tipo,
@@ -677,10 +681,12 @@ export function VistaUbicacion({
   const zona = vista?.zonas.find((z) => igual(z.nombre, ubicacion))
   if (!dibujo || !vista || !zona) return null
   const tono = tonoUbicacion(numero)
+  // El título baja el dibujo 18 y con él sus letreros: sin esto, “DERECHA” e “IZQUIERDA” salen cortados.
+  const alto = Math.max(vista.altoVista, vista.pies && vista.pieY ? vista.pieY + 18 + 4 : 0)
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={`0 0 ${vista.ancho} ${vista.altoVista}`}
+      viewBox={`0 0 ${vista.ancho} ${alto}`}
       fontFamily="Arial, Helvetica, sans-serif"
       role="img"
       aria-label={`${tipo}, vista ${vista.titulo.toLowerCase()}: va en ${ubicacion}`}

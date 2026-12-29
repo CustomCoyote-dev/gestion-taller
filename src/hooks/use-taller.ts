@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { usePerfil } from '@/contexts/auth-context'
 import { PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
 import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
-import { mensajeError } from '@/lib/errores'
+import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
 import type { AvanceTaller, ClaveAvance, Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
@@ -166,7 +166,7 @@ export function useClientesDelTaller() {
   })
 }
 
-/** Por RPC: el operario no lee la bitácora. Solo llega el último aviso de problema. */
+/** Por RPC: el operario no lee la bitácora. Solo llega el último “Pendiente por…”. */
 export function useMotivoPausa(partidaId: string, enPausa: boolean) {
   return useQuery({
     queryKey: ['taller', 'motivo', partidaId],
@@ -246,20 +246,61 @@ export function useContarPiezas(partidaId: string) {
       if (error) throw error
     },
     onSuccess: (_, faltan) =>
-      toast.success(Object.keys(faltan).length > 0 ? 'Se guardó lo que falta. El encargado ya puede verlo' : 'Piezas completas'),
+      toast.success(Object.keys(faltan).length > 0 ? 'Se guardó lo que falta' : 'Piezas completas'),
     onError: (error) => toast.error(mensajeError(error)),
     onSettled: refrescar,
   })
 }
 
-export function useReportarProblema(partidaId: string) {
+export function usePendientePor(partidaId: string) {
   const refrescar = useRefrescarTrabajo()
   return useMutation({
-    mutationFn: async (motivo: string) => {
-      const { error } = await supabase.rpc('reportar_problema_partida', { p_partida_id: partidaId, p_motivo: motivo })
+    mutationFn: async ({ motivo, pausar }: { motivo: string; pausar: boolean }) => {
+      const { error } = await supabase.rpc('pendiente_por', { p_partida_id: partidaId, p_motivo: motivo, p_pausar: pausar })
       if (error) throw error
     },
-    onSuccess: () => toast.success('Se avisó al encargado. El trabajo quedó en pausa'),
+    onSuccess: (_, { pausar }) =>
+      toast.success(pausar ? 'Se avisó a tienda. El trabajo quedó en pausa' : 'Se avisó a tienda. Puedes seguir'),
     onSettled: refrescar,
+  })
+}
+
+/** Empieza o continúa. Con una pantalla atrasada no reabre lo que alguien ya terminó. */
+export function useEmpezar(partidaId: string) {
+  const refrescar = useRefrescarTrabajo()
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase
+        .from('partidas_pedido')
+        .update({ estado_produccion: 'en_proceso' })
+        .eq('id', partidaId)
+        .in('estado_produccion', ['en_espera', 'pausado_con_problema'])
+        .select('id')
+        .maybeSingle()
+      if (error) throw error
+      if (!data) throw new ErrorUsuario('Alguien más ya cambió este trabajo. Revisa cómo va')
+    },
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: refrescar,
+  })
+}
+
+export function useCompletarCodigo(partidaId: string) {
+  const queryClient = useQueryClient()
+  const refrescar = useRefrescarTrabajo()
+  return useMutation({
+    mutationFn: async (h: { versionId: string; orden: number; color: string; codigo: string }) => {
+      const { error } = await supabase.rpc('completar_codigo_madeira', {
+        p_partida_id: partidaId,
+        p_version_id: h.versionId,
+        p_orden: h.orden,
+        p_color: h.color,
+        p_codigo: h.codigo,
+      })
+      if (error) throw error
+    },
+    onSuccess: (_, h) => toast.success(`Código ${h.codigo} guardado en ${h.color}`),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: () => Promise.all([refrescar(), queryClient.invalidateQueries({ queryKey: ['versiones'] })]),
   })
 }

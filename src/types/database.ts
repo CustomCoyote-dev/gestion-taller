@@ -352,6 +352,18 @@ export type SolicitudCambio = {
   aplicado_en: string | null
 }
 
+/** Campana. Cada quien lee solo las suyas y lo único que cambia es `leida_en`. */
+export type Notificacion = {
+  id: string
+  usuario_id: string
+  tipo: 'pendiente_por' | 'pedido_listo' | 'pedido_nuevo'
+  titulo: string
+  mensaje: string
+  enlace: string | null
+  leida_en: string | null
+  creado_en: string
+}
+
 /** Marcas de gorra que se ofrecen al capturar. Solo admin las cambia. */
 export type Marca = { id: string; nombre: string; activa: boolean; creado_en: string }
 
@@ -502,13 +514,18 @@ export type Database = {
           Relacion<'solicitudes_cambio_revisado_por_fkey', 'revisado_por', 'perfiles_usuarios'>,
         ]
       >
+      notificaciones: Tabla<
+        Notificacion,
+        'usuario_id' | 'tipo' | 'titulo' | 'mensaje',
+        [Relacion<'notificaciones_usuario_id_fkey', 'usuario_id', 'perfiles_usuarios'>]
+      >
     }
     Views: { [_ in never]: never }
     Functions: {
       marcar_version_vigente: { Args: { p_version_id: string }; Returns: undefined }
       /** admin y encargado. Borrado lógico de una versión no vigente. */
       eliminar_version_diseno: { Args: { p_version_id: string }; Returns: undefined }
-      /** admin y encargado. Cuenta también las eliminadas, que conservan su número. */
+      /** Todos menos tienda. Cuenta también las eliminadas, que conservan su número. */
       siguiente_version_diseno: { Args: { p_diseno_id: string }; Returns: number }
       /** Cuenta las piezas: mueve el semáforo, lo anota en la bitácora y empieza el trabajo. */
       contar_piezas_taller: { Args: { p_partida_id: string; p_faltan: Record<string, number> }; Returns: undefined }
@@ -539,8 +556,13 @@ export type Database = {
       entregar_pedido: { Args: { p_pedido_id: string }; Returns: undefined }
       /** admin, encargado y operario. Por qué está en pausa; `null` si no lo está. */
       motivo_pausa: { Args: { p_partida_id: string }; Returns: string | null }
-      /** Pausa la partida y registra la alerta. */
-      reportar_problema_partida: { Args: { p_partida_id: string; p_motivo: string }; Returns: undefined }
+      /** Todos menos tienda. Avisa a tienda y admin; solo pausa si se pide. */
+      pendiente_por: { Args: { p_partida_id: string; p_motivo: string; p_pausar: boolean }; Returns: undefined }
+      /** Todos menos tienda. `p_version_id`, `p_orden` y `p_color` son lo que se veía en pantalla. */
+      completar_codigo_madeira: {
+        Args: { p_partida_id: string; p_version_id: string; p_orden: number; p_color: string; p_codigo: string }
+        Returns: undefined
+      }
       /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */
       solicitar_cambio: { Args: { p_pedido_id: string; p_descripcion: string }; Returns: string }
       /** admin y encargado. Devuelve la versión en que queda la orden. */
