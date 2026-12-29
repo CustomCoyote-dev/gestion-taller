@@ -1,0 +1,266 @@
+import { CalendarDays, ChevronRight, ClipboardList, History, Plus, SearchX, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { BarraFiltros } from '@/components/barra-filtros'
+import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
+import { useMostrarMas } from '@/components/mostrar-mas'
+import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Pestanas } from '@/components/pestanas'
+import { Button } from '@/components/ui/button'
+import { usePerfil } from '@/contexts/auth-context'
+import { nombreCliente } from '@/hooks/use-clientes'
+import { nombreParticipante } from '@/hooks/use-participantes'
+import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
+import { useRecordado } from '@/hooks/use-recordado'
+import { porTramos } from '@/lib/agenda'
+import { compararCola, enTaller, necesitaAtencion } from '@/lib/cola'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { plural, sinAcentos } from '@/lib/texto'
+import { cn } from '@/lib/utils'
+import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
+import { Calendario } from '@/pages/pedidos/calendario'
+import { TarjetaPedido } from '@/pages/pedidos/tarjeta-pedido'
+import { TarjetaTaller } from '@/pages/pedidos/tarjeta-taller'
+
+const listo = (p: PedidoResumen) => p.estado_general === 'listo_entrega'
+
+/** Todo lo que se puede ver, y qué pedidos entran en cada cosa. */
+const VER = {
+  // Tienda: por lo que toca hacer con el cliente.
+  cobrar: { texto: 'Por cobrar / aprobar', pasa: (p) => p.estado_general === 'cotizacion' },
+  en_taller: { texto: 'En taller', pasa: (p) => enTaller(p) && !listo(p) },
+  entregar: { texto: 'Para entregar', pasa: listo },
+  // Taller: cada pedido en una sola pestaña.
+  atencion: { texto: 'Necesita atención', pasa: (p) => enTaller(p) && necesitaAtencion(p) },
+  trabajo: { texto: 'En trabajo', pasa: (p) => enTaller(p) && !listo(p) && !necesitaAtencion(p) },
+  listos: { texto: 'Listos', pasa: (p) => listo(p) && !necesitaAtencion(p) },
+  // Aparte de las pestañas.
+  cotizaciones: { texto: 'Cotizaciones', pasa: (p) => p.estado_general === 'cotizacion' },
+  calendario: { texto: 'Calendario', pasa: enTaller },
+  historial: { texto: 'Historial', pasa: (p) => p.estado_general === 'entregado' || p.estado_general === 'cancelado' },
+} satisfies Record<string, { texto: string; pasa: (p: PedidoResumen) => boolean }>
+type Ver = keyof typeof VER
+
+const VISTAS = ['tienda', 'taller'] as const
+type Vista = (typeof VISTAS)[number]
+const PESTANAS: Record<Vista, readonly Ver[]> = {
+  tienda: ['cobrar', 'en_taller', 'entregar'],
+  taller: ['atencion', 'trabajo', 'listos'],
+}
+
+const VACIO: Partial<Record<Ver, string>> = {
+  cobrar: 'No hay cotizaciones por cobrar ni aprobar',
+  en_taller: 'No hay pedidos en el taller',
+  entregar: 'No hay pedidos por entregar',
+  atencion: 'Nada necesita tu atención',
+  trabajo: 'No hay pedidos en trabajo',
+  listos: 'No hay pedidos listos',
+  historial: 'Todavía no hay pedidos cerrados',
+}
+
+export function PedidosGestion() {
+  const { rol } = usePerfil()
+  const pedidos = usePedidos()
+  const [vistaAdmin, setVistaAdmin] = useRecordado('vista', VISTAS, 'tienda')
+  const vista: Vista = rol === 'admin' ? vistaAdmin : rol === 'tienda' ? 'tienda' : 'taller'
+  const pestanas = PESTANAS[vista]
+  const [recordado, setVer] = useRecordado('pedidos', Object.keys(VER) as Ver[], pestanas[0])
+  // Lo recordado puede ser de otra vista, o de quien usó antes este equipo.
+  const permitidos: readonly Ver[] = [
+    ...pestanas,
+    'historial',
+    ...(rol === 'tienda' ? [] : (['calendario'] as const)),
+    ...(rol === 'encargado_taller' ? (['cotizaciones'] as const) : []),
+  ]
+  const ver = permitidos.includes(recordado) ? recordado : pestanas[0]
+  const [busqueda, setBusqueda] = useState('')
+  const [creandoCliente, setCreandoCliente] = useState(false)
+
+  const buscado = sinAcentos(busqueda.trim())
+  const encontrados = (pedidos.data ?? []).filter((p) =>
+    sinAcentos(
+      [
+        p.folio,
+        p.clientes ? nombreCliente(p.clientes) : '',
+        ...p.participantes_pedido.map(nombreParticipante),
+        ...p.partidas_pedido.map((x) => ETIQUETA_SERVICIO[x.servicio]),
+      ].join(' '),
+    ).includes(buscado),
+  )
+  const de = (v: Ver) => encontrados.filter(VER[v].pasa)
+  // Lo que está en el taller, por fecha; cotizaciones e historial, del más reciente al más antiguo.
+  const porReciente = ver === 'cobrar' || ver === 'cotizaciones' || ver === 'historial'
+  const visibles = porReciente ? de(ver) : de(ver).sort(compararCola)
+  const { mostrados, boton: botonMas } = useMostrarMas(visibles)
+  const cotizaciones = rol === 'encargado_taller' && ver === 'atencion' ? de('cotizaciones').length : 0
+
+  const comoTaller = ver === 'calendario' || PESTANAS.taller.includes(ver)
+  const tarjetas = (lista: PedidoResumen[]) => (
+    <ul className={cn('grid gap-3', comoTaller && 'md:grid-cols-2 xl:grid-cols-3')}>
+      {lista.map((p) => (
+        <li key={p.id} className="min-w-0">
+          {comoTaller ? <TarjetaTaller pedido={p} conEstado={ver !== 'listos'} /> : <TarjetaPedido pedido={p} />}
+        </li>
+      ))}
+    </ul>
+  )
+
+  const botonNuevo = (
+    <Button asChild className="h-11 gap-1 has-[>svg]:px-2.5 max-sm:has-[>svg]:px-2">
+      <Link to="/pedidos/nuevo">
+        <Plus aria-hidden />
+        Nuevo pedido
+      </Link>
+    </Button>
+  )
+
+  let lista
+  if (pedidos.data === undefined) {
+    lista = pedidos.isError ? (
+      <ListaError error={pedidos.error} reintentar={() => void pedidos.refetch()} />
+    ) : (
+      <ListaCargando />
+    )
+  } else if (pedidos.data.length === 0) {
+    lista = (
+      <PantallaMensaje icono={ClipboardList} titulo="Todavía no hay pedidos" acciones={botonNuevo}>
+        Levanta el primero: el asistente te guía en 4 pasos.
+      </PantallaMensaje>
+    )
+  } else if (ver === 'calendario') {
+    lista = <Calendario pedidos={visibles} tarjetas={tarjetas} />
+  } else if (visibles.length === 0) {
+    lista = buscado ? (
+      <PantallaMensaje
+        icono={SearchX}
+        titulo={`Nada coincide en “${VER[ver].texto}”`}
+        acciones={
+          <Button variant="outline" className="h-12 px-6" onClick={() => setBusqueda('')}>
+            Quitar búsqueda
+          </Button>
+        }
+      />
+    ) : (
+      <PantallaMensaje icono={ClipboardList} titulo={VACIO[ver] ?? 'No hay pedidos'} />
+    )
+  } else if (comoTaller) {
+    // El contador es del total, aunque la lista se dibuje por partes.
+    const dibujados = new Set(mostrados)
+    lista = (
+      <div className="space-y-4 lg:space-y-6">
+        {porTramos(visibles).map(({ clave, titulo, elementos }) => {
+          const parte = elementos.filter((p) => dibujados.has(p))
+          return (
+            parte.length > 0 && (
+              <section key={clave} aria-label={titulo} className="space-y-3">
+                <h2 className={cn('text-lg font-semibold', clave === 'vencidos' && 'text-red-700')}>
+                  {titulo} <span className="tabular-nums">({elementos.length})</span>
+                </h2>
+                {tarjetas(parte)}
+              </section>
+            )
+          )
+        })}
+        {botonMas}
+      </div>
+    )
+  } else {
+    lista = (
+      <>
+        {!pestanas.includes(ver) && <h2 className="text-lg font-semibold">{VER[ver].texto}</h2>}
+        {tarjetas(mostrados)}
+        {botonMas}
+      </>
+    )
+  }
+
+  const alternar = (v: Ver) => setVer(ver === v ? pestanas[0] : v)
+
+  return (
+    <div className="space-y-3">
+      <EncabezadoPagina
+        titulo="Pedidos"
+        accion={
+          <>
+            {vista === 'tienda' && (
+              <Button
+                variant="outline"
+                className="h-11 gap-1 bg-card has-[>svg]:px-2.5 max-sm:has-[>svg]:px-2"
+                onClick={() => setCreandoCliente(true)}
+              >
+                <Plus aria-hidden />
+                Cliente
+              </Button>
+            )}
+            {botonNuevo}
+          </>
+        }
+      />
+      {rol === 'admin' && (
+        <div role="group" aria-label="Cómo ver los pedidos" className="flex w-fit items-center gap-1 text-sm">
+          <span className="text-muted-foreground">Ver como</span>
+          {VISTAS.map((v) => (
+            <Button
+              key={v}
+              variant="ghost"
+              aria-pressed={vista === v}
+              className={cn('h-11 px-3', vista === v && 'font-semibold text-primary underline decoration-2 underline-offset-8')}
+              onClick={() => {
+                setVistaAdmin(v)
+                setVer(PESTANAS[v][0])
+              }}
+            >
+              {v === 'tienda' ? 'Tienda' : 'Taller'}
+            </Button>
+          ))}
+        </div>
+      )}
+      <Pestanas
+        etiqueta="Qué pedidos ver"
+        opciones={pestanas.map((v) => ({ valor: v, texto: VER[v].texto, cuantos: pedidos.data && de(v).length }))}
+        elegida={pestanas.includes(ver) ? ver : null}
+        onElegir={setVer}
+      />
+      <BarraFiltros
+        textoBusqueda="Folio o cliente"
+        busqueda={busqueda}
+        onBusqueda={setBusqueda}
+        accion={
+          <>
+            {rol !== 'tienda' && (
+              <BotonVer icono={CalendarDays} texto="Calendario" activo={ver === 'calendario'} onClick={() => alternar('calendario')} />
+            )}
+            <BotonVer icono={History} texto="Historial" activo={ver === 'historial'} onClick={() => alternar('historial')} />
+          </>
+        }
+      />
+      {cotizaciones > 0 && (
+        <button
+          type="button"
+          className="flex min-h-12 w-full items-center gap-2 rounded-xl border bg-card px-4 py-2 text-left font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={() => setVer('cotizaciones')}
+        >
+          <span className="flex-1">{plural(cotizaciones, 'cotización', 'cotizaciones')} sin aprobar</span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+      )}
+      {lista}
+      {creandoCliente && <FormularioCliente cliente={null} onCerrar={() => setCreandoCliente(false)} />}
+    </div>
+  )
+}
+
+/** En el celular, el texto va debajo del ícono para que quepan junto a la búsqueda. */
+function BotonVer({ icono: Icono, texto, activo, onClick }: { icono: LucideIcon; texto: string; activo: boolean; onClick: () => void }) {
+  return (
+    <Button
+      variant={activo ? 'default' : 'ghost'}
+      aria-pressed={activo}
+      className="h-11 gap-1.5 max-sm:flex-col max-sm:gap-0.5 max-sm:px-1.5 max-sm:text-xs max-sm:has-[>svg]:px-1.5"
+      onClick={onClick}
+    >
+      <Icono aria-hidden />
+      {texto}
+    </Button>
+  )
+}

@@ -5,7 +5,7 @@ import { PantallaCargando, PantallaMensaje } from '@/components/pantalla-mensaje
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/auth-context'
 import { rutaLogin } from '@/lib/ruta-siguiente'
-import { rutaInicial } from '@/lib/secciones'
+import { RUTA_INICIAL } from '@/lib/secciones'
 import type { Rol } from '@/types/database'
 
 /**
@@ -62,7 +62,7 @@ export function RutaProtegida({ roles }: { roles?: readonly Rol[] }) {
         titulo="Acceso restringido"
         acciones={
           <Button asChild className="h-12 px-6">
-            <Link to={rutaInicial(auth.perfil.rol)}>Volver a mi pantalla principal</Link>
+            <Link to={RUTA_INICIAL}>Volver a mi pantalla principal</Link>
           </Button>
         }
       >

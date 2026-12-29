@@ -1,42 +1,46 @@
 import { ChevronRight, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaPrioridad, SemaforoPedido } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaPrioridad, SemaforoPedido } from '@/components/insignias-pedido'
 import { Badge } from '@/components/ui/badge'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { nombreParticipante } from '@/hooks/use-participantes'
-import { conProblema, type PedidoPizarron } from '@/hooks/use-pizarron'
-import { nombresFaltantes } from '@/lib/nombres'
+import type { PedidoResumen } from '@/hooks/use-pedidos'
+import type { PedidoDelTaller } from '@/hooks/use-taller'
+import { conProblema } from '@/lib/cola'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
 /** Solo lo que se busca de un vistazo. Todo lo demás está a un toque. */
-export function TarjetaPizarron({
+export function TarjetaTaller({
   pedido: p,
-  onAbrir,
   a = `/pedidos/${p.id}`,
+  conEstado = false,
 }: {
-  pedido: PedidoPizarron
-  /** Sin definir: el toque lleva a `a`. */
-  onAbrir?: () => void
+  /** Con `PedidoDelTaller` no lleva cliente: así lo ve el operario. */
+  pedido: PedidoDelTaller & { clientes?: PedidoResumen['clientes'] }
   /** Por defecto, el pedido completo. */
   a?: string
+  conEstado?: boolean
 }) {
   const yo = usePerfil()
   const problema = conProblema(p)
   const terminados = p.partidas_pedido.filter((x) => x.estado_produccion === 'terminado').length
   const servicios = [...new Set(p.partidas_pedido.map((x) => x.servicio))]
   const piezas = p.partidas_pedido.reduce((suma, x) => suma + x.cantidad_total_piezas, 0)
-  const estilo = cn(
-    'flex size-full items-center gap-2 rounded-xl border bg-card p-4 text-left shadow-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-    (problema || p.tiene_cambios_pendientes) && 'border-red-400',
-  )
-  const contenido = (
-    <>
+  return (
+    <Link
+      to={a}
+      className={cn(
+        'flex size-full items-center gap-2 rounded-xl border bg-card p-4 text-left shadow-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        (problema || p.tiene_cambios_pendientes) && 'border-red-400',
+      )}
+    >
       <span className="block min-w-0 flex-1 space-y-2 self-start">
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-2xl font-bold">{p.folio}</span>
+          {conEstado && <InsigniaEstado estado={p.estado_general} />}
           {problema && <Badge variant="destructive">PROBLEMA</Badge>}
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           {(p.prioridad === 'urgente' || p.prioridad === 'alta') && <InsigniaPrioridad prioridad={p.prioridad} />}
@@ -49,7 +53,7 @@ export function TarjetaPizarron({
           ))}
           <span className="text-sm font-medium">{plural(piezas, 'pieza')}</span>
           <SemaforoPedido partidas={p.partidas_pedido} />
-          {p.partidas_pedido.some((x) => nombresFaltantes(x) > 0) && (
+          {p.partidas_pedido.some((x) => x.nombres_esperados !== null) && (
             <Badge variant="outline" className="border-red-300 bg-red-50 text-red-800">
               Faltan nombres
             </Badge>
@@ -77,15 +81,6 @@ export function TarjetaPizarron({
         </span>
       </span>
       <ChevronRight className="size-7 shrink-0 text-muted-foreground" aria-hidden />
-    </>
-  )
-  return onAbrir ? (
-    <button type="button" className={estilo} onClick={onAbrir}>
-      {contenido}
-    </button>
-  ) : (
-    <Link to={a} className={estilo}>
-      {contenido}
     </Link>
   )
 }

@@ -25,7 +25,7 @@ export default function PaginaAjustes() {
               <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
                 <Icono className="size-6" aria-hidden />
               </span>
-              <span className="min-w-0 flex-1 text-lg font-medium">{ruta === '/taller' ? 'Modo Taller' : etiqueta}</span>
+              <span className="min-w-0 flex-1 text-lg font-medium">{etiqueta}</span>
               <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           </li>

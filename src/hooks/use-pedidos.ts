@@ -25,14 +25,24 @@ export type PedidoResumen = Pedido & {
   clientes: Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'credito_autorizado'> | null
   partidas_pedido: Pick<
     PartidaPedido,
-    'id' | 'tipo_producto' | 'cantidad_total_piezas' | 'estado_arte' | 'estado_piezas' | 'nombres_esperados' | 'estado_produccion'
+    | 'id'
+    | 'tipo_producto'
+    | 'servicio'
+    | 'cantidad_total_piezas'
+    | 'estado_arte'
+    | 'estado_piezas'
+    | 'nombres_esperados'
+    | 'estado_produccion'
   >[]
+  participantes_pedido: Participante[]
   pedidos_financiero: Pick<PedidoFinanciero, 'total' | 'saldo_pendiente' | 'anticipo_requerido' | 'anticipo_pagado'> | null
 }
 
 export function usePedidos() {
   return useQuery({
     queryKey: ['pedidos'],
+    // Suele quedarse abierta en el taller y en el mostrador.
+    refetchInterval: 60_000,
     queryFn: ({ signal }) =>
       traerTodo<PedidoResumen>((desde, hasta) =>
         supabase
@@ -40,7 +50,8 @@ export function usePedidos() {
           .select(
             `*,
              clientes(nombre_contacto, nombre_empresa, credito_autorizado),
-             partidas_pedido(id, tipo_producto, cantidad_total_piezas, estado_arte, estado_piezas, nombres_esperados, estado_produccion),
+             participantes_pedido(usuario_id, perfiles_usuarios(nombre_completo)),
+             partidas_pedido(id, tipo_producto, servicio, cantidad_total_piezas, estado_arte, estado_piezas, nombres_esperados, estado_produccion),
              pedidos_financiero(total, saldo_pendiente, anticipo_requerido, anticipo_pagado)`,
           )
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.
@@ -176,7 +187,7 @@ export function useRefrescarPedido() {
   const queryClient = useQueryClient()
   return (id: string) =>
     Promise.all([
-      ...['pedidos', 'pizarron', 'taller'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
+      ...['pedidos', 'taller'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
       ...['pedido', 'pagos', 'bitacora', 'solicitudes'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave, id] })),
     ])
 }

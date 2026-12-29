@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, SearchX } from 'lucide-react'
+import { ArrowRight, SearchX } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaCompromiso, InsigniaPrioridad, InsigniaProduccion } from '@/components/insignias-pedido'
@@ -10,16 +10,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
-import { todoTerminado } from '@/hooks/use-pizarron'
 import { useClientesDelTaller, useTrabajo, type PedidoDelTaller, type Trabajo } from '@/hooks/use-taller'
-import { ESTADOS_OPERATIVOS } from '@/lib/cola'
+import { enTaller, todoTerminado } from '@/lib/cola'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { GuiaTrabajo } from '@/pages/taller/guia-trabajo'
 import { AvisoModificado } from '@/pages/taller/pedido'
-
-const VOLVER: Record<string, string> = { '/taller': 'Volver a trabajos', '/pizarron': 'Volver al Pizarrón' }
 
 export default function PaginaTrabajo() {
   const { id = '' } = useParams()
@@ -39,7 +36,7 @@ export default function PaginaTrabajo() {
         titulo="Este trabajo no está disponible"
         acciones={
           <Button asChild className="h-12 px-6">
-            <Link to="/pizarron">Ver el Pizarrón</Link>
+            <Link to="/pedidos">Ver los pedidos</Link>
           </Button>
         }
       >
@@ -57,19 +54,15 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
   const pedido = t.pedidos
   const cliente = clientes.data?.[pedido.id]
   const otros = pedido.partidas_pedido.filter((x) => x.id !== t.id)
-  const volverA =
-    otros.length > 0
-      ? `/taller/pedido/${pedido.id}`
-      : esOperario && !pedido.participantes_pedido.some((x) => x.usuario_id === yo.id)
-        ? '/pizarron'
-        : '/taller'
-  const enOperacion = (ESTADOS_OPERATIVOS as readonly string[]).includes(pedido.estado_general)
+  // El operario, a su lista o al pedido completo; los demás, al pedido de donde vinieron.
+  const volverA = !esOperario ? `/pedidos/${pedido.id}` : otros.length > 0 ? `/taller/pedido/${pedido.id}` : '/pedidos'
+  const enOperacion = enTaller(pedido)
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <EncabezadoDetalle
         volverA={volverA}
-        textoVolver={VOLVER[volverA] ?? 'Volver al pedido completo'}
+        textoVolver={volverA === '/pedidos' ? 'Volver a pedidos' : 'Volver al pedido completo'}
         titulo={pedido.folio}
         insignias={
           <>
@@ -79,16 +72,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
           </>
         }
         accion={
-          esOperario ? (
-            <MenuUsuario />
-          ) : (
-            <Button asChild variant="outline" className="h-12 bg-card">
-              <Link to={`/pedidos/${pedido.id}`}>
-                <ExternalLink aria-hidden />
-                Pedido
-              </Link>
-            </Button>
-          )
+          esOperario && <MenuUsuario />
         }
       />
 

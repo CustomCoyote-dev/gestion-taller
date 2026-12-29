@@ -1,4 +1,4 @@
-import { ChevronRight, ExternalLink, SearchX, TriangleAlert } from 'lucide-react'
+import { ChevronRight, SearchX, TriangleAlert } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { IconoServicio } from '@/components/icono-servicio'
@@ -33,7 +33,7 @@ export default function PaginaPedidoTaller() {
         titulo="Este pedido no está en el taller"
         acciones={
           <Button asChild className="h-14 px-6 text-base">
-            <Link to="/pizarron">Ver el Pizarrón</Link>
+            <Link to="/pedidos">Ver los pedidos</Link>
           </Button>
         }
       >
@@ -50,16 +50,14 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
   const yo = usePerfil()
   const esOperario = yo.rol === 'operario'
   const cliente = useClientesDelTaller().data?.[p.id]
-  const mio = p.participantes_pedido.some((x) => x.usuario_id === yo.id)
   const terminados = p.partidas_pedido.filter((x) => x.estado_produccion === 'terminado').length
   const terminado = terminados === p.partidas_pedido.length
-  const volverA = esOperario && !mio ? '/pizarron' : '/taller'
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <EncabezadoDetalle
-        volverA={volverA}
-        textoVolver={volverA === '/taller' ? 'Volver a trabajos' : 'Volver al Pizarrón'}
+        volverA={esOperario ? '/pedidos' : `/pedidos/${p.id}`}
+        textoVolver={esOperario ? 'Volver a pedidos' : 'Volver al pedido'}
         titulo={p.folio}
         insignias={
           <>
@@ -68,16 +66,7 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
           </>
         }
         accion={
-          esOperario ? (
-            <MenuUsuario />
-          ) : (
-            <Button asChild variant="outline" className="h-12 bg-card">
-              <Link to={`/pedidos/${p.id}`}>
-                <ExternalLink aria-hidden />
-                Pedido
-              </Link>
-            </Button>
-          )
+          esOperario && <MenuUsuario />
         }
       />
       {p.tiene_cambios_pendientes && <AvisoModificado />}

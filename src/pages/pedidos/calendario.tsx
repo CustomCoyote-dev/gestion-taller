@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { conPendientes, conProblema, vencido, type PedidoPizarron } from '@/hooks/use-pizarron'
+import type { PedidoResumen } from '@/hooks/use-pedidos'
 import { cuadriculaMes, nombreDia, nombreMes, sumarMeses } from '@/lib/agenda'
+import { conPendientes, conProblema, vencido } from '@/lib/cola'
 import { diaLocal, hoy } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,7 @@ const TONOS = [
   { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Todo listo para entregar o entregado' },
 ] as const
 
-function tonoDe(p: PedidoPizarron): (typeof TONOS)[number]['clave'] {
+function tonoDe(p: PedidoResumen): (typeof TONOS)[number]['clave'] {
   if (p.estado_general === 'entregado') return 'verde'
   if (p.prioridad === 'urgente' || p.tiene_cambios_pendientes || conProblema(p) || vencido(p)) return 'rojo'
   if (p.estado_general === 'listo_entrega') return 'verde'
@@ -29,22 +30,22 @@ export function Calendario({
   pedidos,
   tarjetas,
 }: {
-  pedidos: PedidoPizarron[]
-  tarjetas: (pedidos: PedidoPizarron[]) => ReactNode
+  pedidos: PedidoResumen[]
+  tarjetas: (pedidos: PedidoResumen[]) => ReactNode
 }) {
   const actual = hoy()
   const [mes, setMes] = useState(actual.slice(0, 7))
   const [elegido, setElegido] = useState<string>(actual)
   const vencidos = pedidos.filter(vencido)
   const sinFecha = pedidos.filter((p) => p.fecha_compromiso === null)
-  const porDia = new Map<string, PedidoPizarron[]>()
+  const porDia = new Map<string, PedidoResumen[]>()
   for (const p of pedidos) {
     if (!p.fecha_compromiso) continue
     const dia = diaLocal(p.fecha_compromiso)
     porDia.set(dia, [...(porDia.get(dia) ?? []), p])
   }
   // Si el último de los de arriba se resuelve, se vuelve al día de hoy.
-  const aparte: Record<string, PedidoPizarron[]> = { vencidos, sin_fecha: sinFecha }
+  const aparte: Record<string, PedidoResumen[]> = { vencidos, sin_fecha: sinFecha }
   const seleccion = aparte[elegido]?.length === 0 ? actual : elegido
   const visibles = aparte[seleccion] ?? porDia.get(seleccion) ?? []
 

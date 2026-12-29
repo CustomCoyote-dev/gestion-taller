@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Campo } from '@/components/campo'
 import { Button } from '@/components/ui/button'
 import {
@@ -34,6 +34,7 @@ export function BarraFiltros<Clave extends string>({
   filtros = [],
   valores,
   onCambiar,
+  accion,
 }: {
   busqueda: string
   onBusqueda: (texto: string) => void
@@ -42,6 +43,8 @@ export function BarraFiltros<Clave extends string>({
   filtros?: readonly Filtro<Clave>[]
   valores?: ValoresFiltro<Clave>
   onCambiar?: (valores: ValoresFiltro<Clave>) => void
+  /** Botones en el mismo renglón de la búsqueda. */
+  accion?: ReactNode
 }) {
   const [abierto, setAbierto] = useState(false)
   const aplicados = filtros.filter((f) => valores?.[f.clave])
@@ -76,6 +79,7 @@ export function BarraFiltros<Clave extends string>({
             )}
           </Button>
         )}
+        {accion}
       </div>
       {valores && onCambiar && aplicados.length > 0 && (
         <ul aria-label="Filtros aplicados" className="flex flex-wrap gap-2">

@@ -2,9 +2,7 @@ import {
   Activity,
   BookImage,
   ClipboardList,
-  Kanban,
   Palette,
-  Scissors,
   Settings,
   Store,
   Tag,
@@ -26,9 +24,7 @@ export interface Seccion {
  * protección de rutas. Es comodidad de interfaz; la seguridad real es el RLS.
  */
 export const SECCIONES = [
-  { ruta: '/pedidos', etiqueta: 'Pedidos', icono: ClipboardList, roles: ['admin', 'tienda', 'encargado_taller'] },
-  { ruta: '/pizarron', etiqueta: 'Pizarrón', icono: Kanban, roles: ['admin', 'encargado_taller', 'tienda', 'operario'] },
-  { ruta: '/taller', etiqueta: 'Taller', icono: Scissors, roles: ['admin', 'encargado_taller', 'operario'] },
+  { ruta: '/pedidos', etiqueta: 'Pedidos', icono: ClipboardList, roles: ['admin', 'tienda', 'encargado_taller', 'operario'] },
   { ruta: '/clientes', etiqueta: 'Clientes', icono: Users, roles: ['admin', 'tienda', 'encargado_taller'] },
   { ruta: '/boveda', etiqueta: 'Bóveda', icono: Palette, roles: ['admin', 'tienda', 'encargado_taller', 'operario'] },
   { ruta: '/catalogo-fotos', etiqueta: 'Catálogo de fotos', icono: BookImage, roles: ['admin', 'tienda', 'encargado_taller'] },
@@ -41,19 +37,19 @@ export const SECCIONES = [
 
 export type RutaSeccion = (typeof SECCIONES)[number]['ruta']
 
-/** Barra inferior del celular: cinco botones como máximo, sin menús escondidos. */
+/** Barra inferior del celular: cuatro botones como máximo, sin menús escondidos. */
 const BARRA: Record<Rol, readonly RutaSeccion[]> = {
-  admin: ['/pedidos', '/pizarron', '/boveda', '/clientes', '/ajustes'],
-  tienda: ['/pedidos', '/pizarron', '/boveda', '/clientes', '/ajustes'],
-  encargado_taller: ['/pizarron', '/taller', '/boveda', '/pedidos', '/ajustes'],
-  operario: ['/pizarron', '/taller', '/boveda'],
+  admin: ['/pedidos', '/boveda', '/clientes', '/ajustes'],
+  tienda: ['/pedidos', '/boveda', '/clientes', '/ajustes'],
+  encargado_taller: ['/pedidos', '/boveda', '/clientes', '/ajustes'],
+  operario: ['/pedidos', '/boveda'],
 }
 
 /** Tarjetas de `/ajustes`: lo que no cabe en la barra. */
 const EN_AJUSTES: Record<Rol, readonly RutaSeccion[]> = {
-  admin: ['/admin/usuarios', '/admin/sucursales', '/admin/marcas', '/catalogo-fotos', '/taller', '/diagnostico'],
+  admin: ['/admin/usuarios', '/admin/sucursales', '/admin/marcas', '/catalogo-fotos', '/diagnostico'],
   tienda: ['/catalogo-fotos'],
-  encargado_taller: ['/clientes', '/catalogo-fotos'],
+  encargado_taller: ['/catalogo-fotos'],
   operario: [],
 }
 
@@ -71,17 +67,11 @@ export function seccionesAjustes(rol: Rol): Seccion[] {
 
 /** Botón que se ilumina: las pantallas que se abren desde Ajustes cuentan como Ajustes. */
 export function seccionActiva(rol: Rol, pathname: string): RutaSeccion | undefined {
+  // La guía de trabajo se abre desde un pedido.
+  if (pathname.startsWith('/taller/')) return '/pedidos'
   const contiene = (ruta: string) => pathname === ruta || pathname.startsWith(`${ruta}/`)
   return BARRA[rol].find(contiene) ?? (EN_AJUSTES[rol].some(contiene) ? '/ajustes' : undefined)
 }
 
-const RUTA_INICIAL: Record<Rol, RutaSeccion> = {
-  operario: '/pizarron',
-  encargado_taller: '/pizarron',
-  tienda: '/pedidos',
-  admin: '/pedidos',
-}
-
-export function rutaInicial(rol: Rol): RutaSeccion {
-  return RUTA_INICIAL[rol]
-}
+/** Todos empiezan en Pedidos: la pantalla se adapta a cada rol. */
+export const RUTA_INICIAL: RutaSeccion = '/pedidos'

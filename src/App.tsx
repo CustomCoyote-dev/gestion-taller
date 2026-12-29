@@ -7,16 +7,15 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { RutaProtegida } from '@/components/ruta-protegida'
 import { Button } from '@/components/ui/button'
-import { AuthProvider, usePerfil } from '@/contexts/auth-context'
-import { rutaInicial, SECCIONES, type RutaSeccion } from '@/lib/secciones'
+import { AuthProvider } from '@/contexts/auth-context'
+import { RUTA_INICIAL, SECCIONES, type RutaSeccion } from '@/lib/secciones'
 import { PaginaLogin } from '@/pages/login'
+import type { Rol } from '@/types/database'
 
 const PaginaClientes = lazy(() => import('@/pages/clientes'))
 const PaginaPedidos = lazy(() => import('@/pages/pedidos'))
 const PaginaNuevoPedido = lazy(() => import('@/pages/pedidos/nuevo'))
 const PaginaDetallePedido = lazy(() => import('@/pages/pedidos/detalle'))
-const PaginaPizarron = lazy(() => import('@/pages/pizarron'))
-const PaginaTaller = lazy(() => import('@/pages/taller'))
 const PaginaPedidoTaller = lazy(() => import('@/pages/taller/pedido'))
 const PaginaTrabajo = lazy(() => import('@/pages/taller/trabajo'))
 const PaginaQrPedido = lazy(() => import('@/pages/qr-pedido'))
@@ -33,8 +32,6 @@ const queryClient = new QueryClient()
 
 const PAGINAS: Record<RutaSeccion, ReactElement> = {
   '/pedidos': <PaginaPedidos />,
-  '/pizarron': <PaginaPizarron />,
-  '/taller': <PaginaTaller />,
   '/clientes': <PaginaClientes />,
   '/boveda': <PaginaBoveda />,
   '/catalogo-fotos': <PaginaCatalogoFotos />,
@@ -45,25 +42,9 @@ const PAGINAS: Record<RutaSeccion, ReactElement> = {
   '/diagnostico': <PaginaDiagnostico />,
 }
 
-/** Pantallas dentro de una sección: heredan sus roles. */
-const SUBRUTAS: Partial<Record<RutaSeccion, ReactElement>> = {
-  '/pedidos': (
-    <>
-      <Route path="/pedidos/nuevo" element={<PaginaNuevoPedido />} />
-      <Route path="/pedidos/:id" element={<PaginaDetallePedido />} />
-    </>
-  ),
-  '/taller': (
-    <>
-      <Route path="/taller/pedido/:id" element={<PaginaPedidoTaller />} />
-      <Route path="/taller/:id" element={<PaginaTrabajo />} />
-    </>
-  ),
-}
-
-function Inicio() {
-  return <Navigate to={rutaInicial(usePerfil().rol)} replace />
-}
+/** Lleva clientes, precios y bitácora: el operario abre los pedidos en la guía. */
+const CON_PRECIOS: readonly Rol[] = ['admin', 'tienda', 'encargado_taller']
+const HACE_EL_TRABAJO: readonly Rol[] = ['admin', 'encargado_taller', 'operario']
 
 function NoEncontrada() {
   return (
@@ -87,14 +68,24 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<PaginaLogin />} />
             <Route element={<RutaProtegida />}>
-              <Route index element={<Inicio />} />
+              <Route index element={<Navigate to={RUTA_INICIAL} replace />} />
               <Route element={<AppLayout />}>
                 {SECCIONES.map(({ ruta, roles }) => (
                   <Route key={ruta} element={<RutaProtegida roles={roles} />}>
                     <Route path={ruta} element={PAGINAS[ruta]} />
-                    {SUBRUTAS[ruta]}
                   </Route>
                 ))}
+                <Route element={<RutaProtegida roles={CON_PRECIOS} />}>
+                  <Route path="/pedidos/nuevo" element={<PaginaNuevoPedido />} />
+                  <Route path="/pedidos/:id" element={<PaginaDetallePedido />} />
+                </Route>
+                <Route element={<RutaProtegida roles={HACE_EL_TRABAJO} />}>
+                  <Route path="/taller/pedido/:id" element={<PaginaPedidoTaller />} />
+                  <Route path="/taller/:id" element={<PaginaTrabajo />} />
+                </Route>
+                {/* Ahora son parte de Pedidos: los enlaces guardados siguen sirviendo. */}
+                <Route path="/pizarron" element={<Navigate to="/pedidos" replace />} />
+                <Route path="/taller" element={<Navigate to="/pedidos" replace />} />
                 {/* Destino del QR impreso: cualquier rol; la página decide a dónde llevarlo. */}
                 <Route path="/qr/pedido/:id" element={<PaginaQrPedido />} />
                 <Route path="*" element={<NoEncontrada />} />

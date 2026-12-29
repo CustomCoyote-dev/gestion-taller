@@ -34,6 +34,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
+import { enTaller } from '@/lib/cola'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCobrar } from '@/lib/pedidos'
@@ -44,6 +45,7 @@ import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero, DialogoAbono } from '@/pages/pedidos/bloque-financiero'
 import { EntregaPedido } from '@/pages/pedidos/editar-entrega'
 import { EntregaCliente } from '@/pages/pedidos/entrega-cliente'
+import { GestionTaller } from '@/pages/pedidos/gestion-taller'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
 import { SelectorAprobador } from '@/pages/pedidos/selector-aprobador'
 import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
@@ -88,6 +90,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
 
   const estado = pedido.estado_general
   const congelado = yo.rol === 'tienda' && congeladoParaTienda(estado)
+  const gestiona = (esAdmin || yo.rol === 'encargado_taller') && enTaller(pedido)
   const falta = anticipoEnEspera(pedido)
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
 
@@ -192,7 +195,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
           )}
         </div>
         <EntregaPedido pedido={pedido} />
-        {pedido.participantes_pedido.length > 0 && (
+        {!gestiona && pedido.participantes_pedido.length > 0 && (
           <p className="text-sm break-words">
             Trabajan en el pedido: {pedido.participantes_pedido.map(nombreParticipante).join(', ')}
           </p>
@@ -246,6 +249,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       )}
 
       <SolicitudesCambio pedido={pedido} />
+      {gestiona && <GestionTaller pedido={pedido} />}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Productos</h2>

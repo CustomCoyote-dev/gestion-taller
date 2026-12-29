@@ -1,13 +1,18 @@
+import { Scissors } from 'lucide-react'
+import { Link } from 'react-router'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { DiagramaProducto, NumeroUbicacion } from '@/components/diagrama-producto'
-import { InsigniaEtiqueta, InsigniaNombres, SemaforoDual } from '@/components/insignias-pedido'
+import { InsigniaEtiqueta, InsigniaNombres, InsigniaProduccion, SemaforoDual } from '@/components/insignias-pedido'
 import { ListaNombres } from '@/components/lista-nombres'
 import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { usePerfil } from '@/contexts/auth-context'
 import type { PartidaDetalle, PedidoDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
 import { nombreProduccion } from '@/lib/archivos'
+import { enTaller } from '@/lib/cola'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { nombresAlDia, totalNombres } from '@/lib/nombres'
 import { ubicacionNombres } from '@/lib/pedidos'
@@ -18,12 +23,16 @@ import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
 import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
+import { Semaforos } from '@/pages/pedidos/semaforos'
 import type { MatrizTallasColores } from '@/types/database'
 
 export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; partida: PartidaDetalle }) {
   const lista = nombresAlDia(p)
   const dondeNombres = ubicacionNombres(p.ubicaciones_partida)
   const precios = p.partidas_precios
+  const { rol } = usePerfil()
+  const gestiona = (rol === 'admin' || rol === 'encargado_taller') && enTaller(pedido)
+  const terminado = p.estado_produccion === 'terminado'
   return (
     <Card className="gap-4 p-4">
       <div className="flex flex-wrap gap-4">
@@ -42,7 +51,9 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
           {p.descripcion_producto && (
             <p className="text-sm break-words whitespace-pre-line">{p.descripcion_producto}</p>
           )}
-          <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />
+          {enTaller(pedido) && <InsigniaProduccion estado={p.estado_produccion} />}
+          {/* Quien los mueve los tiene abajo, con sus controles. */}
+          {!terminado && !gestiona && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />}
           <InsigniaNombres partida={p} />
           <p className="text-sm text-muted-foreground">
             {ETIQUETA_ORIGEN[p.origen_mercancia]}
@@ -71,6 +82,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
         </div>
       </div>
 
+      {gestiona && !terminado && <Semaforos pedido={pedido} partida={p} />}
       <DesgloseTallas matriz={p.matriz_tallas_colores} />
       {lista.length > 0 && (
         <details className="rounded-md border px-3">
@@ -85,6 +97,14 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
       )}
       <div className="flex flex-wrap gap-2 empty:hidden">
         <EditarPartida pedido={pedido} partida={p} />
+        {gestiona && (
+          <Button asChild variant="outline" className="h-11">
+            <Link to={`/taller/${p.id}`}>
+              <Scissors aria-hidden />
+              Guía de trabajo
+            </Link>
+          </Button>
+        )}
       </div>
 
       <DiagramaProducto tipo={p.tipo_producto} ubicaciones={p.ubicaciones_partida} />
@@ -163,6 +183,7 @@ function Ubicacion({
   const vigente = diseno?.vigentes[0]
   const nombre = diseno?.nombre_diseno ?? 'diseño'
   const llevaDiseno = u.tipo === 'diseno'
+  const { rol } = usePerfil()
 
   return (
     <article className="flex h-full flex-wrap gap-3 rounded-md border p-3">
@@ -205,7 +226,8 @@ function Ubicacion({
           <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>
         )}
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {llevaDiseno && vigente?.archivo_produccion_path && (
+          {/* Archivo de la máquina: a Tienda no le sirve aquí; lo tiene en la Bóveda. */}
+          {rol !== 'tienda' && llevaDiseno && vigente?.archivo_produccion_path && (
             <BotonDescargar
               ruta={vigente.archivo_produccion_path}
               nombre={nombreProduccion(nombre, { ...vigente, archivo_produccion_path: vigente.archivo_produccion_path })}

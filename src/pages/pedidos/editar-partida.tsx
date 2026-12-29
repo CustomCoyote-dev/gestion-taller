@@ -227,7 +227,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                 {partida.partidas_precios && ' El importe y el total del pedido se recalculan con los mismos precios.'}
                 {partida.estado_piezas === 'completo_en_taller' &&
                   total > partida.cantidad_total_piezas &&
-                  ' El semáforo de piezas dice “Completo”: actualízalo en el Pizarrón si faltan por llegar.'}
+                  ' El semáforo de piezas dice “Completo”: actualízalo en el pedido si faltan por llegar.'}
               </Aviso>
             )}
             {!cambiaTotal && cambiaCobro && (

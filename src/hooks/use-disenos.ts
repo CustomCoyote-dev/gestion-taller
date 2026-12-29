@@ -119,7 +119,7 @@ export function useRefrescarBoveda() {
   // Un archivo nuevo pone el diseño en “Listo” y puede avanzar los pedidos que lo usan.
   return () =>
     Promise.all(
-      ['disenos', 'versiones', 'pizarron', 'pedidos', 'pedido', 'bitacora', 'taller'].map((clave) =>
+      ['disenos', 'versiones', 'pedidos', 'pedido', 'bitacora', 'taller'].map((clave) =>
         queryClient.invalidateQueries({ queryKey: [clave] }),
       ),
     )

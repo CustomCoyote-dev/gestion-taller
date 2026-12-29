@@ -47,7 +47,7 @@
 - [x] **Ajuste 2S (Diseños del taller en cualquier pedido):** carpeta propia del taller y sus diseños disponibles para todos los clientes (`9d96dce`, `021`) — **APROBADO** *(con mejora menor no bloqueante en `022`: proteger `clientes.es_taller` en trigger)*
 - [x] **Ajuste 2T (Elegir cliente):** lista completa en orden alfabético al tocar la búsqueda, sin clientes recientes (`7a6f445`) — **APROBADO**
 - [x] **Simplificación Definitiva — Bloque A (Flujo automático + `022`):** Archivo vigente → Diseño `"Listo"`, operario inicia/cuenta → `en_produccion`, todo terminado → `listo_entrega` automático, Tienda entrega con aviso de saldo + botón WhatsApp `"Avisar listo"`, borrador en `localStorage`, + blindajes de 2R/2S (`participar_en_pedido`, `es_taller`, `version_orden` en fecha)
-- [ ] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario mostrando motivo de pausa y detalle de `MODIFICADO`
+- [x] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario mostrando motivo de pausa y detalle de `MODIFICADO`
 - [ ] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados
 - [ ] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
@@ -293,3 +293,20 @@
   2. Si todo está terminado pero hay un cambio por revisar, el pedido espera. Si el taller lo rechaza, pasa a `Listo` solo.
   3. En `MODIFICADO`, el operario ve el aviso de preguntar al encargado, no el texto del cambio: Tienda lo escribe libremente y podría incluir precios.
   4. Las fotos nuevas no caben en el borrador del equipo. Si se cierra la app, avisa que hay que elegirlas otra vez.
+
+### Entrega del Bloque B de la Simplificación Definitiva (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** el mismo pedido estaba en tres secciones y había que saber en cuál se hacía cada cosa.
+* **Navegación:** solo queda `Pedidos`. Barra de 4 botones, y de 2 para el operario. `/pizarron` y `/taller` llevan a `/pedidos`; los QR impresos siguen sirviendo.
+* **Tienda:** `Por cobrar / aprobar`, `En taller` y `Para entregar`. En el pedido ya no ve controles del taller.
+* **Encargado:** `Necesita atención`, `En trabajo` y `Listos`, más `Calendario`. Cada pedido sale en una sola pestaña.
+* **Admin:** cambia entre la vista de Tienda y la de Taller.
+* **Operario:** `Míos` y `Disponibles`, con su propia consulta. Tocar un pedido abre la guía.
+* **`Historial`** reúne entregados y cancelados. Al volver de un pedido se regresa a la misma pestaña.
+* **El pedido lo reúne todo:** admin y encargado mueven ahí semáforos, participantes, `Urgente`, avance y entrega. Ya no existe el panel del Pizarrón.
+* **Verificado:** `npm run build` sin errores. En Chromium con los 4 roles, a 360 px, y admin también a 1280 px. El operario hizo cero consultas prohibidas y no puede abrir `/pedidos/nuevo` ni `/pedidos/:id`. Sin migraciones. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. `Necesita atención` incluye también los vencidos y los que tienen todo terminado sin haber pasado a `Listo`.
+  2. El encargado ve sus cotizaciones con un botón aparte, porque también puede levantar pedidos.
+  3. El operario ya no ve el nombre del cliente en la lista; sí dentro de la guía, como antes.
+  4. Tienda ya no tiene calendario y se quitaron los filtros de situación y servicio. La búsqueda encuentra por folio, cliente, persona o servicio.

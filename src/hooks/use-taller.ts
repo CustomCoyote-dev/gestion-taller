@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { usePerfil } from '@/contexts/auth-context'
 import { PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
+import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
 import type { AvanceTaller, ClaveAvance, Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
 
-// PRIVACIDAD: el Modo Taller nunca consulta clientes, clientes_fiscales,
+// PRIVACIDAD: lo que usa el operario nunca consulta clientes, clientes_fiscales,
 // pedidos_financiero, partidas_precios ni pagos_pedido, sea cual sea el rol.
 // Por eso se piden columnas por nombre y no se reutilizan las consultas de Pedidos.
 
@@ -24,18 +25,44 @@ const PRODUCTOS =
 /** Con todos sus productos: que nadie crea que un pedido es solo el que tiene enfrente. */
 export type PedidoDelTaller = PedidoTaller & {
   participantes_pedido: Participante[]
-  partidas_pedido: Pick<
+  partidas_pedido: (Pick<
     PartidaPedido,
     | 'id'
     | 'tipo_producto'
-    | 'marca'
     | 'servicio'
     | 'cantidad_total_piezas'
     | 'estado_produccion'
     | 'estado_arte'
     | 'estado_piezas'
     | 'nombres_esperados'
-  >[]
+  > & { marca?: string | null })[]
+}
+
+/** Todos los pedidos del taller, en orden de entrega. Es la lista del operario. */
+export function useColaTaller() {
+  return useQuery({
+    queryKey: ['taller', 'cola'],
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      const pedidos = await traerTodo<PedidoDelTaller>((desde, hasta) =>
+        supabase
+          .from('pedidos')
+          .select(`${COLUMNAS}, ${PARTICIPANTES}, ${PRODUCTOS}`)
+          .is('eliminado_en', null)
+          .is('partidas_pedido.eliminado_en', null)
+          .in('estado_general', ESTADOS_OPERATIVOS)
+          .order('fecha_compromiso')
+          .order('id')
+          .order('creado_en', { referencedTable: 'partidas_pedido' })
+          .order('id', { referencedTable: 'partidas_pedido' })
+          .order('creado_en', { referencedTable: 'participantes_pedido' })
+          .range(desde, hasta)
+          .abortSignal(signal)
+          .overrideTypes<PedidoDelTaller[], { merge: false }>(),
+      )
+      return pedidos.filter((p) => p.partidas_pedido.length > 0).sort(compararCola)
+    },
+  })
 }
 
 export function usePedidoTaller(id: string) {
@@ -157,7 +184,7 @@ function useRefrescarTrabajo() {
   // Admin y encargado también tienen abiertas las pantallas de pedidos.
   return () =>
     Promise.all(
-      ['taller', 'pizarron', 'pedidos', 'pedido', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
+      ['taller', 'pedidos', 'pedido', 'bitacora'].map((clave) => queryClient.invalidateQueries({ queryKey: [clave] })),
     )
 }
 
