@@ -15,6 +15,7 @@ import type { Rol } from '@/types/database'
 const PaginaClientes = lazy(() => import('@/pages/clientes'))
 const PaginaPedidos = lazy(() => import('@/pages/pedidos'))
 const PaginaNuevoPedido = lazy(() => import('@/pages/pedidos/nuevo'))
+const PaginaAgregarProducto = lazy(() => import('@/pages/pedidos/agregar-producto'))
 const PaginaDetallePedido = lazy(() => import('@/pages/pedidos/detalle'))
 const PaginaPedidoTaller = lazy(() => import('@/pages/taller/pedido'))
 const PaginaTrabajo = lazy(() => import('@/pages/taller/trabajo'))
@@ -77,6 +78,7 @@ export default function App() {
                 ))}
                 <Route element={<RutaProtegida roles={CON_PRECIOS} />}>
                   <Route path="/pedidos/nuevo" element={<PaginaNuevoPedido />} />
+                  <Route path="/pedidos/:id/agregar" element={<PaginaAgregarProducto />} />
                   <Route path="/pedidos/:id" element={<PaginaDetallePedido />} />
                 </Route>
                 <Route element={<RutaProtegida roles={HACE_EL_TRABAJO} />}>

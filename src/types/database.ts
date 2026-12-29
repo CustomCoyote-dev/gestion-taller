@@ -518,6 +518,23 @@ export type Database = {
       participar_en_pedido: { Args: { p_pedido_id: string; p_participa: boolean; p_usuario_id?: string }; Returns: undefined }
       /** admin, encargado y tienda. `p_antes` es la que se veía en pantalla. */
       poner_fecha_entrega: { Args: { p_pedido_id: string; p_antes: string | null; p_fecha: string }; Returns: undefined }
+      /** admin, encargado y tienda, si nadie ha empezado el pedido. El encargado no manda precios. */
+      agregar_producto: {
+        Args: {
+          p_pedido_id: string
+          p_partida: Omit<Database['public']['Tables']['partidas_pedido']['Insert'], 'pedido_id'>
+          p_ubicaciones: Omit<Database['public']['Tables']['ubicaciones_partida']['Insert'], 'partida_id'>[]
+          p_precios?: {
+            prenda: number | null
+            nombre: number | null
+            ponchado: number | null
+            ubicaciones: { id: string; precio: number | null }[]
+          }
+        }
+        Returns: undefined
+      }
+      /** Mismos permisos. Borrado lógico; no deja el pedido sin productos. */
+      quitar_producto: { Args: { p_partida_id: string }; Returns: undefined }
       /** admin, encargado y tienda. Solo desde `listo_entrega`. */
       entregar_pedido: { Args: { p_pedido_id: string }; Returns: undefined }
       /** admin, encargado y operario. Por qué está en pausa; `null` si no lo está. */

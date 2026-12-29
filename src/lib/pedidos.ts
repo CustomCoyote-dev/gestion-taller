@@ -9,6 +9,7 @@ import type {
   EstadoArte,
   EstadoGeneral,
   EstadoPiezas,
+  EstadoProduccion,
   MatrizTallasColores,
   MetodoPago,
   OrigenMercancia,
@@ -98,6 +99,18 @@ export function puedeAsignarDiseno(rol: Rol, estado: EstadoGeneral) {
 
 /** Tallas, cantidades y ubicaciones: mismos permisos que los diseños. */
 export const puedeEditarPartida = puedeAsignarDiseno
+
+/** Agregar o quitar productos: solo mientras nadie ha empezado. Igual que `exigir_pedido_sin_empezar` en la base. */
+export function puedeCambiarProductos(
+  rol: Rol,
+  p: { estado_general: EstadoGeneral; partidas_pedido: { estado_produccion: EstadoProduccion }[] },
+) {
+  return (
+    rol !== 'operario' &&
+    !congeladoParaTienda(p.estado_general) &&
+    p.partidas_pedido.every((x) => x.estado_produccion === 'en_espera')
+  )
+}
 
 /** Regla 4.1: lo que falta para poder enviar a preparación. */
 export function anticipoFaltante(requerido: number, pagado: number, conCredito: boolean) {

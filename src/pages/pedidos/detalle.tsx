@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Ban, ClipboardCheck, Ellipsis, HandCoins, Lock, Phone, SearchX, Trash2 } from 'lucide-react'
+import { Ban, ClipboardCheck, Ellipsis, HandCoins, Lock, Phone, Plus, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -37,7 +37,7 @@ import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type Ped
 import { enTaller } from '@/lib/cola'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCobrar } from '@/lib/pedidos'
+import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCambiarProductos, puedeCobrar } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos } from '@/lib/texto'
 import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/botones'
@@ -252,7 +252,17 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       {gestiona && <GestionTaller pedido={pedido} />}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Productos</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Productos</h2>
+          {puedeCambiarProductos(yo.rol, pedido) && (
+            <Button asChild variant="outline" className="h-11 bg-card">
+              <Link to={`/pedidos/${pedido.id}/agregar`}>
+                <Plus aria-hidden />
+                Agregar producto
+              </Link>
+            </Button>
+          )}
+        </div>
         {pedido.partidas_pedido.length === 0 ? (
           <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
             Este pedido no tiene productos. Su captura quedó incompleta.

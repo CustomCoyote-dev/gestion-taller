@@ -5,6 +5,7 @@ import { DiagramaInteractivo } from '@/components/diagrama-producto'
 import { DisenosParaPedido, sirveParaPedido } from '@/components/disenos-para-pedido'
 import { imagenDe } from '@/components/galeria-disenos'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { MasDetalles } from '@/components/mas-detalles'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -36,7 +37,7 @@ import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import type { EstadoArte } from '@/types/database'
 
-export function PasoArte({ b, cambiar }: PropsPaso) {
+export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: boolean }) {
   const disenos = useDisenos()
   const [nuevoPara, setNuevoPara] = useState<{ partida: PartidaBorrador; ubicacionId: string } | null>(null)
 
@@ -71,7 +72,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
           <Card key={p.id} className="gap-4 p-4" role="group" aria-label={`Diseño del producto ${i + 1}`}>
             <div>
               <h2 className="font-semibold">
-                Producto {i + 1}: {p.tipo}
+                {unico ? 'Diseño' : `Producto ${i + 1}: ${p.tipo}`}
               </h2>
               <p className="text-sm break-words text-muted-foreground">
                 {ETIQUETA_SERVICIO[p.servicio]} · {plural(totalPiezas(p), 'pieza')}
@@ -116,7 +117,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
               }}
             />
 
-            <div className="sm:max-w-md">
+            <MasDetalles resumen={`Diseño: ${ETIQUETA_ARTE[estadoArteDe(p, disenos.data)]}`}>
               <Campo
                 etiqueta="Estado del diseño"
                 ayuda={
@@ -142,7 +143,7 @@ export function PasoArte({ b, cambiar }: PropsPaso) {
                   </NativeSelect>
                 )}
               </Campo>
-            </div>
+            </MasDetalles>
           </Card>
         )
       })}

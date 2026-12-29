@@ -48,7 +48,7 @@
 - [x] **Ajuste 2T (Elegir cliente):** lista completa en orden alfabético al tocar la búsqueda, sin clientes recientes (`7a6f445`) — **APROBADO**
 - [x] **Simplificación Definitiva — Bloque A (Flujo automático + `022`):** Archivo vigente → Diseño `"Listo"`, operario inicia/cuenta → `en_produccion`, todo terminado → `listo_entrega` automático, Tienda entrega con aviso de saldo + botón WhatsApp `"Avisar listo"`, borrador en `localStorage`, + blindajes de 2R/2S (`participar_en_pedido`, `es_taller`, `version_orden` en fecha)
 - [x] **Simplificación Definitiva — Bloque B (Una sola sección `Pedidos` por rol):** Fusionar `Pedidos` + `Pizarrón` (+ lista de `Taller`) en un solo apartado adaptado por rol (4 botones en móvil, 2 para operario), pestañas claras por rol, Historial separado y guía del operario mostrando motivo de pausa y detalle de `MODIFICADO`
-- [ ] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados
+- [x] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados
 - [ ] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
@@ -310,3 +310,16 @@
   2. El encargado ve sus cotizaciones con un botón aparte, porque también puede levantar pedidos.
   3. El operario ya no ve el nombre del cliente en la lista; sí dentro de la guía, como antes.
   4. Tienda ya no tiene calendario y se quitaron los filtros de situación y servicio. La búsqueda encuentra por folio, cliente, persona o servicio.
+
+### Entrega del Bloque C de la Simplificación Definitiva (Claude, 2026-12-29) — PENDIENTE DE REVISIÓN
+
+* **Por qué:** levantar una gorra con el cliente enfrente pedía ver demasiados campos, y a un pedido guardado no se le podía agregar ni quitar un producto.
+* **Migración `023_agregar_y_quitar_productos.sql`** (aplicada en `taller-pruebas`): RPC `agregar_producto` y `quitar_producto` para admin, tienda y encargado. Solo en `cotizacion`, `en_preparacion` o `listo_para_producir`, y con todos los productos en espera. Recalculan importes y anotan en la bitácora sin precios. El trigger `trg_ubicaciones_arte_nueva` de la 022 se volvió a crear para que respete el semáforo que se captura.
+* **Captura corta:** quedan a la vista tipo, quién pone la mercancía, marca, color y cantidad. Servicio, piezas, descripción y foto van en `Más detalles`. También se pliegan medidas e instrucciones, estado del diseño, IVA y nota de turno. Cada bloque cerrado dice qué lleva adentro.
+* **En el pedido:** `Agregar producto` abre los mismos campos del asistente, y cada producto tiene `Quitar` con confirmación.
+* **Verificado:** `npm run build` sin errores. La 023 se ensayó en una transacción revertida. En Chromium, captura de 1 gorra, agregar un termo y quitarlo, con los totales correctos, como tienda a 360 px y admin a 1280 px. El encargado agrega sin precios. Con el pedido empezado no se ofrece ninguna de las dos cosas, y el operario no entra. Datos temporales borrados.
+* **Decisiones por validar:**
+  1. El único producto de un pedido no se puede quitar: ese pedido se cancela.
+  2. Al quitar, los abonos no cambian; si el anticipo pedido era mayor que el nuevo total, baja a ese total.
+  3. Si el pedido estaba listo para producir solo por el producto que se quitó, regresa a preparación.
+  4. “Otro” sí muestra la descripción a la vista, porque sin ella no se sabe qué es.

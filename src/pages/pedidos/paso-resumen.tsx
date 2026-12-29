@@ -2,6 +2,7 @@ import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
 import { Casilla } from '@/components/casilla'
 import { SemaforoDual } from '@/components/insignias-pedido'
+import { MasDetalles } from '@/components/mas-detalles'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -128,7 +129,6 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
               onCambiar={(precios) => cambiar({ partidas: b.partidas.map((x) => (x.id === p.id ? { ...x, precios } : x)) })}
             />
           ))}
-          <SelectorIva valor={b.iva} onCambiar={(iva) => cambiar({ iva })} />
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <dt className="text-muted-foreground">Subtotal</dt>
             <dd className="text-right">{pesos(subtotal)}</dd>
@@ -141,6 +141,9 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
             <dt className="text-lg font-semibold">Total</dt>
             <dd className="text-right text-lg font-semibold">{pesos(total)}</dd>
           </dl>
+          <MasDetalles titulo="IVA" resumen={b.iva ? `${b.iva}%` : 'Sin IVA'}>
+            <SelectorIva valor={b.iva} onCambiar={(iva) => cambiar({ iva })} />
+          </MasDetalles>
           <Campo etiqueta="Anticipo requerido ($)" ayuda="Déjalo vacío si no pides anticipo.">
             {(a) => (
               <CampoNumero {...a} className="sm:max-w-48" value={b.anticipo} onValor={(anticipo) => cambiar({ anticipo })} />
@@ -196,9 +199,11 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
       )}
 
       <Card className="gap-4 p-4">
-        <Campo etiqueta="Nota de turno (opcional)" ayuda="Queda en la bitácora para quien siga con el pedido.">
-          {(a) => <Textarea {...a} value={b.nota} onChange={(e) => cambiar({ nota: e.target.value })} />}
-        </Campo>
+        <MasDetalles titulo="Nota de turno" resumen={b.nota.trim() || 'Opcional'} abierto={b.nota !== ''}>
+          <Campo etiqueta="Nota de turno" ayuda="Queda en la bitácora para quien siga con el pedido.">
+            {(a) => <Textarea {...a} value={b.nota} onChange={(e) => cambiar({ nota: e.target.value })} />}
+          </Campo>
+        </MasDetalles>
         {falta === 0 && <SelectorAprobador valor={b.aprobadoPor} onCambiar={(aprobadoPor) => cambiar({ aprobadoPor })} />}
       </Card>
     </>

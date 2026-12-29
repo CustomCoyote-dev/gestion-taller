@@ -20,6 +20,7 @@ import {
   ubicacionNombres,
   versionVigente,
   type Borrador,
+  type PartidaBorrador,
 } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { plural, textoONulo } from '@/lib/texto'
@@ -47,8 +48,58 @@ export type PlanPedido = {
   eventos: { creacion: string; aprobacion: string; nota: string }
 }
 
+/** Un producto tal como se guarda. La foto ya está subida. */
+export function filaPartida(p: PartidaBorrador, id: string, foto: string | null, disenos: DisenoConDetalle[]) {
+  const piezas = totalPiezas(p)
+  const estadoPiezas = estadoPiezasDe(p)
+  const conNombres = ubicacionNombres(p.ubicaciones)
+  const nombres = conNombres
+    ? listaNombres(
+        p.nombres.map((n) => ({ ...n, falta: n.falta && estadoPiezas === 'recibido_parcial' })),
+        conNombres.ubicacion,
+      )
+    : []
+  return {
+    id,
+    tipo_producto: p.tipo,
+    servicio: p.servicio,
+    estacion_asignada: p.servicio,
+    descripcion_producto: textoONulo(p.descripcion),
+    marca: llevaMarca(p.tipo) ? textoONulo(p.marca ?? '') : null,
+    foto_producto_path: foto,
+    matriz_tallas_colores: matrizDe(p),
+    cantidad_total_piezas: piezas,
+    lista_personalizacion: nombres.length > 0 ? nombres : null,
+    nombres_esperados: conNombres ? esperadosDe(p) : null,
+    origen_mercancia: p.origen,
+    estado_piezas: estadoPiezas,
+    cantidad_piezas_recibidas: estadoPiezas === 'completo_en_taller' ? piezas : 0,
+    notas_recepcion: estadoPiezas === 'recibido_parcial' ? textoONulo(p.faltante) : null,
+    estado_arte: estadoArteDe(p, disenos),
+  }
+}
+
+/** Sus ubicaciones, con los ids que les tocan. */
+export function filasUbicacion(p: PartidaBorrador, ids: Map<string, string>, disenos: DisenoConDetalle[]) {
+  return p.ubicaciones.map((u) => {
+    const version = versionVigente(disenos, u.disenoId)
+    return {
+      id: ids.get(u.id)!,
+      tipo: u.tipo,
+      ubicacion: u.ubicacion.trim(),
+      diseno_id: u.disenoId || null,
+      version_diseno_id: version?.id ?? null,
+      ancho_solicitado: u.ancho ? aNumero(u.ancho) : null,
+      alto_solicitado: u.alto ? aNumero(u.alto) : null,
+      unidad_medida: u.unidad,
+      instrucciones_especificas: textoONulo(u.instrucciones),
+      colores: coloresDe(p, u),
+    }
+  })
+}
+
 /** Los ids en orden ascendente conservan el orden de captura al leer. */
-function idsEnOrden(cuantos: number): string[] {
+export function idsEnOrden(cuantos: number): string[] {
   return Array.from({ length: cuantos }, () => crypto.randomUUID()).sort()
 }
 
@@ -88,53 +139,9 @@ export async function prepararPedido(
       prioridad: b.prioridad,
       estado_general: 'cotizacion',
     },
-    partidas: b.partidas.map((p, i) => {
-      const piezas = totalPiezas(p)
-      const estadoPiezas = estadoPiezasDe(p)
-      const conNombres = ubicacionNombres(p.ubicaciones)
-      const nombres = conNombres
-        ? listaNombres(
-            p.nombres.map((n) => ({ ...n, falta: n.falta && estadoPiezas === 'recibido_parcial' })),
-            conNombres.ubicacion,
-          )
-        : []
-      return {
-        id: ids[i],
-        pedido_id: pedidoId,
-        tipo_producto: p.tipo,
-        servicio: p.servicio,
-        estacion_asignada: p.servicio,
-        descripcion_producto: textoONulo(p.descripcion),
-        marca: llevaMarca(p.tipo) ? textoONulo(p.marca ?? '') : null,
-        foto_producto_path: fotos[i],
-        matriz_tallas_colores: matrizDe(p),
-        cantidad_total_piezas: piezas,
-        lista_personalizacion: nombres.length > 0 ? nombres : null,
-        nombres_esperados: conNombres ? esperadosDe(p) : null,
-        origen_mercancia: p.origen,
-        estado_piezas: estadoPiezas,
-        cantidad_piezas_recibidas: estadoPiezas === 'completo_en_taller' ? piezas : 0,
-        notas_recepcion: estadoPiezas === 'recibido_parcial' ? textoONulo(p.faltante) : null,
-        estado_arte: estadoArteDe(p, disenos),
-      }
-    }),
+    partidas: b.partidas.map((p, i) => ({ ...filaPartida(p, ids[i], fotos[i], disenos), pedido_id: pedidoId })),
     ubicaciones: b.partidas.flatMap((p, i) =>
-      p.ubicaciones.map((u) => {
-        const version = versionVigente(disenos, u.disenoId)
-        return {
-          id: idsUbicacion.get(u.id)!,
-          partida_id: ids[i],
-          tipo: u.tipo,
-          ubicacion: u.ubicacion.trim(),
-          diseno_id: u.disenoId || null,
-          version_diseno_id: version?.id ?? null,
-          ancho_solicitado: u.ancho ? aNumero(u.ancho) : null,
-          alto_solicitado: u.alto ? aNumero(u.alto) : null,
-          unidad_medida: u.unidad,
-          instrucciones_especificas: textoONulo(u.instrucciones),
-          colores: coloresDe(p, u),
-        }
-      }),
+      filasUbicacion(p, idsUbicacion, disenos).map((u) => ({ ...u, partida_id: ids[i] })),
     ),
     entrega: filaEntrega(pedidoId, b.entrega),
     precios: importes.map((x, i) => ({

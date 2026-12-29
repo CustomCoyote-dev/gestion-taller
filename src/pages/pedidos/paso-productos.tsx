@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
+import { MasDetalles } from '@/components/mas-detalles'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -49,7 +50,7 @@ function modosDe(tipo: string, actual: CantidadesBorrador['modo']): CantidadesBo
   return modos.includes(actual) ? modos : [...modos, actual]
 }
 
-export function PasoProductos({ b, cambiar }: PropsPaso) {
+export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico?: boolean }) {
   function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>) {
     cambiar({
       partidas: b.partidas.map((p) => {
@@ -69,33 +70,44 @@ export function PasoProductos({ b, cambiar }: PropsPaso) {
         <EditorPartida
           key={p.id}
           partida={p}
-          numero={i + 1}
+          titulo={unico ? 'Producto' : `Producto ${i + 1}`}
           onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
           onQuitar={b.partidas.length > 1 ? () => cambiar({ partidas: b.partidas.filter((x) => x.id !== p.id) }) : undefined}
         />
       ))}
-      <Button variant="outline" className="h-12 w-full" onClick={() => cambiar({ partidas: [...b.partidas, partidaNueva()] })}>
-        <Plus aria-hidden />
-        Agregar otro producto
-      </Button>
+      {!unico && (
+        <Button variant="outline" className="h-12 w-full" onClick={() => cambiar({ partidas: [...b.partidas, partidaNueva()] })}>
+          <Plus aria-hidden />
+          Agregar otro producto
+        </Button>
+      )}
     </>
   )
 }
 
 function EditorPartida({
   partida: p,
-  numero,
+  titulo,
   onCambiar,
   onQuitar,
 }: {
   partida: PartidaBorrador
-  numero: number
+  titulo: string
   onCambiar: (cambios: Partial<PartidaBorrador>) => void
   onQuitar?: () => void
 }) {
   const piezas = totalPiezas(p)
   const estadoPiezas = estadoPiezasDe(p)
   const parcial = estadoPiezas === 'recibido_parcial'
+  const otro = p.tipo === 'Otro'
+  const descripcion = (
+    <Campo
+      etiqueta="Descripción"
+      ayuda={`${llevaMarca(p.tipo) ? 'Modelo' : 'Marca, modelo'}, tela o cualquier detalle que ayude a identificarlo.`}
+    >
+      {(a) => <Textarea {...a} value={p.descripcion} onChange={(e) => onCambiar({ descripcion: e.target.value })} />}
+    </Campo>
+  )
 
   function cambiarTipo(tipo: string) {
     const { servicio = p.servicio, modo = p.modo } = valoresPorTipo(tipo)
@@ -111,9 +123,9 @@ function EditorPartida({
   }
 
   return (
-    <Card className="gap-4 p-4" role="group" aria-label={`Producto ${numero}`}>
+    <Card className="gap-4 p-4" role="group" aria-label={titulo}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Producto {numero}</h2>
+        <h2 className="font-semibold">{titulo}</h2>
         {onQuitar && (
           <Button variant="outline" className="h-11 text-destructive" onClick={onQuitar}>
             <Trash2 aria-hidden />
@@ -139,34 +151,7 @@ function EditorPartida({
             </NativeSelect>
           )}
         </Campo>
-        <Campo etiqueta="Servicio">
-          {(a) => (
-            <NativeSelect
-              {...a}
-              className="h-11"
-              value={p.servicio}
-              onChange={(e) => onCambiar({ servicio: e.target.value as Servicio })}
-            >
-              {Object.entries(ETIQUETA_SERVICIO).map(([valor, texto]) => (
-                <NativeSelectOption key={valor} value={valor}>
-                  {texto}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-        </Campo>
-      </div>
-
-      {llevaMarca(p.tipo) && <SelectorMarca valor={p.marca} onCambiar={(marca) => onCambiar({ marca })} />}
-
-      <Campo etiqueta="Descripción" ayuda={`${llevaMarca(p.tipo) ? 'Modelo' : 'Marca, modelo'}, tela o cualquier detalle que ayude a identificarlo.`}>
-        {(a) => <Textarea {...a} value={p.descripcion} onChange={(e) => onCambiar({ descripcion: e.target.value })} />}
-      </Campo>
-
-      <FotoProducto valor={p} tipo={p.tipo} onCambiar={onCambiar} />
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Origen de la mercancía">
+        <Campo etiqueta="¿Quién pone la mercancía?">
           {(a) => (
             <NativeSelect
               {...a}
@@ -182,40 +167,72 @@ function EditorPartida({
             </NativeSelect>
           )}
         </Campo>
-        <Campo etiqueta="Estado de las piezas" ayuda="Se sugiere según el origen; cámbialo si no corresponde.">
-          {(a) => (
-            <NativeSelect
-              {...a}
-              className="h-11"
-              value={estadoPiezas}
-              onChange={(e) => onCambiar({ estadoPiezas: e.target.value as EstadoPiezas })}
-            >
-              {Object.entries(ETIQUETA_PIEZAS).map(([valor, texto]) => (
-                <NativeSelectOption key={valor} value={valor}>
-                  {texto}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-        </Campo>
-        {parcial && (
-          <Campo
-            etiqueta="¿Qué falta por llegar? (opcional)"
-            ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala en la lista de nombres del siguiente paso."
-          >
-            {(a) => (
-              <Textarea
-                {...a}
-                placeholder="Ej. 1 playera talla S"
-                value={p.faltante}
-                onChange={(e) => onCambiar({ faltante: e.target.value })}
-              />
-            )}
-          </Campo>
-        )}
       </div>
 
+      {llevaMarca(p.tipo) && <SelectorMarca valor={p.marca} onCambiar={(marca) => onCambiar({ marca })} />}
+      {/* De “Otro” no se sabe nada: ahí la descripción es lo indispensable. */}
+      {otro && descripcion}
+
       <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
+
+      <MasDetalles
+        resumen={[ETIQUETA_SERVICIO[p.servicio], ETIQUETA_PIEZAS[estadoPiezas], (p.foto || p.fotoCatalogo) && 'con foto']
+          .filter(Boolean)
+          .join(' · ')}
+        abierto={parcial || (!otro && p.descripcion !== '')}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Servicio">
+            {(a) => (
+              <NativeSelect
+                {...a}
+                className="h-11"
+                value={p.servicio}
+                onChange={(e) => onCambiar({ servicio: e.target.value as Servicio })}
+              >
+                {Object.entries(ETIQUETA_SERVICIO).map(([valor, texto]) => (
+                  <NativeSelectOption key={valor} value={valor}>
+                    {texto}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            )}
+          </Campo>
+          <Campo etiqueta="Estado de las piezas" ayuda="Se sugiere según el origen; cámbialo si no corresponde.">
+            {(a) => (
+              <NativeSelect
+                {...a}
+                className="h-11"
+                value={estadoPiezas}
+                onChange={(e) => onCambiar({ estadoPiezas: e.target.value as EstadoPiezas })}
+              >
+                {Object.entries(ETIQUETA_PIEZAS).map(([valor, texto]) => (
+                  <NativeSelectOption key={valor} value={valor}>
+                    {texto}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            )}
+          </Campo>
+          {parcial && (
+            <Campo
+              etiqueta="¿Qué falta por llegar? (opcional)"
+              ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala en la lista de nombres del siguiente paso."
+            >
+              {(a) => (
+                <Textarea
+                  {...a}
+                  placeholder="Ej. 1 playera talla S"
+                  value={p.faltante}
+                  onChange={(e) => onCambiar({ faltante: e.target.value })}
+                />
+              )}
+            </Campo>
+          )}
+        </div>
+        {!otro && descripcion}
+        <FotoProducto valor={p} tipo={p.tipo} onCambiar={onCambiar} />
+      </MasDetalles>
     </Card>
   )
 }

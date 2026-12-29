@@ -23,6 +23,7 @@ import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
 import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
+import { QuitarProducto } from '@/pages/pedidos/quitar-producto'
 import { Semaforos } from '@/pages/pedidos/semaforos'
 import type { MatrizTallasColores } from '@/types/database'
 
@@ -97,6 +98,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
       )}
       <div className="flex flex-wrap gap-2 empty:hidden">
         <EditarPartida pedido={pedido} partida={p} />
+        <QuitarProducto pedido={pedido} partida={p} />
         {gestiona && (
           <Button asChild variant="outline" className="h-11">
             <Link to={`/taller/${p.id}`}>
