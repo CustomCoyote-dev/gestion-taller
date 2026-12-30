@@ -25,18 +25,19 @@ import { plural, sinAcentos } from '@/lib/texto'
 
 type FotoLote = { id: string; archivo: File; error?: string }
 
-/** "gorra_negra-01.jpg" con prefijo "KAMEL" → "KAMEL gorra negra 01". */
-function nombreDeArchivo(archivo: File, prefijo: string): string {
+/** "kamel_5003-negra.jpg" con la marca "KAMEL" → modelo "5003 negra", nombre "KAMEL 5003 negra". */
+function datosDeArchivo(archivo: File, escrita: string): { nombre: string; marca: string | null; modelo: string | null } {
   const limpio = archivo.name
     .normalize('NFC')
     .replace(/\.[^.]+$/, '')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const marca = prefijo.trim()
+  const marca = escrita.trim()
   // Si el archivo ya empieza con la marca, no se repite.
-  const yaLaTrae = `${sinAcentos(limpio)} `.startsWith(`${sinAcentos(marca)} `)
-  return [marca && !yaLaTrae && marca, limpio].filter(Boolean).join(' ') || 'Foto sin nombre'
+  const yaLaTrae = marca !== '' && `${sinAcentos(limpio)} `.startsWith(`${sinAcentos(marca)} `)
+  const modelo = (yaLaTrae ? limpio.slice(marca.length) : limpio).trim().slice(0, 60).trim()
+  return { nombre: [marca, modelo].filter(Boolean).join(' ') || 'Foto sin nombre', marca: marca || null, modelo: modelo || null }
 }
 
 /** Una carpeta completa de una vez. El nombre sale de cada archivo y se puede editar después. */
@@ -76,7 +77,7 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
             .from('catalogo_fotos')
             .insert({
               id: foto.id,
-              nombre: nombreDeArchivo(foto.archivo, prefijo),
+              ...datosDeArchivo(foto.archivo, prefijo),
               tipo_producto: tipo,
               foto_path: ruta,
               subido_por: yo.id,
@@ -107,7 +108,7 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
       <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Subir varias fotos</DialogTitle>
-          <DialogDescription>Cada una se guarda con el nombre de su archivo. Después puedes editarlo.</DialogDescription>
+          <DialogDescription>El nombre de cada archivo se usa como modelo, por ejemplo “5003.jpg”. Después puedes corregirlo.</DialogDescription>
         </DialogHeader>
         <form
           className="min-w-0 space-y-4"
@@ -129,13 +130,13 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
                   </NativeSelect>
                 )}
               </Campo>
-              <Campo etiqueta="Marca o prefijo (opcional)">
+              <Campo etiqueta="Marca (opcional)">
                 {(a) => (
                   <Input
                     {...a}
                     autoComplete="off"
                     maxLength={40}
-                    placeholder="Ej. KAMEL o YUPOONG"
+                    placeholder="Ej. Kamel o Yupoong"
                     className="h-11"
                     value={prefijo}
                     onChange={(e) => setPrefijo(e.target.value)}
@@ -184,7 +185,7 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
                   <li key={f.id} className="flex items-center gap-3 p-2">
                     <FotoLocal foto={f.archivo} className="size-12 shrink-0" />
                     <span className="min-w-0 flex-1 text-sm break-words">
-                      {nombreDeArchivo(f.archivo, prefijo)}
+                      {datosDeArchivo(f.archivo, prefijo).nombre}
                       {f.error && <span className="block text-red-700">{f.error}</span>}
                     </span>
                     <Button

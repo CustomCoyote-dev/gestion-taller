@@ -21,8 +21,10 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
 import { subirFotoCatalogo } from '@/lib/archivos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
-import { TIPOS_PRODUCTO } from '@/lib/pedidos'
+import { llevaMarca, marcaModelo, TIPOS_PRODUCTO } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
+import { textoONulo } from '@/lib/texto'
+import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import type { FotoCatalogo } from '@/types/database'
 
 export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; onCerrar: () => void }) {
@@ -31,12 +33,16 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
   const [archivo, setArchivo] = useState<File | null>(null)
   const [nombre, setNombre] = useState(foto?.nombre ?? '')
   const [tipo, setTipo] = useState(foto?.tipo_producto ?? '')
+  const [marca, setMarca] = useState(foto?.marca ?? null)
+  const [modelo, setModelo] = useState(foto?.modelo ?? '')
+  const sugerido = [tipo, marcaModelo({ marca, modelo })].filter(Boolean).join(' ')
+  const nombreFinal = nombre.trim() || sugerido
 
   const guardar = useMutation({
     mutationFn: async () => {
       if (!foto && !archivo) throw new ErrorUsuario('Falta la foto: tómala o elígela de tu galería')
       const id = foto?.id ?? crypto.randomUUID()
-      const datos = { nombre: nombre.trim(), tipo_producto: tipo }
+      const datos = { nombre: nombreFinal, tipo_producto: tipo, marca: textoONulo(marca ?? ''), modelo: textoONulo(modelo) }
       // Cada foto estrena ruta: los pedidos que usan la anterior no cambian.
       const ruta = archivo && (await subirFotoCatalogo(id, archivo))
       const { error } = await (foto
@@ -54,7 +60,7 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
       if (error) throw error
     },
     onSuccess: () => {
-      toast.success(foto ? 'Cambios guardados' : `Se agregó ${nombre.trim()}`)
+      toast.success(foto ? 'Cambios guardados' : `Se agregó ${nombreFinal}`)
       onCerrar()
       return queryClient.invalidateQueries({ queryKey: ['catalogo-fotos'] })
     },
@@ -65,7 +71,7 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
       <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{foto ? 'Editar foto' : 'Agregar foto'}</DialogTitle>
-          <DialogDescription className="sr-only">Foto, nombre y tipo de producto</DialogDescription>
+          <DialogDescription className="sr-only">Foto, tipo de producto, marca, modelo y nombre</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -81,21 +87,6 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
           )}
           <fieldset disabled={guardar.isPending} className="min-w-0 space-y-4">
             <BotonesFoto onElegir={setArchivo} />
-            <Campo etiqueta="Nombre">
-              {(a) => (
-                <Input
-                  {...a}
-                  required
-                  pattern=".*\S.*"
-                  title="Escribe el nombre del producto"
-                  autoComplete="off"
-                  placeholder="Ej. Gorra trucker negra"
-                  className="h-11"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                />
-              )}
-            </Campo>
             <Campo etiqueta="Tipo de producto">
               {(a) => (
                 <NativeSelect {...a} required className="h-11" value={tipo} onChange={(e) => setTipo(e.target.value)}>
@@ -106,6 +97,40 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
+              )}
+            </Campo>
+            {llevaMarca(tipo) ? (
+              <SelectorMarca valor={marca} onCambiar={setMarca} />
+            ) : (
+              <Campo etiqueta="Marca (opcional)">
+                {(a) => (
+                  <Input {...a} autoComplete="off" maxLength={40} className="h-11" value={marca ?? ''} onChange={(e) => setMarca(e.target.value)} />
+                )}
+              </Campo>
+            )}
+            <Campo etiqueta="Modelo" ayuda="Al elegir esta marca y modelo en un pedido, la foto se pone sola.">
+              {(a) => (
+                <Input
+                  {...a}
+                  autoComplete="off"
+                  maxLength={60}
+                  placeholder="Ej. 5003"
+                  className="h-11"
+                  value={modelo}
+                  onChange={(e) => setModelo(e.target.value)}
+                />
+              )}
+            </Campo>
+            <Campo etiqueta="Nombre (opcional)">
+              {(a) => (
+                <Input
+                  {...a}
+                  autoComplete="off"
+                  placeholder={sugerido || 'Ej. Gorra trucker negra'}
+                  className="h-11"
+                  value={nombre}
+                  onChange={(e) => setNombre(e.target.value)}
+                />
               )}
             </Campo>
           </fieldset>

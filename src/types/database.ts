@@ -26,6 +26,8 @@ export type EstadoGeneral =
   | 'cancelado'
 export type TipoEntrega = 'tienda' | 'envio'
 export type MetodoPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'cheque' | 'otro'
+/** Una sola pieza que se revisa antes de hacer las demás. */
+export type Revision = 'primera_pieza' | 'muestra'
 export type EstadoArte = 'pendiente' | 'en_ponchador' | 'por_revisar' | 'listo'
 export type OrigenMercancia = 'inventario_propio' | 'compra_proveedor' | 'trae_cliente'
 export type EstadoPiezas =
@@ -262,6 +264,8 @@ export type PartidaPedido = {
   descripcion_producto: string | null
   /** Nombre de la marca, de la lista o escrito a mano. `null`: sin marca. */
   marca: string | null
+  /** En lo que no es gorra puede traer también la marca. */
+  modelo: string | null
   foto_producto_path: string | null
   matriz_tallas_colores: MatrizTallasColores | null
   cantidad_total_piezas: number
@@ -278,6 +282,9 @@ export type PartidaPedido = {
   /** Historial: ya no se asigna por producto. Quién trabaja está en `participantes_pedido`. */
   operario_asignado_id: string | null
   estado_produccion: EstadoProduccion
+  /** Solo la pide un admin. `null`: no hace falta revisar una pieza antes de seguir. */
+  revision: Revision | null
+  /** La revisión que se pidió ya quedó bien. */
   primera_pieza_verificada: boolean
   merma_piezas: number
   notas_merma: string | null
@@ -356,7 +363,7 @@ export type SolicitudCambio = {
 export type Notificacion = {
   id: string
   usuario_id: string
-  tipo: 'pendiente_por' | 'pedido_listo' | 'pedido_nuevo'
+  tipo: 'pendiente_por' | 'pedido_listo' | 'pedido_nuevo' | 'revision'
   titulo: string
   mensaje: string
   enlace: string | null
@@ -371,6 +378,9 @@ export type FotoCatalogo = {
   id: string
   nombre: string
   tipo_producto: string
+  /** Con las dos, la foto se pone sola al elegirlas en un pedido. */
+  marca: string | null
+  modelo: string | null
   foto_path: string
   subido_por: string | null
   creado_en: string
@@ -563,6 +573,8 @@ export type Database = {
         Args: { p_partida_id: string; p_version_id: string; p_orden: number; p_color: string; p_codigo: string }
         Returns: undefined
       }
+      /** Solo admin. `null`: ya no hace falta. */
+      pedir_revision: { Args: { p_partida_id: string; p_revision: Revision | null }; Returns: undefined }
       /** admin y tienda, con el pedido ya en producción. Devuelve el id de la solicitud. */
       solicitar_cambio: { Args: { p_pedido_id: string; p_descripcion: string }; Returns: string }
       /** admin y encargado. Devuelve la versión en que queda la orden. */
@@ -589,6 +601,9 @@ export type Database = {
           p_esperados_antes?: number | null
           /** `null`: no se toca. 0: ya no hay lista pendiente. */
           p_esperados?: number | null
+          p_modelo_antes?: string | null
+          /** `null`: no se toca. Vacío: se quita. */
+          p_modelo?: string | null
         }
         Returns: { version: number }
       }

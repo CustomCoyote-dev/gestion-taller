@@ -1,3 +1,4 @@
+import { marcaModelo } from '@/lib/pedidos'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Clock, ClipboardCopy, Send } from 'lucide-react'
 import { useState } from 'react'
@@ -133,7 +134,7 @@ function DialogoFicha({
     'FICHA PARA PONCHADOR',
     `Folio: ${pedido.folio}`,
     `Prenda: ${partida.tipo_producto} (${plural(piezasEn(partida, u.colores), 'pieza')})`,
-    partida.marca && `Marca: ${partida.marca}`,
+    marcaModelo(partida) && `Marca y modelo: ${marcaModelo(partida)}`,
     partida.descripcion_producto && `Descripción: ${partida.descripcion_producto}`,
     `Tela: ${tela.trim()}`,
     `Ubicación: ${u.ubicacion}`,

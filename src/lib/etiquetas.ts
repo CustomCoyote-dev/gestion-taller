@@ -8,6 +8,7 @@ import type {
   EstadoSolicitud,
   MetodoPago,
   OrigenMercancia,
+  Revision,
   Rol,
   Servicio,
   TipoEvento,
@@ -123,4 +124,9 @@ export const ETIQUETA_UBICACION: Record<TipoUbicacion, string> = {
   diseno: 'Diseño',
   nombres: 'Nombres',
   etiqueta: 'Etiqueta',
+}
+
+export const ETIQUETA_REVISION: Record<Revision, string> = {
+  primera_pieza: 'Primera pieza',
+  muestra: 'Muestra para el cliente',
 }

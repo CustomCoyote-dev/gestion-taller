@@ -43,6 +43,7 @@ import {
 import { EditorCantidades } from '@/pages/pedidos/paso-productos'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
 import { SelectorMarca } from '@/pages/pedidos/selector-marca'
+import { SelectorModelo } from '@/pages/pedidos/selector-modelo'
 import { SolicitudesPorCapturar } from '@/pages/pedidos/solicitudes-por-capturar'
 
 type Props = { pedido: PedidoDetalle; partida: PartidaDetalle }
@@ -58,7 +59,7 @@ export function EditarPartida(props: Props) {
       <Button
         variant="outline"
         className="h-11"
-        aria-label={`Editar ${llevaMarca(props.partida.tipo_producto) ? 'marca, ' : ''}cantidades, nombres y ubicaciones: ${props.partida.tipo_producto}`}
+        aria-label={`Editar ${llevaMarca(props.partida.tipo_producto) ? 'marca, ' : ''}modelo, cantidades, nombres y ubicaciones: ${props.partida.tipo_producto}`}
         onClick={() => setAbierto(true)}
       >
         <Pencil aria-hidden />
@@ -75,6 +76,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   const [antes] = useState(() => especificacionDe(partida))
   const [nombresAntes] = useState(partida.lista_personalizacion)
   const [marcaAntes] = useState(partida.marca)
+  const [modeloAntes] = useState(partida.modelo)
   const [esperadosAntes] = useState(partida.nombres_esperados)
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
   const [capturadas, setCapturadas] = useState<string[]>([])
@@ -120,7 +122,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
     if (problema) return
     guardar.mutate(
-      { antes, nombresAntes, marcaAntes, esperadosAntes, edicion, solicitudes: capturadas },
+      { antes, nombresAntes, marcaAntes, modeloAntes, esperadosAntes, edicion, solicitudes: capturadas },
       { onSuccess: onCerrar },
     )
   }
@@ -148,6 +150,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
         >
           <fieldset disabled={guardar.isPending} className="min-w-0 space-y-6">
             {conMarca && <SelectorMarca valor={edicion.marca} onCambiar={(marca) => cambiar({ marca })} />}
+            <SelectorModelo tipo={partida.tipo_producto} marca={edicion.marca} valor={edicion.modelo} onCambiar={(modelo) => cambiar({ modelo })} />
             <EditorCantidades
               tipo={partida.tipo_producto}
               valor={edicion}

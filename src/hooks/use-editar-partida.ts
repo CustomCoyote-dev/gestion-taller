@@ -17,7 +17,7 @@ import { supabase } from '@/lib/supabase'
 import { textoONulo } from '@/lib/texto'
 import type { Especificacion, NombreLista } from '@/types/database'
 
-export type EdicionPartida = CantidadesBorrador & NombresBorrador & { marca: string | null; ubicaciones: UbicacionBorrador[] }
+export type EdicionPartida = CantidadesBorrador & NombresBorrador & { marca: string | null; modelo: string; ubicaciones: UbicacionBorrador[] }
 
 /** Lo que hay en pantalla, igual que `especificacion_partida` en la base: así detecta ediciones cruzadas. */
 export function especificacionDe(p: PartidaDetalle): Especificacion {
@@ -53,6 +53,7 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
     : [filaNueva()]
   return {
     marca: p.marca ?? '',
+    modelo: p.modelo ?? '',
     nombres,
     nombresPegados: '',
     listaPendiente: nombresFaltantes(p) > 0,
@@ -86,6 +87,7 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
       antes,
       nombresAntes,
       marcaAntes,
+      modeloAntes,
       esperadosAntes,
       edicion,
       solicitudes,
@@ -93,6 +95,7 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
       antes: Especificacion
       nombresAntes: NombreLista[] | null
       marcaAntes: string | null
+      modeloAntes: string | null
       esperadosAntes: number | null
       edicion: EdicionPartida
       solicitudes: string[]
@@ -117,6 +120,8 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
         p_solicitudes: solicitudes,
         p_marca_antes: marcaAntes,
         p_marca: edicion.marca,
+        p_modelo_antes: modeloAntes,
+        p_modelo: edicion.modelo,
         p_esperados_antes: esperadosAntes,
         p_esperados: (conNombres && esperadosDe(edicion)) ?? 0,
       })

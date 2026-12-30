@@ -5,7 +5,6 @@ import { DiagramaInteractivo } from '@/components/diagrama-producto'
 import { DisenosParaPedido, sirveParaPedido } from '@/components/disenos-para-pedido'
 import { imagenDe } from '@/components/galeria-disenos'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
-import { MasDetalles } from '@/components/mas-detalles'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -117,33 +116,31 @@ export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: bo
               }}
             />
 
-            <MasDetalles resumen={`Diseño: ${ETIQUETA_ARTE[estadoArteDe(p, disenos.data)]}`}>
-              <Campo
-                etiqueta="Estado del diseño"
-                ayuda={
-                  arteSugerido(p, disenos.data) === 'listo'
-                    ? p.ubicaciones.every((u) => u.tipo !== 'diseno')
-                      ? 'Se sugiere “Listo”: no lleva ningún diseño que preparar.'
-                      : 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'
-                    : 'Se sugiere “Pendiente”: falta algún diseño con versión vigente y archivo de producción.'
-                }
-              >
-                {(a) => (
-                  <NativeSelect
-                    {...a}
-                    className="h-11"
-                    value={estadoArteDe(p, disenos.data)}
-                    onChange={(e) => cambiarPartida(p.id, { estadoArte: e.target.value as EstadoArte })}
-                  >
-                    {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
-                      <NativeSelectOption key={valor} value={valor}>
-                        {texto}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Campo>
-            </MasDetalles>
+            <Campo
+              etiqueta="Estado del diseño"
+              ayuda={
+                arteSugerido(p, disenos.data) === 'listo'
+                  ? p.ubicaciones.every((u) => u.tipo !== 'diseno')
+                    ? 'Se sugiere “Listo”: no lleva ningún diseño que preparar.'
+                    : 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'
+                  : 'Se sugiere “Pendiente”: falta algún diseño con versión vigente y archivo de producción.'
+              }
+            >
+              {(a) => (
+                <NativeSelect
+                  {...a}
+                  className="h-11"
+                  value={estadoArteDe(p, disenos.data)}
+                  onChange={(e) => cambiarPartida(p.id, { estadoArte: e.target.value as EstadoArte })}
+                >
+                  {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
+                    <NativeSelectOption key={valor} value={valor}>
+                      {texto}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </Campo>
           </Card>
         )
       })}

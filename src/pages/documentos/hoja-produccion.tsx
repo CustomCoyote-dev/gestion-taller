@@ -7,7 +7,6 @@ import { COLOR, Contenido, Dato, Diagrama, DistintivoEtiqueta, e, Imagen, Tabla,
 import type { DatosProduccion, PartidaProduccion, UbicacionProduccion } from '@/pages/documentos/datos'
 
 const CASILLAS = [
-  'Primera pieza verificada',
   'Producción completa',
   'Limpieza / Control de calidad',
   'Contado y empacado',
@@ -83,7 +82,11 @@ export function HojaProduccion({ datos: d, apretada, onPaginas }: { datos: Datos
         <View style={{ marginTop: 8, borderWidth: 1.5, paddingVertical: 6, paddingHorizontal: 8, gap: 5 }} wrap={false}>
           <Text style={e.negrita}>Control de {d.folio}</Text>
           <View style={[e.fila, { gap: 8 }]}>
-            {CASILLAS.map((casilla) => (
+            {[
+              d.partidas.some((p) => p.revision === 'primera_pieza') && 'Primera pieza verificada',
+              d.partidas.some((p) => p.revision === 'muestra') && 'Muestra aprobada',
+              ...CASILLAS,
+            ].filter((c) => c !== false).map((casilla) => (
               <View key={casilla} style={[e.fila, e.crece, { gap: 5, alignItems: 'center' }]}>
                 <View style={{ width: 18, height: 18, flexShrink: 0, borderWidth: 1.5 }} />
                 <Text style={[e.crece, { fontSize: 10 }]}>{casilla}</Text>
@@ -144,6 +147,13 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
               {p.marca && <Text style={[e.negrita, { fontSize: 22, lineHeight: 1.1 }]}>{p.marca}</Text>}
             </View>
           </View>
+          {p.revision && (
+            <Text style={[e.negrita, { fontSize: 12, color: COLOR.rojo }]}>
+              {p.revision === 'muestra'
+                ? 'HAZ PRIMERO UNA MUESTRA. No sigas hasta que el cliente la apruebe.'
+                : 'HAZ PRIMERO UNA PIEZA. No sigas hasta revisarla.'}
+            </Text>
+          )}
           {p.desglose && !desgloseLargo && <TablaTallas desglose={p.desglose} tamano={12} />}
           <View style={[e.fila, { gap: 8 }]}>
             {'src' in p.foto && <Imagen imagen={p.foto} ancho={76} alto={76} />}

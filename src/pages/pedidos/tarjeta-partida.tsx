@@ -15,7 +15,7 @@ import { nombreProduccion } from '@/lib/archivos'
 import { enTaller } from '@/lib/cola'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { nombresAlDia, totalNombres } from '@/lib/nombres'
-import { ubicacionNombres } from '@/lib/pedidos'
+import { marcaModelo, ubicacionNombres } from '@/lib/pedidos'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
 import { TALLAS, UNITALLA } from '@/lib/tallas'
@@ -23,6 +23,7 @@ import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
 import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
+import { PedirRevision } from '@/pages/pedidos/pedir-revision'
 import { QuitarProducto } from '@/pages/pedidos/quitar-producto'
 import { Semaforos } from '@/pages/pedidos/semaforos'
 import type { MatrizTallasColores } from '@/types/database'
@@ -44,17 +45,18 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
             <Badge variant="secondary">{ETIQUETA_SERVICIO[p.servicio]}</Badge>
             <span className="text-sm">{plural(p.cantidad_total_piezas, 'pieza')}</span>
           </div>
-          {p.marca && (
-            <p className="text-sm break-words">
-              Marca: <span className="font-semibold">{p.marca}</span>
-            </p>
-          )}
+          {marcaModelo(p) && <p className="text-sm font-semibold break-words">{marcaModelo(p)}</p>}
           {p.descripcion_producto && (
             <p className="text-sm break-words whitespace-pre-line">{p.descripcion_producto}</p>
           )}
           {enTaller(pedido) && <InsigniaProduccion estado={p.estado_produccion} />}
           {/* Quien los mueve los tiene abajo, con sus controles. */}
           {!terminado && !gestiona && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />}
+          {p.revision && (
+            <Badge variant="outline" className={p.primera_pieza_verificada ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}>
+              {p.revision === 'muestra' ? 'Muestra' : 'Primera pieza'}: {p.primera_pieza_verificada ? 'aprobada' : 'pendiente'}
+            </Badge>
+          )}
           <InsigniaNombres partida={p} />
           <p className="text-sm text-muted-foreground">
             {ETIQUETA_ORIGEN[p.origen_mercancia]}
@@ -84,6 +86,9 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
       </div>
 
       {gestiona && !terminado && <Semaforos pedido={pedido} partida={p} />}
+      {rol === 'admin' && !terminado && pedido.estado_general !== 'entregado' && pedido.estado_general !== 'cancelado' && (
+        <PedirRevision pedido={pedido} partida={p} />
+      )}
       <DesgloseTallas matriz={p.matriz_tallas_colores} />
       {lista.length > 0 && (
         <details className="rounded-md border px-3">

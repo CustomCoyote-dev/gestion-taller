@@ -3,7 +3,7 @@ import type { EntregaConSucursal } from '@/lib/entrega'
 import { ErrorUsuario } from '@/lib/errores'
 import { nombresFaltantes, totalNombres } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
-import { tasaIvaDe } from '@/lib/pedidos'
+import { tasaIvaDe, marcaModelo } from '@/lib/pedidos'
 import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
 import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
@@ -115,7 +115,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
       pedido.partidas_pedido.map(async (p) => ({
         id: p.id,
         producto: p.tipo_producto,
-        marca: p.marca,
+        marca: marcaModelo(p) || null,
         descripcion: p.descripcion_producto,
         servicio: p.servicio,
         foto: await imagen(p.foto_producto_path),

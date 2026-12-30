@@ -13,6 +13,7 @@ import { nombreCliente } from '@/hooks/use-clientes'
 import { useClientesDelTaller, useTrabajo, type PedidoDelTaller, type Trabajo } from '@/hooks/use-taller'
 import { enTaller, todoTerminado } from '@/lib/cola'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
+import { marcaModelo } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { GuiaTrabajo } from '@/pages/taller/guia-trabajo'
@@ -81,7 +82,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="text-2xl font-bold break-words sm:text-3xl">
           {t.cantidad_total_piezas} × {t.tipo_producto}
-          {t.marca && ` ${t.marca}`}
+          {marcaModelo(t) && ` ${marcaModelo(t)}`}
         </p>
         <FechaCompromiso
           corta

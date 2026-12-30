@@ -7,10 +7,11 @@ import { NombreColor } from '@/components/muestra-color'
 import { Button } from '@/components/ui/button'
 import type { Trabajo } from '@/hooks/use-taller'
 import { nombreProduccion } from '@/lib/archivos'
-import { piezasPorColor, renglonesPiezas, type NombrePorHacer, type Tarea } from '@/lib/avance-taller'
+import { piezasPorColor, porRevisar, renglonesPiezas, type NombrePorHacer, type Tarea } from '@/lib/avance-taller'
 import { tonoUbicacion } from '@/lib/colores-ubicacion'
 import { textoMedidas } from '@/lib/medidas'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
+import { marcaModelo } from '@/lib/pedidos'
 import { UNITALLA } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -176,15 +177,18 @@ export function TarjetaTarea({
         <p className="text-lg font-medium text-red-800">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
       )}
 
-      {/* Una pieza de muestra antes de seguir con las demás. Se pide una sola vez, en el primer bordado. */}
-      {actual && onMarcar && !t.primera_pieza_verificada ? (
+      {/* Solo si un administrador la pidió. Va una sola vez, en el primer bordado. */}
+      {actual && onMarcar && porRevisar(t) ? (
         <div className="space-y-3 rounded-md border bg-secondary p-3">
           <p className="text-lg">
-            <span className="font-semibold">Haz solo una pieza</span> y compárala: lugar, medida, colores y ortografía.
+            <span className="font-semibold">Haz solo una pieza</span>{' '}
+            {t.revision === 'muestra'
+              ? 'de muestra y enséñasela a tienda o a un administrador. Espera a que el cliente la apruebe.'
+              : 'y compárala: lugar, medida, colores y ortografía.'}
           </p>
           <Button className="h-14 w-full text-lg" disabled={guardando} onClick={onPrimeraPieza}>
             <Check aria-hidden />
-            La primera quedó bien
+            {t.revision === 'muestra' ? 'La muestra ya se aprobó' : 'La primera quedó bien'}
           </Button>
         </div>
       ) : (
@@ -262,7 +266,7 @@ function Piezas({ trabajo: t, tarea }: { trabajo: Trabajo; tarea: Tarea }) {
       <div className="space-y-1">
         <p className="text-xl font-bold">
           {colores ? `Solo en ${plural(tarea.piezas, 'pieza')}` : total === 1 ? 'En la única pieza' : `En las ${total} piezas`}
-          {t.marca && ` · ${t.marca}`}
+          {marcaModelo(t) && ` · ${marcaModelo(t)}`}
         </p>
         <ul className="space-y-1 empty:hidden">
           {grupos

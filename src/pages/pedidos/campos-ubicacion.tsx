@@ -4,7 +4,6 @@ import { Campo } from '@/components/campo'
 import { CamposMedidas } from '@/components/campos-medidas'
 import { NumeroUbicacion } from '@/components/diagrama-producto'
 import { NombreColor } from '@/components/muestra-color'
-import { MasDetalles } from '@/components/mas-detalles'
 import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,10 +12,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { useDisenos } from '@/hooks/use-disenos'
 import { useProporcionDiseno } from '@/hooks/use-proporcion'
 import { ETIQUETA_UBICACION } from '@/lib/etiquetas'
-import { textoMedidas } from '@/lib/medidas'
 import {
   admiteEtiqueta,
-  aNumero,
   coloresConPiezas,
   coloresDe,
   ubicacionesSugeridas,
@@ -83,6 +80,7 @@ export function ListaUbicaciones({
   sugeridas,
   etiquetaOtra,
   vacia,
+  ejemplo = 'Bolsillo trasero',
   onCambiar,
   ...atributos
 }: {
@@ -91,6 +89,7 @@ export function ListaUbicaciones({
   etiquetaOtra: string
   /** Opción que se ve mientras no se elige ninguna. */
   vacia: ReactNode
+  ejemplo?: string
   onCambiar: (valor: string) => void
   id?: string
   'aria-label'?: string
@@ -123,7 +122,7 @@ export function ListaUbicaciones({
       {otra && (
         <Input
           aria-label={etiquetaOtra}
-          placeholder="¿Cuál? Ej. Bolsillo trasero"
+          placeholder={`¿Cuál? Ej. ${ejemplo}`}
           autoComplete="off"
           className="h-11"
           value={valor}
@@ -231,26 +230,17 @@ export function ColoresUbicacion({
   )
 }
 
-const INSTRUCCIONES: Record<TipoUbicacion, { titulo: string; etiqueta: string; ejemplo: string }> = {
-  diseno: { titulo: 'Medidas e instrucciones', etiqueta: 'Instrucciones específicas', ejemplo: 'Ej. Centrado, a 10 cm del hombro' },
-  nombres: { titulo: 'Letra, hilo y medidas', etiqueta: 'Tipo de letra y color de hilo', ejemplo: 'Ej. Letra de molde, hilo blanco' },
-  etiqueta: { titulo: 'Cómo es la etiqueta', etiqueta: 'Cómo es la etiqueta y cómo se cose', ejemplo: 'Ej. Tejida negra, cosida por los cuatro lados con hilo negro' },
+const INSTRUCCIONES: Record<TipoUbicacion, { etiqueta: string; ejemplo: string }> = {
+  diseno: { etiqueta: 'Instrucciones (opcional)', ejemplo: 'Ej. Centrado, a 10 cm del hombro' },
+  nombres: { etiqueta: 'Tipo de letra y color de hilo', ejemplo: 'Ej. Letra de molde, hilo blanco' },
+  etiqueta: { etiqueta: 'Cómo es la etiqueta y cómo se cose', ejemplo: 'Ej. Tejida negra, cosida por los cuatro lados con hilo negro' },
 }
 
 export function MedidasUbicacion({ ubicacion: u, onCambiar }: Props) {
   const disenos = useDisenos()
   const proporcion = useProporcionDiseno(disenos.data?.find((d) => d.id === u.disenoId))
   return (
-    <MasDetalles
-      key={u.tipo}
-      titulo={INSTRUCCIONES[u.tipo].titulo}
-      resumen={
-        textoMedidas(u.ancho ? aNumero(u.ancho) : null, u.alto ? aNumero(u.alto) : null, u.unidad) ??
-        (u.instrucciones.trim() || 'Opcional')
-      }
-      // De una etiqueta no hay archivo: cómo se cose es lo único que la describe.
-      abierto={u.tipo === 'etiqueta' || u.ancho !== '' || u.alto !== '' || u.instrucciones !== ''}
-    >
+    <>
       <CamposMedidas ancho={u.ancho} alto={u.alto} unidad={u.unidad} proporcion={proporcion} onCambiar={onCambiar} />
       <Campo etiqueta={INSTRUCCIONES[u.tipo].etiqueta}>
         {(a) => (
@@ -262,6 +252,6 @@ export function MedidasUbicacion({ ubicacion: u, onCambiar }: Props) {
           />
         )}
       </Campo>
-    </MasDetalles>
+    </>
   )
 }

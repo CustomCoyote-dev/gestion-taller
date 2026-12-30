@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, ClipboardList, History, Plus, SearchX, UserPlus, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, ClipboardList, History, Plus, SearchX, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BarraFiltros } from '@/components/barra-filtros'
@@ -13,7 +13,7 @@ import { nombreParticipante } from '@/hooks/use-participantes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { useRecordado } from '@/hooks/use-recordado'
 import { porTramos } from '@/lib/agenda'
-import { compararCola, enTaller, necesitaAtencion } from '@/lib/cola'
+import { compararCola, enTaller, GRUPOS_TALLER, grupoTaller, necesitaAtencion } from '@/lib/cola'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { plural, sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -30,11 +30,12 @@ const VER = {
   cobrar: { texto: 'Por cobrar / aprobar', pasa: (p) => p.estado_general === 'cotizacion' },
   en_taller: { texto: 'En taller', pasa: (p) => enTaller(p) && !listo(p) },
   entregar: { texto: 'Para entregar', pasa: listo },
-  // Taller: cada pedido en una sola pestaña.
-  atencion: { texto: 'Necesita atención', pasa: (p) => enTaller(p) && necesitaAtencion(p) },
-  trabajo: { texto: 'En trabajo', pasa: (p) => enTaller(p) && !listo(p) && !necesitaAtencion(p) },
-  listos: { texto: 'Listos', pasa: (p) => listo(p) && !necesitaAtencion(p) },
+  // Taller: las mismas pestañas que ve Taller, cada pedido en una sola.
+  pendientes: { texto: GRUPOS_TALLER.pendientes, pasa: (p) => enTaller(p) && grupoTaller(p) === 'pendientes' },
+  en_curso: { texto: GRUPOS_TALLER.en_curso, pasa: (p) => enTaller(p) && grupoTaller(p) === 'en_curso' },
+  terminados: { texto: GRUPOS_TALLER.terminados, pasa: (p) => enTaller(p) && grupoTaller(p) === 'terminados' },
   // Aparte de las pestañas.
+  atencion: { texto: 'Necesitan atención', pasa: (p) => enTaller(p) && necesitaAtencion(p) },
   cotizaciones: { texto: 'Cotizaciones', pasa: (p) => p.estado_general === 'cotizacion' },
   calendario: { texto: 'Calendario', pasa: enTaller },
   historial: { texto: 'Historial', pasa: (p) => p.estado_general === 'entregado' || p.estado_general === 'cancelado' },
@@ -45,7 +46,7 @@ const VISTAS = ['tienda', 'taller'] as const
 type Vista = (typeof VISTAS)[number]
 const PESTANAS: Record<Vista, readonly Ver[]> = {
   tienda: ['cobrar', 'en_taller', 'entregar'],
-  taller: ['atencion', 'trabajo', 'listos'],
+  taller: ['pendientes', 'en_curso', 'terminados'],
 }
 
 const VACIO: Partial<Record<Ver, string>> = {
@@ -53,8 +54,9 @@ const VACIO: Partial<Record<Ver, string>> = {
   en_taller: 'No hay pedidos en el taller',
   entregar: 'No hay pedidos por entregar',
   atencion: 'Nada necesita tu atención',
-  trabajo: 'No hay pedidos en trabajo',
-  listos: 'No hay pedidos listos',
+  pendientes: 'No hay pedidos por empezar',
+  en_curso: 'No hay pedidos en curso',
+  terminados: 'No hay pedidos terminados',
   historial: 'Todavía no hay pedidos cerrados',
 }
 
@@ -70,6 +72,7 @@ export function PedidosGestion() {
     ...pestanas,
     'historial',
     ...(rol === 'tienda' ? [] : (['calendario'] as const)),
+    ...(vista === 'taller' ? (['atencion'] as const) : []),
     ...(rol === 'encargado_taller' ? (['cotizaciones'] as const) : []),
   ]
   const ver = permitidos.includes(recordado) ? recordado : pestanas[0]
@@ -92,14 +95,15 @@ export function PedidosGestion() {
   const porReciente = ver === 'cobrar' || ver === 'cotizaciones' || ver === 'historial'
   const visibles = porReciente ? de(ver) : de(ver).sort(compararCola)
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
-  const cotizaciones = rol === 'encargado_taller' && ver === 'atencion' ? de('cotizaciones').length : 0
+  const cotizaciones = rol === 'encargado_taller' && ver === pestanas[0] ? de('cotizaciones').length : 0
+  const atencion = vista === 'taller' && (pestanas.includes(ver) || ver === 'atencion') ? de('atencion').length : 0
 
-  const comoTaller = ver === 'calendario' || PESTANAS.taller.includes(ver)
+  const comoTaller = ver === 'calendario' || ver === 'atencion' || PESTANAS.taller.includes(ver)
   const tarjetas = (lista: PedidoResumen[]) => (
     <ul className={cn('grid gap-3', comoTaller && 'md:grid-cols-2 xl:grid-cols-3')}>
       {lista.map((p) => (
         <li key={p.id} className="min-w-0">
-          {comoTaller ? <TarjetaTaller pedido={p} conEstado={ver !== 'listos'} /> : <TarjetaPedido pedido={p} />}
+          {comoTaller ? <TarjetaTaller pedido={p} conEstado /> : <TarjetaPedido pedido={p} />}
         </li>
       ))}
     </ul>
@@ -234,6 +238,23 @@ export function PedidosGestion() {
           </>
         }
       />
+      {(atencion > 0 || ver === 'atencion') && (
+        <button
+          type="button"
+          aria-pressed={ver === 'atencion'}
+          className={cn(
+            'flex min-h-12 w-full items-center gap-2 rounded-xl border border-red-300 bg-card px-4 py-2 text-left font-medium text-red-800 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            ver === 'atencion' && 'bg-red-50',
+          )}
+          onClick={() => alternar('atencion')}
+        >
+          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          <span className="flex-1">
+            {atencion === 1 ? '1 necesita atención' : `${atencion} necesitan atención`}
+          </span>
+          {ver === 'atencion' ? <span className="text-sm">Ver todos</span> : <ChevronRight className="size-5 shrink-0" aria-hidden />}
+        </button>
+      )}
       {cotizaciones > 0 && (
         <button
           type="button"

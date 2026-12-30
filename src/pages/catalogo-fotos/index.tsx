@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
 import { mensajeError } from '@/lib/errores'
+import { marcaModelo } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { sinAcentos } from '@/lib/texto'
 import { FormularioFoto } from '@/pages/catalogo-fotos/formulario-foto'
@@ -47,7 +48,7 @@ export default function PaginaCatalogoFotos() {
   })
 
   const buscado = sinAcentos(busqueda.trim())
-  const visibles = (catalogo.data ?? []).filter((f) => sinAcentos(`${f.nombre} ${f.tipo_producto}`).includes(buscado))
+  const visibles = (catalogo.data ?? []).filter((f) => sinAcentos(`${f.nombre} ${f.tipo_producto} ${marcaModelo(f)}`).includes(buscado))
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
 
   const botones = (
@@ -99,7 +100,9 @@ export default function PaginaCatalogoFotos() {
                 <Miniatura ruta={f.foto_path} alt={`Foto de ${f.nombre}`} className="aspect-square w-full" />
                 <div className="min-w-0 flex-1">
                   <h2 className="font-medium break-words">{f.nombre}</h2>
-                  <p className="text-sm text-muted-foreground">{f.tipo_producto}</p>
+                  <p className="text-sm break-words text-muted-foreground">
+                    {[f.tipo_producto, marcaModelo(f)].filter(Boolean).join(' · ')}
+                  </p>
                 </div>
                 <div className="flex gap-2">
                   <Button

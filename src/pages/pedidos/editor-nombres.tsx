@@ -166,41 +166,38 @@ export function EditorNombres({
         </NativeSelect>
       )}
 
-      <details className="rounded-md border px-3">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Pegar una lista completa</summary>
-        <div className="space-y-3 pb-3">
-          <Campo
-            etiqueta="Una persona por renglón"
-            ayuda={
-              porColor
-                ? 'Solo el nombre, o “nombre, color”. También puedes copiar dos columnas de Excel.'
-                : 'Solo el nombre, o “nombre, talla, color”. También puedes copiar tres columnas de Excel.'
-            }
-          >
-            {(a) => (
-              <Textarea
-                {...a}
-                className="min-h-28"
-                placeholder={porColor ? 'Ana López, Negro\nBeto Ruiz, Rojo' : 'Ana López, S\nBeto Ruiz, L'}
-                value={pegado}
-                onChange={(e) => onCambiar({ pegado: e.target.value })}
-              />
-            )}
-          </Campo>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            disabled={!pegado.trim()}
-            onClick={() =>
-              onCambiar({ filas: [...filasUsadas(filas), ...completarColor(leerPegado(pegado), grupos)], pegado: '' })
-            }
-          >
-            <ListPlus aria-hidden />
-            Agregar a la lista
-          </Button>
-        </div>
-      </details>
+      <div className="space-y-3 rounded-md border p-3">
+        <Campo
+          etiqueta="O pega la lista completa, una persona por renglón"
+          ayuda={
+            porColor
+              ? 'Solo el nombre, o “nombre, color”. También puedes copiar dos columnas de Excel.'
+              : 'Solo el nombre, o “nombre, talla, color”. También puedes copiar tres columnas de Excel.'
+          }
+        >
+          {(a) => (
+            <Textarea
+              {...a}
+              className="min-h-28"
+              placeholder={porColor ? 'Ana López, Negro\nBeto Ruiz, Rojo' : 'Ana López, S\nBeto Ruiz, L'}
+              value={pegado}
+              onChange={(e) => onCambiar({ pegado: e.target.value })}
+            />
+          )}
+        </Campo>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11"
+          disabled={!pegado.trim()}
+          onClick={() =>
+            onCambiar({ filas: [...filasUsadas(filas), ...completarColor(leerPegado(pegado), grupos)], pegado: '' })
+          }
+        >
+          <ListPlus aria-hidden />
+          Agregar a la lista
+        </Button>
+      </div>
 
       <p className="font-medium" aria-live="polite">
         {nombres} con nombre · {Math.max(piezas - nombres, 0)} sin nombre

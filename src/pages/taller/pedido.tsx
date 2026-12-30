@@ -13,6 +13,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { nombreCliente } from '@/hooks/use-clientes'
 import { useClientesDelTaller, usePedidoTaller, type PedidoDelTaller } from '@/hooks/use-taller'
 import { enTaller } from '@/lib/cola'
+import { marcaModelo } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { BotonEmpezar } from '@/pages/taller/boton-empezar'
 
@@ -94,7 +95,7 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
                 <span className="min-w-0 flex-1 space-y-2">
                   <span className="block text-lg font-semibold break-words">
                     {x.cantidad_total_piezas} × {x.tipo_producto}
-                    {x.marca && ` ${x.marca}`}
+                    {marcaModelo(x) && ` ${marcaModelo(x)}`}
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <IconoServicio servicio={x.servicio} />

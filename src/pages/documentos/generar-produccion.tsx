@@ -6,7 +6,7 @@ import { nombreProduccion } from '@/lib/archivos'
 import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
-import { esUrgente } from '@/lib/pedidos'
+import { esUrgente, marcaModelo } from '@/lib/pedidos'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { textoSoloEn } from '@/lib/piezas-ubicacion'
 import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
@@ -49,6 +49,8 @@ type Fila = Pick<
     | 'servicio'
     | 'descripcion_producto'
     | 'marca'
+    | 'modelo'
+    | 'revision'
     | 'foto_producto_path'
     | 'matriz_tallas_colores'
     | 'cantidad_total_piezas'
@@ -93,7 +95,7 @@ async function leer(pedidoId: string): Promise<Fila> {
        clientes(nombre_contacto, nombre_empresa),
        ${PARTICIPANTES},
        solicitudes_cambio(id, descripcion_cambio, revisado_en),
-       partidas_pedido(id, tipo_producto, servicio, descripcion_producto, marca, foto_producto_path, matriz_tallas_colores,
+       partidas_pedido(id, tipo_producto, servicio, descripcion_producto, marca, modelo, revision, foto_producto_path, matriz_tallas_colores,
          cantidad_total_piezas, lista_personalizacion, nombres_esperados, origen_mercancia, estado_piezas, notas_recepcion,
          ubicaciones_partida(*,
            disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
@@ -154,7 +156,8 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
       pedido.partidas_pedido.map(async (p) => ({
         id: p.id,
         producto: p.tipo_producto,
-        marca: p.marca,
+        marca: marcaModelo(p) || null,
+        revision: p.revision,
         descripcion: p.descripcion_producto,
         servicio: p.servicio,
         foto: await imagen(p.foto_producto_path),

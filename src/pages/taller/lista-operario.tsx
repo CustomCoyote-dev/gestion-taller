@@ -8,15 +8,14 @@ import { Pestanas } from '@/components/pestanas'
 import { Button } from '@/components/ui/button'
 import { useRecordado } from '@/hooks/use-recordado'
 import { useColaTaller, type PedidoDelTaller } from '@/hooks/use-taller'
-import { empezado, todoTerminado } from '@/lib/cola'
+import { GRUPOS_TALLER, grupoTaller, type GrupoTaller } from '@/lib/cola'
 import { esUrgente } from '@/lib/pedidos'
 import { sinAcentos } from '@/lib/texto'
 import { TarjetaTaller } from '@/pages/pedidos/tarjeta-taller'
 
-const PESTANAS = ['pendientes', 'en_curso', 'terminados'] as const
-type Ver = (typeof PESTANAS)[number]
+const PESTANAS = Object.keys(GRUPOS_TALLER) as GrupoTaller[]
 
-const VACIO: Record<Ver, { icono: LucideIcon; titulo: string; texto: string }> = {
+const VACIO: Record<GrupoTaller, { icono: LucideIcon; titulo: string; texto: string }> = {
   pendientes: { icono: ClipboardList, titulo: 'No hay pedidos por empezar', texto: 'Aparecerán aquí en cuanto lleguen al taller.' },
   en_curso: { icono: Scissors, titulo: 'No hay pedidos en curso', texto: 'Abre uno de Pendientes y toca “Empezar”.' },
   terminados: { icono: CircleCheckBig, titulo: 'No hay pedidos terminados', texto: 'Los terminados se quedan aquí hasta que se entregan.' },
@@ -31,8 +30,8 @@ export function PedidosOperario() {
   const todos = (cola.data ?? []).filter((p) =>
     sinAcentos([p.folio, ...p.partidas_pedido.map((x) => x.tipo_producto)].join(' ')).includes(buscado),
   )
-  const grupos: Record<Ver, PedidoDelTaller[]> = { pendientes: [], en_curso: [], terminados: [] }
-  for (const p of todos) grupos[todoTerminado(p) ? 'terminados' : empezado(p) ? 'en_curso' : 'pendientes'].push(p)
+  const grupos: Record<GrupoTaller, PedidoDelTaller[]> = { pendientes: [], en_curso: [], terminados: [] }
+  for (const p of todos) grupos[grupoTaller(p)].push(p)
   // Los urgentes hasta arriba. `sort` es estable: entre iguales sigue el orden de entrega.
   for (const g of [grupos.pendientes, grupos.en_curso]) g.sort((a, b) => Number(esUrgente(b)) - Number(esUrgente(a)))
   const visibles = grupos[ver]
@@ -77,11 +76,7 @@ export function PedidosOperario() {
       <EncabezadoPagina titulo="Pedidos" />
       <Pestanas
         etiqueta="Qué pedidos ver"
-        opciones={[
-          { valor: 'pendientes', texto: 'Pendientes', cuantos: grupos.pendientes.length },
-          { valor: 'en_curso', texto: 'En curso', cuantos: grupos.en_curso.length },
-          { valor: 'terminados', texto: 'Terminados', cuantos: grupos.terminados.length },
-        ]}
+        opciones={PESTANAS.map((g) => ({ valor: g, texto: GRUPOS_TALLER[g], cuantos: grupos[g].length }))}
         elegida={ver}
         onElegir={setVer}
       />

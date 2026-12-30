@@ -63,6 +63,13 @@ export const empezado = (p: Pick<Pedido, 'estado_general'> & { partidas_pedido: 
         p.estado_general !== 'listo_para_producir'),
   )
 
+/** Las pestañas del taller. Son las mismas para Taller y para quien revisa su trabajo. */
+export const GRUPOS_TALLER = { pendientes: 'Pendientes', en_curso: 'En curso', terminados: 'Terminados' } as const
+export type GrupoTaller = keyof typeof GRUPOS_TALLER
+
+export const grupoTaller = (p: Parameters<typeof empezado>[0]): GrupoTaller =>
+  todoTerminado(p) ? 'terminados' : empezado(p) ? 'en_curso' : 'pendientes'
+
 /** Falta diseño, piezas o nombres en algún producto sin terminar. */
 export const conPendientes = (p: PedidoCola) =>
   p.partidas_pedido.some(

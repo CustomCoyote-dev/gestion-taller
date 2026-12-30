@@ -2,7 +2,6 @@ import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
 import { Casilla } from '@/components/casilla'
 import { SemaforoDual } from '@/components/insignias-pedido'
-import { MasDetalles } from '@/components/mas-detalles'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -19,7 +18,8 @@ import {
   estadoPiezasDe,
   esUrgente,
   hoy,
-  llevaMarca,
+  marcaDe,
+  marcaModelo,
   puedeCobrar,
   redondear,
   totalesDe,
@@ -54,7 +54,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
               <div className="min-w-0 flex-1 basis-56 space-y-2">
                 <p className="font-medium">
                   {p.tipo}
-                  {llevaMarca(p.tipo) && p.marca && ` ${p.marca.trim()}`} · {ETIQUETA_SERVICIO[p.servicio]} · {plural(totalPiezas(p), 'pieza')}
+                  {marcaModelo(marcaDe(p)) && ` ${marcaModelo(marcaDe(p))}`} · {ETIQUETA_SERVICIO[p.servicio]} · {plural(totalPiezas(p), 'pieza')}
                 </p>
                 <p className="text-sm break-words text-muted-foreground">
                   {p.ubicaciones.map((u) => u.ubicacion.trim() + (u.tipo === 'etiqueta' ? ' (etiqueta cosida)' : '')).join(', ')}
@@ -111,7 +111,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
           {b.partidas.map((p, i) => (
             <EditorPrecios
               key={p.id}
-              titulo={[b.partidas.length > 1 && `${i + 1}.`, p.tipo, llevaMarca(p.tipo) && p.marca?.trim()].filter(Boolean).join(' ')}
+              titulo={[b.partidas.length > 1 && `${i + 1}.`, p.tipo, marcaModelo(marcaDe(p))].filter(Boolean).join(' ')}
               cotizable={cotizableDe(p, disenos)}
               valor={p.precios}
               onCambiar={(precios) => cambiar({ partidas: b.partidas.map((x) => (x.id === p.id ? { ...x, precios } : x)) })}
@@ -129,9 +129,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
             <dt className="text-lg font-semibold">Total</dt>
             <dd className="text-right text-lg font-semibold">{pesos(total)}</dd>
           </dl>
-          <MasDetalles titulo="IVA" resumen={b.iva ? `${b.iva}%` : 'Sin IVA'}>
-            <SelectorIva valor={b.iva} onCambiar={(iva) => cambiar({ iva })} />
-          </MasDetalles>
+          <SelectorIva valor={b.iva} onCambiar={(iva) => cambiar({ iva })} />
           <Campo etiqueta="Anticipo requerido ($)" ayuda="Déjalo vacío si no pides anticipo.">
             {(a) => (
               <CampoNumero {...a} className="sm:max-w-48" value={b.anticipo} onValor={(anticipo) => cambiar({ anticipo })} />
@@ -186,13 +184,11 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
         </p>
       )}
 
-      <div className="rounded-xl bg-card">
-        <MasDetalles titulo="Nota de turno" resumen={b.nota.trim() || 'Opcional'} abierto={b.nota !== ''}>
-          <Campo etiqueta="Nota de turno" ayuda="Queda en la bitácora para quien siga con el pedido.">
-            {(a) => <Textarea {...a} value={b.nota} onChange={(e) => cambiar({ nota: e.target.value })} />}
-          </Campo>
-        </MasDetalles>
-      </div>
+      <Card className="p-4">
+        <Campo etiqueta="Nota de turno (opcional)" ayuda="Queda en la bitácora para quien siga con el pedido.">
+          {(a) => <Textarea {...a} value={b.nota} onChange={(e) => cambiar({ nota: e.target.value })} />}
+        </Campo>
+      </Card>
     </>
   )
 }

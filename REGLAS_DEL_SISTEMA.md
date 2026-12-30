@@ -172,8 +172,9 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `tipo_producto` (TEXT NOT NULL — *Gorra, Camisa, Chamarra, Termo, Llavero, Destapador, Otro*)
 * `servicio` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
 * `estacion_asignada` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
-* `descripcion_producto` (TEXT — color, marca, modelo, notas)
-* `foto_producto_path` (TEXT — ruta en Storage privado)
+* `descripcion_producto` (TEXT — tela y notas, opcional)
+* `modelo` (TEXT ≤ 60, opcional; en lo que no es gorra puede traer también la marca)
+* `foto_producto_path` (TEXT — ruta en Storage privado). Al cambiar marca o modelo, la base pone la foto del catálogo con el mismo tipo, marca y modelo. Una foto propia no se toca.
 * `matriz_tallas_colores` (JSONB — ej. `[{"color": "Azul Marino", "XS": 0, "S": 2, "M": 5, "L": 3, "XL": 0}]` o `{"cantidad_unica": 30}`)
 * `cantidad_total_piezas` (INT NOT NULL DEFAULT 0)
 * `lista_personalizacion` (JSONB — lista estructurada de nombres/textos individuales)
@@ -187,7 +188,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * **Ejecución en taller:**
   * `operario_asignado_id` (UUID, FK → `perfiles_usuarios.id` — solo historial; quién trabaja está en `participantes_pedido`: `pedido_id`, `usuario_id`)
   * `estado_produccion` (TEXT NOT NULL DEFAULT `'en_espera'` CHECK: `en_espera` | `en_proceso` | `pausado_con_problema` | `terminado`)
-  * `primera_pieza_verificada` (BOOLEAN DEFAULT false)
+  * `revision` (TEXT CHECK: `primera_pieza` | `muestra`; `NULL` = no se pidió). Solo la pide, cambia o quita un admin (RPC `pedir_revision`)
+  * `primera_pieza_verificada` (BOOLEAN DEFAULT false): la revisión pedida ya quedó aprobada
   * `merma_piezas` (INT DEFAULT 0), `notas_merma` (TEXT)
   * `avance_taller` (JSONB): conteo de piezas, bordados y nombres hechos; solo se escribe con `contar_piezas_taller` y `guardar_avance_taller`
 * `creado_en`, `eliminado_en`
@@ -209,7 +211,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
-* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
+* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
 * **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
 
@@ -252,7 +254,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación de un administrador (o de un `encargado_taller` anterior) (incrementando `version_orden`).
 5. **Versionado único en Bóveda:** Al subir un nuevo `.EMB` o vector y marcarlo como `es_vigente = true`, la función SQL desmarca automáticamente la versión anterior, conservándola en historial sin borrarla.
 6. **Atajo para ponchador externo:** En partidas de bordado con arte nuevo, el botón **"Generar ficha para ponchador"** copia texto estructurado (Folio, Prenda, Ubicación, Medida exacta, Tela y enlace firmado al logo) y marca `estado_ponchador = 'enviado'` + `fecha_envio_ponchador = now()`.
-7. **Verificación de primera pieza:** Antes de marcar una partida como `terminado`, es obligatorio marcar `primera_pieza_verificada = true`.
+7. **Primera pieza o muestra, solo si un admin la pide:** nunca viene por defecto. Con `revision` puesta, la partida no puede pasar a `terminado` sin `primera_pieza_verificada = true`, que confirma Taller. Sin `revision`, se termina directo.
 8. **Empezar (Taller):** no hay paso de contar piezas. `Empezar` pasa el producto a `en_proceso`, anota a la persona y congela el pedido para tienda, aunque falten piezas.
 9. **Pendiente por… (`pendiente_por`):** el taller dice qué falta y decide si sigue o pausa. Avisa a tienda y administradores, y queda en la bitácora.
 10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) y de pedido nuevo por hacer (taller). La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
@@ -279,7 +281,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * Foto del producto + vista previa del logo + ubicación y medidas exactas.
 * *Bordado:* Nombre exacto del `.EMB` vigente, puntadas y tabla numerada de la secuencia de bordado.
 * *Láser:* Nombre exacto del vector vigente y perfil/parámetros de máquina.
-* Casillas físicas: `[ ] Primera pieza verificada`, `[ ] Producción completa`, `[ ] Limpieza/CC`, `[ ] Contado y empacado`.
+* Casillas físicas: `[ ] Primera pieza verificada` o `[ ] Muestra aprobada` (solo si se pidió), `[ ] Producción completa`, `[ ] Limpieza/CC`, `[ ] Contado y empacado`.
 
 ---
 
@@ -298,12 +300,12 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * **Pantallas principales:**
   1. **`Pedidos` (única sección, según el rol):**
      * *Tienda:* `Por cobrar / aprobar`, `En taller`, `Para entregar`.
-     * *Encargado (cuentas anteriores):* `Necesita atención`, `En trabajo`, `Listos`, y Calendario.
-     * *Admin:* cambia entre la vista de Tienda y la de Taller.
+     * *Encargado (cuentas anteriores):* las mismas pestañas que Taller, más Calendario y el botón `Necesitan atención`.
+     * *Admin:* cambia entre la vista de Tienda y la de Taller, que usa las mismas pestañas que ve Taller, más el botón `Necesitan atención`.
      * *Taller:* `Pendientes` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.
      * `Historial` reúne entregados y cancelados. Todas las acciones están dentro del pedido. `/pizarron` y `/taller` llevan aquí.
-  2. **Asistente de Nuevo Pedido (Wizard 4 pasos):** a la vista solo lo indispensable; lo demás, plegado en `Más detalles`. Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
-  3. **Guía de trabajo (Taller — Tablet/Celular):** Botones grandes (≥ 48 px) y `Empezar` por producto. Cada bordado va en este orden: ubicación con diagrama; diseño con descarga, medidas, puntadas y *Secuencia de bordado*; código Madeira si falta; y piezas por color y modelo. Después, *Primera pieza verificada*, nombres uno por uno, `Pendiente por…` y `Terminar trabajo`. Cero precios.
+  2. **Asistente de Nuevo Pedido (Wizard 4 pasos):** sin menús desplegables anidados dentro de los pasos. En Productos el orden es: foto y tipo (con marca y modelo, que ponen solos la foto del catálogo), servicio y quién pone la mercancía, cantidades, estado de las piezas y, al final, descripción opcional. Cliente → Productos/Cantidades/Fotos (con **Tomar foto**, **Del catálogo** y **Galería**) → Servicio (Bordado / Láser / Corte de vinil) + Arte/Ubicaciones con medidas proporcionales → Resumen/Presupuesto/Entrega.
+  3. **Guía de trabajo (Taller — Tablet/Celular):** Botones grandes (≥ 48 px) y `Empezar` por producto. Cada bordado va en este orden: ubicación con diagrama; diseño con descarga, medidas, puntadas y *Secuencia de bordado*; código Madeira si falta; y piezas por color y modelo. Después, la primera pieza o la muestra si un admin la pidió, nombres uno por uno, `Pendiente por…` y `Terminar trabajo`. Cero precios.
   4. **Bóveda de Logos por Cliente:** Buscador y carpetas por cliente, con el Taller primero. La búsqueda también encuentra por nombre de diseño y por tag. Accesible para todos los roles (Taller consulta el historial, sube versiones y marca la vigente, sin datos comerciales/fiscales). Al abrir un diseño: descarga de la versión vigente e historial.
 
 ---
@@ -322,7 +324,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * Escaneo de QR directo a la orden viva.
 * Candado *Release Gate*, congelamiento *En producción* y módulo de Solicitudes de Cambio con alerta **"MODIFICADO"**.
 * Botón **"Generar ficha para ponchador externo"** y alerta de días de retraso.
-* Casilla obligatoria de primera pieza y listas de personalización (nombres).
+* Casilla de primera pieza o muestra (cuando se pide) y listas de personalización (nombres).
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal
 * Activación del bloque completo CFDI 4.0 con catálogos SAT.

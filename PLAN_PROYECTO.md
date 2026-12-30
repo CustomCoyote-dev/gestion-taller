@@ -53,7 +53,8 @@
 - [x] **Ajuste 2U (Lectura `.EMB`/`.DST` con archivos reales):** Colores automáticos desde `.EMB` (`threads` + `sequence list`), vista previa PNG y respaldo real en `.DST` (`80faba2`) — **APROBADO**
 - [x] **Diagramas estilo tech-pack** (`1e021b0`) — *pendiente de revisión*
 - [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`024`) — *pendiente de revisión*
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`024`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`025`) — *pendiente de revisión*
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`025`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -394,3 +395,22 @@
   7. Un `.DST` no trae colores: si nadie captura los hilos, no hay códigos que completar.
   8. El aviso de pedido nuevo sale una sola vez por pedido, cuando un producto tiene diseño y piezas listos.
   9. La campana no suena ni avisa con la app cerrada.
+
+### Entrega del Ajuste 2Z: foto por marca y modelo, pasos sin menús y muestra a petición (Claude, 2026-12-30) — PENDIENTE DE REVISIÓN
+
+* **Migración `025_modelo_y_revision.sql`,** aplicada directo en `taller-pruebas` (sin `supabase db push`).
+* **Pestañas del taller:** Administrador en `Ver como Taller` ve las mismas que Taller (`Pendientes`, `En curso`, `Terminados`). `Necesitan atención` pasó de pestaña a botón.
+* **Foto automática:** el catálogo guarda marca y modelo. Al elegirlos en un pedido, la foto se pone sola; si no hay, quedan `Tomar foto` y `Galería`. Una foto propia no se cambia.
+* **Productos:** foto y tipo, marca y modelo, servicio y quién pone la mercancía, cantidades, estado de las piezas y descripción opcional. En `Otro`, la descripción es obligatoria y va arriba.
+* **Sin menús anidados** en los pasos: medidas, instrucciones, estado del diseño, pegar nombres, IVA y nota de turno quedan a la vista.
+* **Primera pieza o muestra:** solo Administrador la pide, al levantar el pedido o después. Avisa a Taller por la campana si el pedido ya está en el taller. Sin pedirla, Taller termina directo.
+* **Verificado:**
+  * `npm run build` sin errores de TypeScript.
+  * 47 pruebas de base en transacción revertida, sobre lo aplicado y recreando la migración completa.
+  * Chromium a 360 px con Administrador, Tienda y Taller, y a 1280 px con Administrador. 0 consultas prohibidas y sin errores de consola. Los dos PDF, con y sin muestra.
+* **Sin probar:** celulares reales y la app instalada.
+* **El catálogo está vacío:** la foto automática empieza a funcionar al subir fotos con marca y modelo.
+* **Decisiones por validar:**
+  1. Taller confirma que la muestra se aprobó; Tienda solo ve el estado.
+  2. El servicio viene sugerido según el producto y se puede cambiar.
+  3. El modelo es opcional.

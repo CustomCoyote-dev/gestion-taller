@@ -36,6 +36,7 @@ import {
   tasaIvaDe,
   type Cotizable,
   type PreciosBorrador,
+  marcaModelo,
 } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos, textoONulo } from '@/lib/texto'
@@ -380,7 +381,7 @@ function DialogoPrecios({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           {partidas.map(({ p, cotizable }) => (
             <EditorPrecios
               key={p.id}
-              titulo={[p.tipo_producto, p.marca].filter(Boolean).join(' ')}
+              titulo={[p.tipo_producto, marcaModelo(p)].filter(Boolean).join(' ')}
               cotizable={cotizable}
               valor={precios[p.id]}
               onCambiar={(nuevos) => setPrecios((antes) => ({ ...antes, [p.id]: nuevos }))}

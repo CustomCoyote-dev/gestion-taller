@@ -2,7 +2,7 @@ import type { Trabajo, UbicacionTrabajo } from '@/hooks/use-taller'
 import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
 import { piezasEn } from '@/lib/piezas-ubicacion'
 import { TALLAS, UNITALLA } from '@/lib/tallas'
-import type { ClaveAvance, MatrizTallasColores, NombreLista } from '@/types/database'
+import type { ClaveAvance, MatrizTallasColores, NombreLista, PartidaPedido } from '@/types/database'
 
 export type RenglonPiezas = { clave: string; color: string | null; talla: string | null; cantidad: number }
 
@@ -131,3 +131,7 @@ export const seReabren = (t: Trabajo, faltan: Record<string, number>) => {
 /** En pedidos de antes, las que el conteo del taller dejó anotadas como faltantes. */
 export const piezasFaltantes = (t: Trabajo) =>
   Object.values(t.avance_taller.piezas?.faltan ?? {}).reduce((a, b) => a + b, 0)
+
+/** Un admin pidió primera pieza o muestra y todavía no queda aprobada: no se sigue con las demás. */
+export const porRevisar = (t: Pick<PartidaPedido, 'revision' | 'primera_pieza_verificada'>) =>
+  t.revision !== null && !t.primera_pieza_verificada

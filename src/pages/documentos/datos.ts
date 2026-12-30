@@ -1,7 +1,7 @@
 import { TALLAS, UNITALLA } from '@/lib/tallas'
 import type { DiagramaPdf } from '@/pages/documentos/diagrama'
 import type { ImagenPdf } from '@/pages/documentos/imagenes'
-import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, Servicio, TipoUbicacion } from '@/types/database'
+import type { ClienteFiscal, MatrizTallasColores, NombreLista, PagoPedido, PartidaPrecio, PedidoFinanciero, Revision, Servicio, TipoUbicacion } from '@/types/database'
 
 // --- Hoja de Producción ----------------------------------------------------------
 type Sensibles =
@@ -49,6 +49,7 @@ export type UbicacionProduccion = SinDatosSensibles &
 type Producto = {
   id: string
   producto: string
+  /** Marca y modelo. */
   marca: string | null
   descripcion: string | null
   servicio: Servicio
@@ -67,6 +68,8 @@ type Producto = {
 
 export type PartidaProduccion = SinDatosSensibles &
   Producto & {
+    /** Primera pieza o muestra, si un admin la pidió. */
+    revision: Revision | null
     /** Quiénes están en el pedido. `null`: se anotan a mano en la hoja. */
     participantes: string | null
     origen: string

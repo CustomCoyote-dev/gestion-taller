@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { Button } from '@/components/ui/button'
 import { useAvance, useMarcarAvance, useMotivoPausa, type Trabajo } from '@/hooks/use-taller'
-import { piezasFaltantes, tareasDe } from '@/lib/avance-taller'
+import { piezasFaltantes, porRevisar, tareasDe } from '@/lib/avance-taller'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -42,7 +42,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
   const primeraPieza = () =>
     avance.mutate({
       cambios: { primera_pieza_verificada: true },
-      aviso: 'Primera pieza correcta. Sigue con las demás',
+      aviso: t.revision === 'muestra' ? 'Muestra aprobada. Sigue con las demás' : 'Primera pieza correcta. Sigue con las demás',
     })
 
   return (
@@ -93,9 +93,9 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
         <section aria-label="Terminar" className="space-y-3 rounded-xl border-2 border-emerald-700 bg-card p-4">
           <p className="text-xl font-semibold">Ya está todo. Revisa las piezas y entrega.</p>
           {faltan > 0 && <p className="text-lg font-medium text-red-800">{textoFaltantes(faltan)}. No puedes terminar sin la lista completa.</p>}
-          {!t.primera_pieza_verificada ? (
+          {porRevisar(t) ? (
             <Button className="h-14 w-full text-lg" disabled={avance.isPending} onClick={primeraPieza}>
-              La primera pieza quedó bien
+              {t.revision === 'muestra' ? 'La muestra ya se aprobó' : 'La primera pieza quedó bien'}
             </Button>
           ) : (
             <Button

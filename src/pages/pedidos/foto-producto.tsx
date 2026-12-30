@@ -1,4 +1,4 @@
-import { BookImage, Trash2 } from 'lucide-react'
+import { BookImage, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { BotonesFoto, ESTILO_BOTON_FOTO } from '@/components/botones-foto'
 import { FotoLocal } from '@/components/foto-local'
@@ -7,14 +7,20 @@ import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
-import type { PartidaBorrador } from '@/lib/pedidos'
+import { llevaMarca, marcaDe, marcaModelo, type PartidaBorrador } from '@/lib/pedidos'
+import type { FotoCatalogo } from '@/types/database'
 
-type Foto = Pick<PartidaBorrador, 'foto' | 'fotoCatalogo'>
-
-/** Foto del producto en el asistente: cámara, catálogo del taller o galería. */
-export function FotoProducto({ valor, tipo, onCambiar }: { valor: Foto; tipo: string; onCambiar: (foto: Foto) => void }) {
+/** La foto, o cómo ponerla. La del catálogo llega sola al elegir marca y modelo. */
+export function FotoProducto({
+  partida: p,
+  onCambiar,
+}: {
+  partida: PartidaBorrador
+  onCambiar: (cambios: Partial<PartidaBorrador>) => void
+}) {
   const [eligiendo, setEligiendo] = useState(false)
-  const { foto, fotoCatalogo } = valor
+  const hayCatalogo = useCatalogoFotos().data?.some((f) => f.tipo_producto === p.tipo) ?? false
+  const { foto, fotoCatalogo } = p
 
   return (
     <div role="group" aria-label="Foto del producto" className="space-y-2">
@@ -22,33 +28,34 @@ export function FotoProducto({ valor, tipo, onCambiar }: { valor: Foto; tipo: st
       {foto || fotoCatalogo ? (
         <div className="flex flex-wrap items-center gap-3">
           {foto ? (
-            <FotoLocal foto={foto} className="size-28" />
+            <FotoLocal foto={foto} className="size-32" />
           ) : (
-            <Miniatura ruta={fotoCatalogo} alt="Foto elegida del catálogo" className="size-28" />
+            <Miniatura ruta={fotoCatalogo} alt={`${p.tipo} ${marcaModelo(marcaDe(p))}, del catálogo`} className="size-32" />
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 text-destructive"
-            onClick={() => onCambiar({ foto: null, fotoCatalogo: null })}
-          >
-            <Trash2 aria-hidden />
-            Quitar foto
+          <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar({ foto: null, fotoCatalogo: null })}>
+            <RefreshCw aria-hidden />
+            Cambiar foto
           </Button>
         </div>
       ) : (
         <BotonesFoto onElegir={(nueva) => onCambiar({ foto: nueva, fotoCatalogo: null })}>
-          <Button type="button" variant="secondary" className={ESTILO_BOTON_FOTO} onClick={() => setEligiendo(true)}>
-            <BookImage aria-hidden />
-            Del catálogo
-          </Button>
+          {hayCatalogo && (
+            <Button type="button" variant="secondary" className={ESTILO_BOTON_FOTO} onClick={() => setEligiendo(true)}>
+              <BookImage aria-hidden />
+              Del catálogo
+            </Button>
+          )}
         </BotonesFoto>
       )}
       {eligiendo && (
         <SelectorCatalogo
-          tipo={tipo}
-          onElegir={(ruta) => {
-            onCambiar({ foto: null, fotoCatalogo: ruta })
+          tipo={p.tipo}
+          onElegir={(f) => {
+            // La foto también dice de qué marca y modelo es.
+            const datos = llevaMarca(p.tipo)
+              ? { ...(f.marca && { marca: f.marca }), ...(f.modelo && { modelo: f.modelo }) }
+              : marcaModelo(f) && { modelo: marcaModelo(f) }
+            onCambiar({ foto: null, fotoCatalogo: f.foto_path, ...datos })
             setEligiendo(false)
           }}
           onCerrar={() => setEligiendo(false)}
@@ -64,7 +71,7 @@ function SelectorCatalogo({
   onCerrar,
 }: {
   tipo: string
-  onElegir: (ruta: string) => void
+  onElegir: (foto: FotoCatalogo) => void
   onCerrar: () => void
 }) {
   const catalogo = useCatalogoFotos()
@@ -93,7 +100,7 @@ function SelectorCatalogo({
                 <button
                   type="button"
                   className="w-full space-y-2 rounded-lg border bg-card p-2 text-left outline-none hover:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  onClick={() => onElegir(f.foto_path)}
+                  onClick={() => onElegir(f)}
                 >
                   <Miniatura ruta={f.foto_path} alt="" className="aspect-square w-full" />
                   <span className="block text-sm font-medium break-words">{f.nombre}</span>

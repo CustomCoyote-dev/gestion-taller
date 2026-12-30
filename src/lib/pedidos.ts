@@ -13,6 +13,7 @@ import type {
   MetodoPago,
   OrigenMercancia,
   Prioridad,
+  Revision,
   Rol,
   Servicio,
   PartidaPedido,
@@ -36,6 +37,16 @@ export const TIPOS_PRODUCTO = [
 export type TipoProducto = (typeof TIPOS_PRODUCTO)[number]
 
 export const llevaMarca = (tipo: string) => tipo === 'Gorra'
+
+/** Como se lee en pantalla y en las hojas. */
+export const marcaModelo = (p: { marca?: string | null; modelo?: string | null }) =>
+  [p.marca?.trim(), p.modelo?.trim()].filter(Boolean).join(' ')
+
+/** La marca solo cuenta en las gorras: al cambiar de tipo se conserva por si se regresa. */
+export const marcaDe = (p: { tipo: string; marca: string | null; modelo: string }) => ({
+  marca: llevaMarca(p.tipo) ? p.marca : null,
+  modelo: p.modelo,
+})
 
 /** A lo rígido no se le cose nada. */
 export const admiteEtiqueta = (tipo: string) => !['Termo', 'Llavero', 'Destapador'].includes(tipo)
@@ -187,12 +198,15 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   descripcion: string
   /** Solo gorras. `null`: falta elegirla; vacía: sin marca. */
   marca: string | null
+  modelo: string
   foto: File | null
   /** Ruta de una foto del catálogo. Excluye a `foto`. */
   fotoCatalogo: string | null
   origen: OrigenMercancia
   /** `null`: se usa el sugerido. */
   estadoPiezas: EstadoPiezas | null
+  /** Solo la pide un admin. */
+  revision: Revision | null
   /** Qué falta por llegar, si se recibió parcial. */
   faltante: string
   precios: PreciosBorrador
@@ -245,10 +259,12 @@ export function partidaNueva(): PartidaBorrador {
     servicio: 'bordado',
     descripcion: '',
     marca: null,
+    modelo: '',
     foto: null,
     fotoCatalogo: null,
     origen: 'inventario_propio',
     estadoPiezas: null,
+    revision: null,
     faltante: '',
     modo: 'colores',
     filas: [filaNueva()],
