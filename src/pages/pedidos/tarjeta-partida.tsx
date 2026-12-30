@@ -227,7 +227,7 @@ function Ubicacion({
             )}
           </p>
         ) : (
-          llevaDiseno && <p className="font-medium text-red-800">Sin diseño todavía</p>
+          llevaDiseno && <p className="font-medium text-red-800">{u.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño todavía'}</p>
         )}
         {u.instrucciones_especificas && (
           <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>

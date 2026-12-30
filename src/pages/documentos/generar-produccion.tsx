@@ -182,7 +182,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
               ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),
             soloEn: textoSoloEn(p, u.colores),
               instrucciones: u.instrucciones_especificas,
-              diseno: diseno?.nombre_diseno ?? null,
+              diseno: diseno?.nombre_diseno ?? (u.diseno_por_enviar ? 'El cliente aún no lo envía' : null),
               imagen: await imagen(v?.vista_previa_path ?? diseno?.imagen_referencia_path),
               archivo:
                 diseno && v?.archivo_produccion_path

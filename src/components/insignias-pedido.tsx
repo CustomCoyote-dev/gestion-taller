@@ -105,7 +105,9 @@ type Pendiente = { estado_arte: EstadoArte; estado_piezas: EstadoPiezas; nombres
 /** Lo que falta, en rojo. Si no falta nada, no ocupa lugar. */
 export function InsigniasPendientes({ partidas }: { partidas: Pendiente[] }) {
   const pendientes = [
-    partidas.some((p) => p.estado_arte !== 'listo') && 'Falta diseño',
+    partidas.some((p) => p.estado_arte === 'pendiente')
+      ? 'Falta diseño'
+      : partidas.some((p) => p.estado_arte !== 'listo') && 'Falta archivo del diseño',
     partidas.some((p) => p.estado_piezas !== 'completo_en_taller') && 'Faltan piezas',
     partidas.some((p) => p.nombres_esperados !== null) && 'Faltan nombres',
   ].filter((x) => x !== false)
@@ -121,10 +123,15 @@ export function InsigniasPendientes({ partidas }: { partidas: Pendiente[] }) {
   )
 }
 
+/** “Falta diseño” ya dice de qué se trata. */
+export function InsigniaDiseno({ estado }: { estado: EstadoArte }) {
+  return <InsigniaLuz luz={luzArte(estado)} texto={estado === 'pendiente' ? ETIQUETA_ARTE[estado] : `Diseño: ${ETIQUETA_ARTE[estado]}`} />
+}
+
 export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: EstadoPiezas }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <InsigniaLuz luz={luzArte(arte)} texto={`Diseño: ${ETIQUETA_ARTE[arte]}`} />
+      <InsigniaDiseno estado={arte} />
       <InsigniaLuz luz={luzPiezas(piezas)} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
     </div>
   )

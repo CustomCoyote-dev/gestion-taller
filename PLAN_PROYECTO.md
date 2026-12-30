@@ -54,7 +54,8 @@
 - [x] **Diagramas estilo tech-pack** (`1e021b0`) — *pendiente de revisión*
 - [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`024`) — *pendiente de revisión*
 - [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`025`) — *pendiente de revisión*
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`025`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`026`) — *pendiente de revisión*
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`026`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -414,3 +415,15 @@
   1. Taller confirma que la muestra se aprobó; Tienda solo ve el estado.
   2. El servicio viene sugerido según el producto y se puede cambiar.
   3. El modelo es opcional.
+
+### Entrega del Ajuste 2Z.1: estado del diseño automático (Claude, 2026-12-30) — PENDIENTE DE REVISIÓN
+
+* **Migración `026_estado_del_diseno_automatico.sql`,** aplicada directo en `taller-pruebas` (sin `supabase db push`). No cambió ningún pedido abierto.
+* **Estado del diseño:** ya no se elige al levantar el pedido. `Falta diseño`, `Pendiente de revisión` o `Listo`, según lo elegido en cada ubicación. Con varias ubicaciones manda la más atrasada. Después de guardar, la base lo mantiene al día.
+* **Botones:** `Elegir de la bóveda` (con `Nuevo diseño` dentro) y `El cliente aún no lo envía`. La marca se ve en el pedido, en la guía del taller y en la hoja de producción, y se quita sola al asignar el diseño.
+* **Verificado:** `npm run build` sin errores; 19 pruebas de base en transacción revertida, antes y después de aplicar; Chromium a 360 px como Administrador y a 1280 px como Tienda, más la guía como Taller, sin consultas prohibidas ni errores de consola.
+* **Sin probar:** celulares reales y la app instalada.
+* **Decisiones por validar:**
+  1. Marcar `El cliente aún no lo envía` es opcional: sin diseño y sin marcarlo también se puede seguir.
+  2. Un diseño con versión vigente pero sin archivo de producción cuenta como `Pendiente de revisión`.
+  3. En el detalle del pedido, Administrador conserva la lista para corregir el estado a mano.

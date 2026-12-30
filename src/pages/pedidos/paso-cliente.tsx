@@ -53,7 +53,6 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
         entrega: entregaNueva(),
         partidas: b.partidas.map((p) => ({
           ...p,
-          estadoArte: null,
           ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })),
         })),
       }),

@@ -69,9 +69,9 @@ export const ETIQUETA_ESTADO: Record<EstadoGeneral, string> = {
 }
 
 export const ETIQUETA_ARTE: Record<EstadoArte, string> = {
-  pendiente: 'Pendiente',
+  pendiente: 'Falta diseño',
   en_ponchador: 'En ponchador',
-  por_revisar: 'Por revisar',
+  por_revisar: 'Pendiente de revisión',
   listo: 'Listo',
 }
 

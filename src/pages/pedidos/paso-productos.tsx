@@ -64,7 +64,7 @@ export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico
         // Un diseño de bordado no sirve para láser, ni al revés.
         return nueva.servicio === p.servicio
           ? nueva
-          : { ...nueva, estadoArte: null, ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })) }
+          : { ...nueva, ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })) }
       }),
     })
   }

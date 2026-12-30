@@ -327,6 +327,8 @@ export type UbicacionPartida = {
   diseno_id: string | null
   /** Vigente al levantar el pedido; la base la mantiene acorde con `diseno_id`. */
   version_diseno_id: string | null
+  /** El cliente todavía no lo manda. La base lo quita al asignar un diseño. */
+  diseno_por_enviar: boolean
   ancho_solicitado: number | null
   alto_solicitado: number | null
   unidad_medida: UnidadMedida | null

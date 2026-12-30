@@ -106,7 +106,7 @@ export function TarjetaTarea({
               alt={`Diseño ${diseno?.nombre_diseno ?? ''}`}
               className={cn('w-full', tarea.hecha ? 'h-24' : 'h-48 lg:h-56')}
             />
-            <p className="break-words">{diseno?.nombre_diseno ?? 'Sin diseño'}</p>
+            <p className="break-words">{diseno?.nombre_diseno ?? (u?.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño')}</p>
             {(medidas || puntadas) && <p className="font-semibold">{[medidas, puntadas].filter(Boolean).join(' · ')}</p>}
             {diseno && vigente && ruta ? (
               <BotonDescargar

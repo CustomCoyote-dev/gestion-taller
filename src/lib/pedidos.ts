@@ -168,6 +168,8 @@ export type UbicacionBorrador = {
   tipo: TipoUbicacion
   ubicacion: string
   disenoId: string
+  /** El cliente todavía no lo manda. */
+  porEnviar?: boolean
   ancho: string
   alto: string
   unidad: UnidadMedida
@@ -210,8 +212,6 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   /** Qué falta por llegar, si se recibió parcial. */
   faltante: string
   precios: PreciosBorrador
-  /** `null`: se usa el sugerido. */
-  estadoArte: EstadoArte | null
   ubicaciones: UbicacionBorrador[]
 }
 
@@ -274,7 +274,6 @@ export function partidaNueva(): PartidaBorrador {
     listaPendiente: false,
     nombresEsperados: '',
     precios: { prenda: '', bordados: {}, nombre: '', ponchado: '' },
-    estadoArte: null,
     ubicaciones: [ubicacionNueva()],
   }
 }
@@ -364,7 +363,7 @@ const conPrimerNombre = (p: ConNombres) => ({
 
 export function cambiarTipoUbicacion(p: ConNombres, id: string, tipo: TipoUbicacion): Partial<ConNombres> {
   return {
-    ubicaciones: p.ubicaciones.map((u) => (u.id === id ? { ...u, tipo, disenoId: '' } : u)),
+    ubicaciones: p.ubicaciones.map((u) => (u.id === id ? { ...u, tipo, disenoId: '', porEnviar: false } : u)),
     ...(tipo === 'nombres' && conPrimerNombre(p)),
   }
 }
@@ -521,16 +520,12 @@ export function textoVigente(vigente: { numero_version: number; archivo_producci
     : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
 }
 
-export function arteSugerido(p: PartidaBorrador, disenos: DisenoConDetalle[]): EstadoArte {
-  // Los nombres y las etiquetas no llevan archivo.
-  const completo =
-    p.ubicaciones.length > 0 &&
-    p.ubicaciones.every((u) => u.tipo !== 'diseno' || versionVigente(disenos, u.disenoId)?.archivo_produccion_path)
-  return completo ? 'listo' : 'pendiente'
-}
-
+/** Sale solo de los diseños elegidos. Misma regla que `arte_de_partida` en la base. */
 export function estadoArteDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): EstadoArte {
-  return p.estadoArte ?? arteSugerido(p, disenos)
+  // Los nombres y las etiquetas no llevan archivo.
+  const conDiseno = p.ubicaciones.filter((u) => u.tipo === 'diseno')
+  if (conDiseno.some((u) => !u.disenoId)) return 'pendiente'
+  return conDiseno.every((u) => versionVigente(disenos, u.disenoId)?.archivo_produccion_path) ? 'listo' : 'por_revisar'
 }
 
 // --- Fechas -------------------------------------------------------------------------

@@ -91,6 +91,7 @@ export function filasUbicacion(p: PartidaBorrador, ids: Map<string, string>, dis
       ubicacion: u.ubicacion.trim(),
       diseno_id: u.disenoId || null,
       version_diseno_id: version?.id ?? null,
+      diseno_por_enviar: u.tipo === 'diseno' && !u.disenoId && u.porEnviar === true,
       ancho_solicitado: u.ancho ? aNumero(u.ancho) : null,
       alto_solicitado: u.alto ? aNumero(u.alto) : null,
       unidad_medida: u.unidad,

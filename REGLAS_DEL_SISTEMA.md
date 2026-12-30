@@ -179,7 +179,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `cantidad_total_piezas` (INT NOT NULL DEFAULT 0)
 * `lista_personalizacion` (JSONB — lista estructurada de nombres/textos individuales)
 * **Carril A — Semáforo de Arte:**
-  * `estado_arte` (TEXT NOT NULL DEFAULT `'pendiente'` CHECK: `pendiente` | `en_ponchador` | `por_revisar` | `listo`)
+  * `estado_arte` (TEXT NOT NULL DEFAULT `'pendiente'` CHECK: `pendiente` = *Falta diseño* | `en_ponchador` | `por_revisar` = *Pendiente de revisión* | `listo`). Sale solo de los diseños elegidos; al levantar el pedido nadie lo elige
 * **Carril B — Semáforo de Piezas/Material:**
   * `origen_mercancia` (TEXT NOT NULL CHECK: `inventario_propio` | `compra_proveedor` | `trae_cliente`)
   * `estado_piezas` (TEXT NOT NULL DEFAULT `'por_pedir'` CHECK: `por_pedir` | `pedido_en_camino` | `esperando_cliente` | `recibido_parcial` | `completo_en_taller`)
@@ -206,6 +206,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `tipo` (TEXT CHECK: `diseno` | `nombres` | `etiqueta`)
 * `diseno_id` (UUID, FK → `disenos_boveda.id` — diseño elegido, aunque aún no tenga versión de producción; del cliente del pedido o del taller)
 * `version_diseno_id` (UUID, FK → `versiones_diseno.id` — versión vigente al levantar el pedido, si existía)
+* `diseno_por_enviar` (BOOLEAN — el cliente aún no manda el diseño; se quita solo al asignar uno)
 * `ancho_solicitado` (NUMERIC), `alto_solicitado` (NUMERIC), `unidad_medida` (TEXT CHECK: `mm` | `cm` | `in`)
 * `instrucciones_especificas` (TEXT — rotación, distancia desde cuello)
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
@@ -240,7 +241,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 `Cancelado` solo aparece en el Historial. `control_calidad` se conserva por pedidos anteriores; ya no se usa.
 
 **Flujo automático (migración `022`):**
-* Un diseño se marca `listo` solo cuando todas las ubicaciones de diseño del producto tienen versión vigente con archivo. Si se asigna uno sin archivo, regresa a `pendiente`.
+* El estado del diseño es automático: sin elegir alguno, `pendiente` (*Falta diseño*); elegidos pero sin archivo vigente, `por_revisar` (*Pendiente de revisión*); todos con archivo vigente, `listo`. *En ponchador* solo cambia a `listo`. Que falte el diseño no detiene el pedido.
+* Administrador puede corregirlo a mano en el detalle. Un `listo` puesto a mano se conserva hasta que cambie el diseño.
 * Si se reabre un producto terminado de un pedido *Listo*, el pedido regresa a *En trabajo*.
 * Cambiar una fecha ya puesta, con el pedido *En trabajo* o *Listo*, sube `version_orden`.
 

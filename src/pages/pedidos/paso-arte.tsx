@@ -1,18 +1,16 @@
-import { ImagePlus, Images, X } from 'lucide-react'
+import { Check, Clock, ImagePlus, Images, X } from 'lucide-react'
 import { useState } from 'react'
-import { Campo } from '@/components/campo'
 import { DiagramaInteractivo } from '@/components/diagrama-producto'
 import { DisenosParaPedido, sirveParaPedido } from '@/components/disenos-para-pedido'
 import { imagenDe } from '@/components/galeria-disenos'
+import { InsigniaDiseno } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
-import { ETIQUETA_ARTE, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
-  arteSugerido,
   cambiarTipoUbicacion,
   estadoArteDe,
   estadoPiezasDe,
@@ -34,7 +32,6 @@ import {
 } from '@/pages/pedidos/campos-ubicacion'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
-import type { EstadoArte } from '@/types/database'
 
 export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: boolean }) {
   const disenos = useDisenos()
@@ -58,8 +55,6 @@ export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: bo
   function cambiarUbicacion(p: PartidaBorrador, id: string, cambios: Partial<UbicacionBorrador>) {
     cambiarPartida(p.id, {
       ubicaciones: p.ubicaciones.map((u) => (u.id === id ? { ...u, ...cambios } : u)),
-      // Otro diseño puede cambiar la sugerencia del semáforo.
-      ...(cambios.disenoId !== undefined && { estadoArte: null }),
     })
   }
 
@@ -102,7 +97,7 @@ export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: bo
                 onQuitar={
                   p.ubicaciones.length > 1
                     ? () =>
-                        cambiarPartida(p.id, { ubicaciones: p.ubicaciones.filter((x) => x.id !== u.id), estadoArte: null })
+                        cambiarPartida(p.id, { ubicaciones: p.ubicaciones.filter((x) => x.id !== u.id) })
                     : undefined
                 }
               />
@@ -111,36 +106,12 @@ export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: bo
             <BotonAgregarUbicacion
               onAgregar={() => {
                 const nueva = ubicacionNueva()
-                cambiarPartida(p.id, { ubicaciones: [...p.ubicaciones, nueva], estadoArte: null })
+                cambiarPartida(p.id, { ubicaciones: [...p.ubicaciones, nueva] })
                 activar(p.id, nueva.id)
               }}
             />
 
-            <Campo
-              etiqueta="Estado del diseño"
-              ayuda={
-                arteSugerido(p, disenos.data) === 'listo'
-                  ? p.ubicaciones.every((u) => u.tipo !== 'diseno')
-                    ? 'Se sugiere “Listo”: no lleva ningún diseño que preparar.'
-                    : 'Se sugiere “Listo”: todos los diseños tienen versión vigente con archivo de producción.'
-                  : 'Se sugiere “Pendiente”: falta algún diseño con versión vigente y archivo de producción.'
-              }
-            >
-              {(a) => (
-                <NativeSelect
-                  {...a}
-                  className="h-11"
-                  value={estadoArteDe(p, disenos.data)}
-                  onChange={(e) => cambiarPartida(p.id, { estadoArte: e.target.value as EstadoArte })}
-                >
-                  {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
-                    <NativeSelectOption key={valor} value={valor}>
-                      {texto}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              )}
-            </Campo>
+            <EstadoDiseno partida={p} disenos={disenos.data} />
           </Card>
         )
       })}
@@ -150,11 +121,33 @@ export function PasoArte({ b, cambiar, unico = false }: PropsPaso & { unico?: bo
           diseno={null}
           clienteInicial={b.cliente.id}
           servicioInicial={nuevoPara.partida.servicio}
-          onCreado={(disenoId) => cambiarUbicacion(nuevoPara.partida, nuevoPara.ubicacionId, { disenoId })}
+          onCreado={(disenoId) => cambiarUbicacion(nuevoPara.partida, nuevoPara.ubicacionId, { disenoId, porEnviar: false })}
           onCerrar={() => setNuevoPara(null)}
         />
       )}
     </>
+  )
+}
+
+/** No se elige: sale de los diseños. Que falte uno no detiene el pedido. */
+function EstadoDiseno({ partida: p, disenos }: { partida: PartidaBorrador; disenos: DisenoConDetalle[] }) {
+  const estado = estadoArteDe(p, disenos)
+  const sinElegir = p.ubicaciones.filter((u) => u.tipo === 'diseno' && !u.disenoId)
+  const ayuda =
+    estado === 'pendiente'
+      ? sinElegir.every((u) => u.porEnviar)
+        ? 'El cliente aún no lo envía. Puedes seguir y agregarlo después desde el pedido.'
+        : 'Puedes seguir y agregarlo después desde el pedido.'
+      : estado === 'por_revisar'
+        ? 'Falta subir su archivo a la bóveda. Al subirlo, pasa a “Listo” solo.'
+        : p.ubicaciones.some((u) => u.tipo === 'diseno')
+          ? 'Tiene su archivo vigente en la bóveda.'
+          : 'No lleva ningún diseño que preparar.'
+  return (
+    <div role="status" aria-label="Estado del diseño" className="space-y-2">
+      <InsigniaDiseno estado={estado} />
+      <p className="text-sm text-muted-foreground">{ayuda}</p>
+    </div>
   )
 }
 
@@ -204,7 +197,7 @@ function EditorUbicacion({
         valor={u.tipo}
         producto={partida.tipo}
         hayNombres={!!ubicacionNombres(partida.ubicaciones)}
-        onCambiar={(tipo) => onPartida({ ...cambiarTipoUbicacion(partida, u.id, tipo), estadoArte: null })}
+        onCambiar={(tipo) => onPartida(cambiarTipoUbicacion(partida, u.id, tipo))}
       />
 
       {u.tipo === 'diseno' && (
@@ -223,41 +216,60 @@ function EditorUbicacion({
               </div>
             </div>
           )}
-          {!u.disenoId && (
-            <p className="text-sm text-muted-foreground">
-              {disenos.length === 0
-                ? `Este cliente no tiene diseños de ${ETIQUETA_SERVICIO[partida.servicio].toLowerCase()}. Puedes crear uno o dejarlo pendiente.`
-                : 'Sin diseño todavía. Puedes dejarlo pendiente si el cliente aún no lo entrega.'}
-            </p>
-          )}
           <div className="flex flex-wrap gap-2">
-            {disenos.length > 0 && (
-              <Button variant="outline" className="h-11" aria-expanded={eligiendo} onClick={() => setEligiendo(!eligiendo)}>
-                <Images aria-hidden />
-                {eligiendo ? 'Cerrar bóveda' : diseno ? 'Cambiar diseño' : `Elegir de la bóveda (${disenos.length})`}
-              </Button>
-            )}
-            {u.disenoId && (
+            <Button variant="outline" className="h-11" aria-expanded={eligiendo} onClick={() => setEligiendo(!eligiendo)}>
+              <Images aria-hidden />
+              {eligiendo ? 'Cerrar bóveda' : u.disenoId ? 'Cambiar diseño' : 'Elegir de la bóveda'}
+            </Button>
+            {u.disenoId ? (
               <Button variant="ghost" className="h-11" onClick={() => onCambiar({ disenoId: '' })}>
                 <X aria-hidden />
                 Quitar
               </Button>
+            ) : (
+              <Button
+                variant={u.porEnviar ? 'default' : 'outline'}
+                aria-pressed={u.porEnviar === true}
+                className="h-11"
+                onClick={() => {
+                  onCambiar({ porEnviar: !u.porEnviar })
+                  setEligiendo(false)
+                }}
+              >
+                {u.porEnviar ? <Check aria-hidden /> : <Clock aria-hidden />}
+                El cliente aún no lo envía
+              </Button>
             )}
-            <Button variant="outline" className="h-11" onClick={onNuevoDiseno}>
-              <ImagePlus aria-hidden />
-              Nuevo diseño
-            </Button>
           </div>
           {eligiendo && (
-            <DisenosParaPedido
-              disenos={disenos}
-              clienteId={clienteId}
-              elegido={u.disenoId}
-              onElegir={(disenoId) => {
-                onCambiar({ disenoId })
-                setEligiendo(false)
-              }}
-            />
+            <div className="space-y-3">
+              <Button
+                variant="secondary"
+                className="h-11"
+                onClick={() => {
+                  setEligiendo(false)
+                  onNuevoDiseno()
+                }}
+              >
+                <ImagePlus aria-hidden />
+                Nuevo diseño
+              </Button>
+              {disenos.length > 0 ? (
+                <DisenosParaPedido
+                  disenos={disenos}
+                  clienteId={clienteId}
+                  elegido={u.disenoId}
+                  onElegir={(disenoId) => {
+                    onCambiar({ disenoId, porEnviar: false })
+                    setEligiendo(false)
+                  }}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Este cliente no tiene diseños de {ETIQUETA_SERVICIO[partida.servicio].toLowerCase()} en la bóveda.
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}
