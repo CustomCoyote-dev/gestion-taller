@@ -78,6 +78,18 @@ export function useDisenos() {
   })
 }
 
+/** Los que detienen un pedido aprobado, en el orden en que urgen. Taller no lee esos pedidos: solo sabe cuáles son. */
+export function usePorPonchar() {
+  return useQuery({
+    queryKey: ['disenos', 'por-ponchar'],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('disenos_por_ponchar').abortSignal(signal)
+      if (error) throw error
+      return data
+    },
+  })
+}
+
 /** Un solo diseño, para abrirlo desde un pedido. `null` si se eliminó. */
 export function useDiseno(id: string) {
   return useQuery({

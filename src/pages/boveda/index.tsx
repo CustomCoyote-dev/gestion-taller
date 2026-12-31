@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
 import { useClientesDeBoveda } from '@/hooks/use-clientes'
-import { useDisenos, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { useDisenos, usePorPonchar, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { clienteEnLinea, contactoCliente, nombreCliente } from '@/lib/clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
@@ -36,6 +36,7 @@ export default function PaginaBoveda() {
   const refrescar = useRefrescarBoveda()
   const disenos = useDisenos()
   const clientes = useClientesDeBoveda()
+  const porPonchar = usePorPonchar()
   const [parametros, setParametros] = useSearchParams()
   const clienteId = parametros.get('cliente') ?? ''
   const enCarpeta = clienteId !== ''
@@ -79,6 +80,9 @@ export default function PaginaBoveda() {
 
   // El que lleva más tiempo esperando, primero.
   const sinPonchado = todos.filter(faltaPonchado).sort((a, b) => a.creado_en.localeCompare(b.creado_en))
+
+  const esperados = (porPonchar.data ?? []).flatMap((x) => sinPonchado.find((d) => d.id === x.diseno_id) ?? [])
+  const urgentes = new Set(porPonchar.data?.filter((x) => x.urgente).map((x) => x.diseno_id))
 
   // Siempre a la vista, aunque esté vacía: es donde se guardan los diseños propios.
   const taller = clientes.data?.find((c) => c.es_taller)
@@ -128,10 +132,29 @@ export default function PaginaBoveda() {
       </div>
     )
   } else if (enPonchado) {
-    const encontrados = sinPonchado.filter(coincide)
+    const grupos = [
+      { titulo: 'Los espera un pedido', disenos: esperados.filter(coincide) },
+      {
+        // Sin saber cuáles espera un pedido, no se afirma que estos no.
+        titulo: porPonchar.data ? 'Sin pedido aprobado' : 'Diseños',
+        disenos: sinPonchado.filter((d) => coincide(d) && !esperados.includes(d)),
+      },
+    ].filter((g) => g.disenos.length > 0)
     lista =
-      encontrados.length > 0 ? (
-        <GaleriaDisenos conServicio buscador={false} disenos={encontrados} onElegir={setDetalleId} />
+      grupos.length > 0 ? (
+        <div className="space-y-6">
+          {porPonchar.isError && !porPonchar.data && (
+            <ListaError error={porPonchar.error} reintentar={() => void porPonchar.refetch()} />
+          )}
+          {grupos.map((g) => (
+            <section key={g.titulo} aria-label={g.titulo} className="space-y-3">
+              <h2 className="font-semibold">
+                {g.titulo} ({g.disenos.length})
+              </h2>
+              <GaleriaDisenos conServicio buscador={false} disenos={g.disenos} urgentes={urgentes} onElegir={setDetalleId} />
+            </section>
+          ))}
+        </div>
       ) : (
         <PantallaMensaje
           icono={buscado ? SearchX : CircleCheck}
@@ -191,7 +214,14 @@ export default function PaginaBoveda() {
             to="/boveda?ver=ponchado"
             className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-4 py-2 font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <span className="flex-1">Falta ponchado: {plural(sinPonchado.length, 'diseño')}</span>
+            <span className="flex-1">
+              Falta ponchado: {plural(sinPonchado.length, 'diseño')}
+              {esperados.length > 0 && (
+                <span className="block text-sm font-normal text-red-800">
+                  {esperados.length === 1 ? '1 lo espera un pedido' : `${esperados.length} los espera un pedido`}
+                </span>
+              )}
+            </span>
             <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           </Link>
         )}

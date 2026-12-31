@@ -635,6 +635,8 @@ export type Database = {
       /** Renombra un tag en todos sus diseños; sin `p_nuevo` lo quita. Devuelve cuántos cambiaron. */
       cambiar_tag: { Args: { p_tag: string; p_nuevo?: string }; Returns: number }
       /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
+      /** Diseños sin archivo que espera un pedido aprobado, en el orden en que urgen. Sin datos del pedido. */
+      disenos_por_ponchar: { Args: Record<string, never>; Returns: { diseno_id: string; urgente: boolean }[] }
       clientes_de_boveda: {
         Args: never
         Returns: { id: string; nombre_contacto: string | null; nombre_empresa: string | null; es_taller: boolean }[]

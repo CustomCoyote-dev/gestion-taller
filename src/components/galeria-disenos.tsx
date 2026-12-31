@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
+import { InsigniaUrgente } from '@/components/insignias-pedido'
 import { Miniatura } from '@/components/miniatura'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { Input } from '@/components/ui/input'
@@ -28,6 +29,7 @@ export function GaleriaDisenos({
   deshabilitada = false,
   conCliente = false,
   conServicio = false,
+  urgentes,
   onElegir,
 }: {
   disenos: DisenoConDetalle[]
@@ -39,6 +41,8 @@ export function GaleriaDisenos({
   conCliente?: boolean
   /** Bordado o láser: dice qué archivo hay que hacer. */
   conServicio?: boolean
+  /** Ids que llevan la insignia Urgente. */
+  urgentes?: ReadonlySet<string>
   onElegir: (id: string) => void
 }) {
   const [busqueda, setBusqueda] = useState('')
@@ -83,6 +87,7 @@ export function GaleriaDisenos({
                     <span className="block font-normal text-muted-foreground">{ETIQUETA_SERVICIO[d.tipo_servicio]}</span>
                   )}
                 </span>
+                {urgentes?.has(d.id) && <InsigniaUrgente pedido={{ prioridad: 'urgente' }} />}
                 {activo && (
                   <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <Check className="size-4" aria-hidden />
