@@ -502,4 +502,5 @@
 * **Sin diseño:** se elige `Nombres` o `Etiqueta`, o `El cliente aún no lo envía`, en cada ubicación.
 * **Borrador `version: 3`:** los anteriores se convierten sin perder lo capturado; un diseño que no se había colocado queda a un toque.
 * **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador y Tienda, 56 comprobaciones en cada una de las 4 combinaciones, revisando lo guardado en la base; Taller sin consultas prohibidas; datos temporales borrados.
+* **Interruptor `Urgente` (`casilla.tsx`):** pedido por Nelson; en pantallas con poco contraste no se sabía si estaba encendido. Apagado: fondo blanco, contorno y círculo oscuros, `Urgente: No`. Encendido: relleno azul, círculo blanco con palomita, recuadro marcado y `Urgente: Sí`. Las casillas normales no cambian. Probado el componente solo: toque, teclado, 360 y 1280 px, y simulando poco contraste.
 * **Sin probar:** celulares reales y la app instalada.
