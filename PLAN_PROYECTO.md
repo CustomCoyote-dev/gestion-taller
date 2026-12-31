@@ -55,8 +55,8 @@
 - [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`4188f6b`, `024`, `crear-usuario` v3) — **APROBADO**
 - [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`d358703`, `025`) — **APROBADO**
 - [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`d4dca88`, `026`) — **APROBADO**
-- [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`027`) — *pendiente de revisión*
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`027`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`027`, `a20397b`) y candado del último administrador (`028`) — *pendiente de revisión*
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`028`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -442,6 +442,7 @@
 
 * **Migración `027_empresa_primero.sql`,** aplicada directo en `taller-pruebas` (sin `supabase db push`). `nombre_contacto` ya acepta `NULL` y el `CHECK` `clientes_empresa_o_contacto` exige al menos un nombre con texto. No cambió ningún cliente existente.
 * **Funciones de BD revisadas:** solo `clientes_de_boveda()` cambia, para ordenar por el nombre visible. `clientes_de_mis_partidas()` entrega las dos columnas por separado y no necesita ajuste. Ningún trigger ni texto de bitácora usa esos nombres.
+* **Migración `028_ultimo_administrador.sql`,** aplicada igual. La base rechaza dar de baja, cambiar de rol o borrar al último administrador activo, también con un cambio directo o con dos a la vez. 11 pruebas en transacción revertida, antes y después de aplicar, más una de espera entre dos sesiones.
 * **Usuarios:** `Dar de baja`, con confirmación, reemplaza a `Desactivar`. La persona sale de la lista y queda en `Mostrar dados de baja (n)`, al final, con `Reactivar`. No se borra nada de `auth.users` ni de `perfiles_usuarios`. Si se intenta crear una cuenta con el correo de alguien dado de baja, la app lo explica.
 * **Clientes:** el formulario pide `Empresa` y luego `Nombre de contacto (opcional)`; basta con uno. También en el alta rápida de Nuevo Pedido.
 * **Nombre visible:** `src/lib/clientes.ts` (nombre, contacto, orden y búsqueda) y el componente `NombreCliente`. Se usan en Clientes, buscador, resumen, Pedidos, detalle, Historial, Bóveda, Taller, entregas, WhatsApp y los dos PDF. El orden no distingue acentos.
@@ -454,6 +455,6 @@
 * **Sin probar:** celulares reales y la app instalada.
 * **Decisiones por validar:**
   1. No se agregó `ban_duration` ni se tocó `cambiar-acceso`: `activo = false` ya corta datos, archivos y funciones. La cuenta todavía puede autenticarse, pero solo ve el aviso.
-  2. Que quede siempre un administrador depende de que nadie pueda darse de baja a sí mismo en la pantalla. La base no lo impide: dos administradores que se den de baja uno al otro en el mismo instante, o una llamada directa a la API, sí podrían dejar cero. Un trigger lo cerraría.
+  2. Siempre queda un administrador activo: lo garantiza la base desde la `028` (autorizado por Nelson).
   3. El saludo de WhatsApp y `Quién recibe` usan el contacto si existe; si no, la empresa.
   4. En listas desplegables y otros textos de un renglón se lee `Empresa · Contacto`, para distinguir dos contactos de la misma empresa.
