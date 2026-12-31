@@ -94,6 +94,9 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   const falta = anticipoEnEspera(pedido)
   const faltas = faltasDe(pedido)
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
+  // Igual que `eliminar_pedido` en la base. Con abonos, Tienda ve la opción y por qué no puede.
+  const veEliminar = esAdmin || (yo.rol === 'tienda' && estado === 'cancelado')
+  const tieneAbonos = !esAdmin && (pedido.pedidos_financiero?.anticipo_pagado ?? 0) > 0
 
   const cancelar = useMutation({
     mutationFn: async () => {
@@ -114,12 +117,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
 
   const eliminar = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from('pedidos')
-        .update({ eliminado_en: new Date().toISOString() })
-        .eq('id', pedido.id)
-        .select('id')
-        .single()
+      const { error } = await supabase.rpc('eliminar_pedido', { p_pedido_id: pedido.id })
       if (error) throw error
     },
     onSuccess: () => {
@@ -144,7 +142,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
           </>
         }
         accion={
-          (puedeCancelar || esAdmin) && (
+          (puedeCancelar || veEliminar) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="-mr-3 size-12 shrink-0" aria-label="Más acciones">
@@ -163,16 +161,19 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
                     Cancelar pedido
                   </DropdownMenuItem>
                 )}
-                {esAdmin && (
+                {veEliminar && (
                   <DropdownMenuItem
                     variant="destructive"
                     className="min-h-12 text-base"
-                    disabled={eliminar.isPending}
+                    disabled={eliminar.isPending || tieneAbonos}
                     onSelect={() => setDialogo('eliminar')}
                   >
                     <Trash2 aria-hidden />
                     Eliminar pedido
                   </DropdownMenuItem>
+                )}
+                {veEliminar && tieneAbonos && (
+                  <p className="px-2 pb-2 text-sm text-muted-foreground">Tiene abonos: solo un administrador puede eliminarlo.</p>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>

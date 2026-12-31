@@ -565,6 +565,8 @@ export type Database = {
       }
       /** Mismos permisos. Borrado lógico; no deja el pedido sin productos. */
       quitar_producto: { Args: { p_partida_id: string }; Returns: undefined }
+      /** admin; tienda solo cancelados y sin abonos. Borrado lógico. */
+      eliminar_pedido: { Args: { p_pedido_id: string }; Returns: undefined }
       /** admin, encargado y tienda. Solo desde `listo_entrega`. */
       entregar_pedido: { Args: { p_pedido_id: string }; Returns: undefined }
       /** admin, encargado y operario. Por qué está en pausa; `null` si no lo está. */

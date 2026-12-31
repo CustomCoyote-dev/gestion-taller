@@ -578,3 +578,11 @@
 * **Sin probar:** guardado contra la base real, celulares reales, la app instalada, el rol Encargado de taller y la lista de solicitudes de cambio con datos.
 * **Por validar:** 1. Si falta anticipo hay un solo botón, `Guardar en espera de anticipo`: la base no deja confirmar y los dos harían lo mismo. 2. La bitácora ya escrita se muestra con los nombres nuevos, pero la base sigue escribiendo los anteriores; el mensaje de error de la `029` tampoco cambia. 3. `Reverso` y `Lateral` del termo no están en su dibujo: se escriben en `Otra ubicación…`.
 * **Queda para el Bloque B:** ficha en 3 pestañas, tablero de 3 columnas en PC, plegar ubicaciones en la guía, `Ya llegaron`, vista directa en `Ver como Taller` y franja del Laboratorio.
+
+### Ajuste: Tienda elimina pedidos cancelados sin abonos (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Pedido por Nelson:** al cancelar un cliente, el pedido no se podía eliminar. Solo podía el administrador; Tienda se quedaba con él en `Historial`, sin ninguna acción.
+* **Decidido por Nelson:** Tienda elimina los cancelados sin abonos. Con abonos, solo el administrador, porque eliminarlo esconde el pago.
+* **Migración `033_eliminar_pedido.sql`** (aplicada en `taller-pruebas` con `db query`, autorizada por Nelson; ensayada antes con reversa): `eliminar_pedido()` revisa rol, estado y abonos con el pedido bloqueado, hace el borrado lógico y lo anota en la bitácora con quién fue. Encargado y Taller no pueden. El administrador sigue pudiendo con cualquiera.
+* **Pantalla:** `Eliminar pedido` en el menú `⋯` del pedido cancelado. Si tiene abonos, Tienda la ve apagada y con el motivo.
+* **Verificado:** build sin errores; ensayo con 8 comprobaciones en la base y conteos iguales al terminar; Chromium a 360 y 1280 px con datos simulados, 590 comprobaciones junto con las del Bloque A. Sin probar el clic contra la base real ni en celular.

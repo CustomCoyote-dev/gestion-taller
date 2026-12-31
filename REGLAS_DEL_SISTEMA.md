@@ -51,6 +51,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Entregar un pedido que está *Listo para entregar* | Sí | Sí | Sí | No |
 | Ver los pedidos del taller y reportar avance | Sí | No | Sí | Todos los del taller |
 | Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
+| Eliminar un pedido (RPC `eliminar_pedido`, borrado lógico) | Sí | Solo cancelado y sin abonos | No | No |
 
 ---
 
@@ -58,7 +59,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 
 > **Convenciones globales:**
 > * Todas las tablas usan `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
-> * Las tablas principales (`clientes`, `disenos_boveda`, `pedidos`, `partidas_pedido`) incluyen `eliminado_en TIMESTAMPTZ NULL` para **borrado lógico** exclusivo de `admin`. Las consultas estándar filtran `eliminado_en IS NULL`.
+> * Las tablas principales (`clientes`, `disenos_boveda`, `pedidos`, `partidas_pedido`) incluyen `eliminado_en TIMESTAMPTZ NULL` para **borrado lógico** exclusivo de `admin` (excepción: Tienda elimina pedidos cancelados sin abonos con `eliminar_pedido`, migración `033`). Las consultas estándar filtran `eliminado_en IS NULL`.
 > * Todas las fechas/horas usan `TIMESTAMPTZ DEFAULT now()`.
 
 ### 3.1 `sucursales`
@@ -241,7 +242,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | **Listo para entregar** | `listo_entrega` | Solo: al terminar el último producto, si no hay cambios por revisar. |
 | **Entregado** | `entregado` | Con `Marcar entregado` (RPC `entregar_pedido`), que avisa si hay saldo pendiente. |
 
-`Cancelado` solo aparece en el Historial. `control_calidad` se conserva por pedidos anteriores; ya no se usa.
+`Cancelado` solo aparece en el Historial, desde donde se puede eliminar. `control_calidad` se conserva por pedidos anteriores; ya no se usa.
 
 **Flujo automático (migración `022`):**
 * El estado del diseño es automático: sin elegir alguno, `pendiente` (*Falta diseño*); elegidos pero sin archivo vigente, `por_revisar` (*Falta ponchado*, *Falta archivo de láser* o *Falta archivo de corte*, según el servicio); todos con archivo vigente, `listo`. *En ponchador* solo cambia a `listo`. Que falte el diseño no detiene el pedido.
