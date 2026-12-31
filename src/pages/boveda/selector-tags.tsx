@@ -1,14 +1,12 @@
 import { Plus, X } from 'lucide-react'
+import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { conTag } from '@/lib/tags'
 import { sinAcentos } from '@/lib/texto'
 
-/** Los que se ofrecen a la vez. Al escribir se buscan entre todos. */
-const MAX_SUGERIDOS = 12
-
-/** Tags del diseño: los elegidos, los que ya existen y uno nuevo. */
+/** Tags del diseño, en MAYÚSCULAS. Al tocar el campo se abren los que ya existen, para elegir o escribir uno nuevo. */
 export function SelectorTags({
   valor,
   texto,
@@ -23,9 +21,9 @@ export function SelectorTags({
   onCambiar: (tags: string[]) => void
   onTexto: (texto: string) => void
 }) {
-  const sugeridos = existentes
-    .filter((t) => !valor.includes(t) && sinAcentos(t).includes(sinAcentos(texto.trim())))
-    .slice(0, MAX_SUGERIDOS)
+  // Se queda abierta: cerrarla al salir del campo movería lo que se va a tocar.
+  const [abierta, setAbierta] = useState(false)
+  const sugeridos = existentes.filter((t) => !valor.includes(t) && sinAcentos(t).includes(sinAcentos(texto.trim())))
   function agregar(tag: string) {
     onCambiar(conTag(valor, tag, existentes))
     onTexto('')
@@ -41,7 +39,8 @@ export function SelectorTags({
               maxLength={40}
               autoComplete="off"
               placeholder="Escribe un tag"
-              className="h-11 min-w-0 flex-1"
+              className="h-11 min-w-0 flex-1 uppercase placeholder:normal-case"
+              onFocus={() => setAbierta(true)}
               value={texto}
               onChange={(e) => onTexto(e.target.value)}
               onKeyDown={(e) => {
@@ -76,8 +75,8 @@ export function SelectorTags({
           ))}
         </ul>
       )}
-      {sugeridos.length > 0 && (
-        <ul aria-label="Tags que ya existen" className="flex flex-wrap gap-2">
+      {abierta && sugeridos.length > 0 && (
+        <ul aria-label="Tags que ya existen" className="flex max-h-52 flex-wrap gap-2 overflow-y-auto rounded-md border p-2">
           {sugeridos.map((t) => (
             <li key={t} className="min-w-0 max-w-full">
               <Button

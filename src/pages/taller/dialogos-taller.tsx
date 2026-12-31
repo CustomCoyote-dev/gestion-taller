@@ -71,7 +71,7 @@ export function DialogoDanados({ trabajo: t, onCerrar }: { trabajo: Trabajo; onC
   )
 }
 
-const MOTIVOS = ['Faltan piezas', 'Falta hilo', 'Falta el archivo', 'Falla de la máquina', 'Duda para tienda']
+const MOTIVOS = ['Faltan piezas', 'Falta hilo o insumo', 'Duda de diseño o ubicación', 'Problema con máquina']
 
 export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; onCerrar: () => void }) {
   const avisar = usePendientePor(t.id)
@@ -88,14 +88,14 @@ export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; o
           <DialogDescription className="text-base">Tienda y el administrador reciben el aviso.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div role="group" aria-label="Motivos frecuentes" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Motivos frecuentes" className="grid grid-cols-2 gap-2">
             {MOTIVOS.map((m) => (
               <Button
                 key={m}
                 type="button"
                 variant="outline"
                 aria-pressed={motivo.startsWith(m)}
-                className="h-12"
+                className="h-auto min-h-14 text-base whitespace-normal"
                 disabled={avisar.isPending}
                 onClick={() => {
                   // Cambiar de motivo conserva el detalle que ya se escribió.
@@ -114,7 +114,7 @@ export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; o
                 {...a}
                 maxLength={500}
                 className="min-h-24 text-base md:text-base"
-                placeholder="Ejemplo: llegaron 28 de 30 gorras"
+                placeholder="Ejemplo: Faltan piezas: 2 gorras verdes"
                 value={motivo}
                 disabled={avisar.isPending}
                 onChange={(e) => setMotivo(e.target.value)}

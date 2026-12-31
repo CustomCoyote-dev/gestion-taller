@@ -148,7 +148,7 @@ export type DisenoBoveda = {
   nombre_diseno: string
   tipo_servicio: Servicio
   imagen_referencia_path: string | null
-  /** Para agrupar por tema. Se cambian en todos los diseños con la RPC `cambiar_tag`. */
+  /** Para agrupar por tema; la base los guarda en MAYÚSCULAS. Admin los cambia en todos con la RPC `cambiar_tag`. */
   tags: string[]
   creado_en: string
   eliminado_en: string | null
@@ -366,7 +366,7 @@ export type SolicitudCambio = {
 export type Notificacion = {
   id: string
   usuario_id: string
-  tipo: 'pendiente_por' | 'pedido_listo' | 'pedido_nuevo' | 'revision'
+  tipo: 'pendiente_por' | 'pedido_listo' | 'pedido_nuevo' | 'revision' | 'tag_nuevo'
   titulo: string
   mensaje: string
   enlace: string | null

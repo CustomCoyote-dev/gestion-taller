@@ -6,13 +6,21 @@ import { useMostrarMas } from '@/components/mostrar-mas'
 import { NombreCliente } from '@/components/nombre-cliente'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { porNombreCliente, type NombresCliente } from '@/lib/clientes'
+import type { Orden } from '@/pages/boveda/controles-boveda'
 import { plural } from '@/lib/texto'
 
 export type Carpeta = { clave: string; cliente: NombresCliente; a: string; disenos: DisenoConDetalle[]; primero?: boolean }
 
-/** El taller primero; las demás, por nombre. */
-export const ordenarCarpetas = (carpetas: Carpeta[]) =>
-  carpetas.sort((a, b) => Number(!!b.primero) - Number(!!a.primero) || porNombreCliente(a.cliente, b.cliente))
+/** El taller primero; las demás, por nombre o por la fecha de su diseño más nuevo o más antiguo. */
+export function ordenarCarpetas(carpetas: Carpeta[], orden: Orden, comparar: (a: DisenoConDetalle, b: DisenoConDetalle) => number) {
+  // El que la representa: el primero de los suyos en ese orden.
+  const primeros = new Map(carpetas.map((c) => [c.clave, [...c.disenos].sort(comparar)[0]]))
+  return carpetas.sort((a, b) => {
+    const fijo = Number(!!b.primero) - Number(!!a.primero)
+    const [da, db] = [primeros.get(a.clave), primeros.get(b.clave)]
+    return fijo || (orden !== 'nombre' && da && db ? comparar(da, db) : 0) || porNombreCliente(a.cliente, b.cliente)
+  })
+}
 
 /** Una por cliente, con la imagen de su diseño más nuevo. */
 export function Carpetas({ carpetas }: { carpetas: Carpeta[] }) {

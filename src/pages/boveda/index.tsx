@@ -15,24 +15,30 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
 import { useClientesDeBoveda } from '@/hooks/use-clientes'
 import { useDisenos, usePorPonchar, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { useRecordado } from '@/hooks/use-recordado'
 import { clienteEnLinea, contactoCliente, nombreCliente } from '@/lib/clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { tagsUsados } from '@/lib/tags'
 import { plural, sinAcentos } from '@/lib/texto'
 import { Carpetas, ordenarCarpetas, type Carpeta } from '@/pages/boveda/carpetas'
+import { CLAVES_ORDEN, ControlesBoveda, type Orden } from '@/pages/boveda/controles-boveda'
 import { DetalleDiseno } from '@/pages/boveda/detalle-diseno'
 import { DialogoTag } from '@/pages/boveda/dialogo-tag'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 
-const porNombre = (a: DisenoConDetalle, b: DisenoConDetalle) => a.nombre_diseno.localeCompare(b.nombre_diseno, 'es', { numeric: true })
+const COMPARAR: Record<Orden, (a: DisenoConDetalle, b: DisenoConDetalle) => number> = {
+  nombre: (a, b) => a.nombre_diseno.localeCompare(b.nombre_diseno, 'es', { numeric: true }),
+  recientes: (a, b) => b.creado_en.localeCompare(a.creado_en),
+  antiguos: (a, b) => a.creado_en.localeCompare(b.creado_en),
+}
 
 /** Una carpeta por cliente, y un buscador que también encuentra diseños por su nombre o tag. */
 export default function PaginaBoveda() {
   const { rol } = usePerfil()
   const esAdmin = rol === 'admin'
-  // El operario consulta y descarga: nada de crear, editar ni eliminar.
-  const soloConsulta = rol === 'operario'
+  // Taller crea diseños y sube versiones, pero no edita ni elimina el diseño.
+  const puedeEditar = rol !== 'operario'
   const refrescar = useRefrescarBoveda()
   const disenos = useDisenos()
   const clientes = useClientesDeBoveda()
@@ -41,6 +47,10 @@ export default function PaginaBoveda() {
   const clienteId = parametros.get('cliente') ?? ''
   const enCarpeta = clienteId !== ''
   const enPonchado = !enCarpeta && parametros.get('ver') === 'ponchado'
+  const tag = parametros.get('tag') ?? ''
+  // Desde el aviso de un tag nuevo.
+  const revisando = esAdmin && tag !== '' && parametros.has('revisar')
+  const [orden, setOrden] = useRecordado('boveda-orden', CLAVES_ORDEN, 'nombre')
   const [busqueda, setBusqueda] = useState('')
   const [editandoTag, setEditandoTag] = useState<string | null>(null)
   const [formulario, setFormulario] = useState<'nuevo' | DisenoConDetalle | null>(null)
@@ -64,6 +74,15 @@ export default function PaginaBoveda() {
     onError: (error) => toast.error(mensajeError(error)),
   })
 
+  /** Conserva la carpeta o la lista en la que se está. */
+  function filtrar(nuevo: string) {
+    const p = new URLSearchParams(parametros)
+    p.delete('revisar')
+    if (nuevo) p.set('tag', nuevo)
+    else p.delete('tag')
+    setParametros(p, { replace: true })
+  }
+
   // Al entrar o salir de una carpeta se empieza sin búsqueda.
   const lugar = enPonchado ? 'ponchado' : clienteId
   const [lugarVisto, setLugarVisto] = useState(lugar)
@@ -76,7 +95,8 @@ export default function PaginaBoveda() {
   const todos = disenos.data ?? []
   const tags = tagsUsados(todos)
   const deCarpeta = todos.filter((d) => !enCarpeta || d.cliente_id === clienteId)
-  const coincide = (d: DisenoConDetalle) => sinAcentos([d.nombre_diseno, ...d.tags].join(' ')).includes(buscado)
+  const coincide = (d: DisenoConDetalle) =>
+    (!tag || d.tags.includes(tag)) && sinAcentos([d.nombre_diseno, ...d.tags].join(' ')).includes(buscado)
 
   // El que lleva más tiempo esperando, primero.
   const sinPonchado = todos.filter(faltaPonchado).sort((a, b) => a.creado_en.localeCompare(b.creado_en))
@@ -86,7 +106,8 @@ export default function PaginaBoveda() {
 
   // Siempre a la vista, aunque esté vacía: es donde se guardan los diseños propios.
   const taller = clientes.data?.find((c) => c.es_taller)
-  const carpetas = enCarpeta
+  // Un tag junta diseños de varios clientes: se ven los diseños, no las carpetas.
+  const carpetas = enCarpeta || tag
     ? []
     : ordenarCarpetas(
         [...new Set([...(taller ? [taller.id] : []), ...todos.map((d) => d.cliente_id)])]
@@ -101,18 +122,21 @@ export default function PaginaBoveda() {
             }
           })
           .filter((c) => sinAcentos(clienteEnLinea(c.cliente)).includes(buscado)),
+        orden,
+        COMPARAR[orden],
       )
   // Fuera de una carpeta solo al buscar: quien busca puede no recordar de qué cliente era.
-  const visibles = enCarpeta || buscado ? deCarpeta.filter(coincide).sort(porNombre) : []
-  // Escribir un tag completo es la forma de corregirlo en todos sus diseños.
-  const tag = soloConsulta || enCarpeta ? undefined : tags.find((t) => sinAcentos(t) === buscado)
+  const visibles = enCarpeta || buscado || tag ? deCarpeta.filter(coincide).sort(COMPARAR[orden]) : []
+  // El que se está viendo, por filtro o por haberlo escrito completo, se puede cambiar en todos sus diseños.
+  const tagEditable = esAdmin && !enCarpeta ? tags.find((t) => (tag ? t === tag : sinAcentos(t) === buscado)) : undefined
+  const tagAbierto = editandoTag ?? (revisando ? tagEditable : undefined)
 
   const cliente = clientes.data?.find((c) => c.id === clienteId)
   const tituloCarpeta = cliente ? nombreCliente(cliente) : clientes.isPending ? 'Cargando…' : 'Cliente no disponible'
   // Se toma de la lista (no una copia) para que refleje cada cambio.
   const detalle = disenos.data?.find((d) => d.id === detalleId)
 
-  const botonNuevo = !soloConsulta && (
+  const botonNuevo = (
     <Button className="h-11" aria-label="Nuevo diseño" onClick={() => setFormulario('nuevo')}>
       <ImagePlus aria-hidden />
       {/* En celular, el nombre de la carpeta necesita ese espacio. */}
@@ -120,8 +144,16 @@ export default function PaginaBoveda() {
     </Button>
   )
 
+  const tagSinUso = tag !== '' && !tags.includes(tag)
+  const hayFiltro = buscado !== '' || tag !== ''
+  function quitarFiltros() {
+    setBusqueda('')
+    if (tag) filtrar('')
+  }
+
   let lista
-  if (disenos.data === undefined) {
+  // Al llegar desde un aviso, lo guardado puede ser de antes de que existiera el tag.
+  if (disenos.data === undefined || (tagSinUso && disenos.isFetching)) {
     lista = disenos.isError ? (
       <ListaError error={disenos.error} reintentar={() => void disenos.refetch()} />
     ) : (
@@ -157,17 +189,17 @@ export default function PaginaBoveda() {
         </div>
       ) : (
         <PantallaMensaje
-          icono={buscado ? SearchX : CircleCheck}
-          titulo={buscado ? 'Nada coincide' : 'No falta ningún ponchado'}
+          icono={hayFiltro ? SearchX : CircleCheck}
+          titulo={hayFiltro ? 'Nada coincide' : 'No falta ningún ponchado'}
           acciones={
-            buscado && (
-              <Button variant="outline" className="h-12 px-6" onClick={() => setBusqueda('')}>
-                Quitar búsqueda
+            hayFiltro && (
+              <Button variant="outline" className="h-12 px-6" onClick={quitarFiltros}>
+                {tag ? 'Quitar filtro' : 'Quitar búsqueda'}
               </Button>
             )
           }
         >
-          {buscado ? 'Prueba con otro diseño o tag.' : 'Todos los diseños tienen su archivo de producción.'}
+          {hayFiltro ? 'Prueba con otro diseño o tag.' : 'Todos los diseños tienen su archivo de producción.'}
         </PantallaMensaje>
       )
   } else if (disenos.data.length === 0 || (cliente && deCarpeta.length === 0)) {
@@ -183,25 +215,27 @@ export default function PaginaBoveda() {
         }
         acciones={botonNuevo}
       >
-        {soloConsulta ? 'Tienda o un administrador suben los logos.' : cliente?.es_taller ? 'Los que guardes aquí se podrán usar en el pedido de cualquier cliente.' : 'Guarda un logo para tener sus versiones siempre a la mano.'}
+        {cliente?.es_taller
+          ? 'Los que guardes aquí se podrán usar en el pedido de cualquier cliente.'
+          : 'Guarda un logo para tener sus versiones siempre a la mano.'}
       </PantallaMensaje>
     )
   } else if (carpetas.length + visibles.length === 0) {
     lista = (
       <PantallaMensaje
         icono={SearchX}
-        titulo="Nada coincide"
+        titulo={tagSinUso ? `El tag ${tag} ya no se usa` : 'Nada coincide'}
         acciones={
           <Button
             variant="outline"
             className="h-12 px-6"
-            onClick={() => (buscado ? setBusqueda('') : setParametros({}, { replace: true }))}
+            onClick={() => (hayFiltro ? quitarFiltros() : setParametros({}, { replace: true }))}
           >
-            {buscado ? 'Quitar búsqueda' : 'Ver todos los clientes'}
+            {tag ? 'Quitar filtro' : buscado ? 'Quitar búsqueda' : 'Ver todos los clientes'}
           </Button>
         }
       >
-        Prueba con otro cliente, diseño o tag.
+        {tagSinUso ? 'Se quitó o se reemplazó por otro.' : 'Prueba con otro cliente, diseño o tag.'}
       </PantallaMensaje>
     )
   } else if (enCarpeta) {
@@ -209,7 +243,7 @@ export default function PaginaBoveda() {
   } else {
     lista = (
       <div className="space-y-6">
-        {!buscado && sinPonchado.length > 0 && (
+        {!hayFiltro && sinPonchado.length > 0 && (
           <Link
             to="/boveda?ver=ponchado"
             className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-4 py-2 font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -230,10 +264,10 @@ export default function PaginaBoveda() {
           <section className="space-y-3">
             <div className="flex min-h-11 items-center justify-between gap-3">
               <h2 className="font-semibold">Diseños</h2>
-              {tag && (
-                <Button variant="outline" className="h-11 min-w-0" onClick={() => setEditandoTag(tag)}>
+              {tagEditable && (
+                <Button variant="outline" className="h-11 min-w-0 shrink" onClick={() => setEditandoTag(tagEditable)}>
                   <Pencil aria-hidden />
-                  <span className="truncate">Editar tag {tag}</span>
+                  <span className="truncate">Editar tag {tagEditable}</span>
                 </Button>
               )}
             </div>
@@ -269,6 +303,16 @@ export default function PaginaBoveda() {
         <EncabezadoPagina titulo="Bóveda" accion={botonNuevo} />
       )}
       <BarraFiltros textoBusqueda={enCarpeta || enPonchado ? 'Diseño o tag' : 'Cliente, diseño o tag'} busqueda={busqueda} onBusqueda={setBusqueda} />
+      {todos.length > 0 && (
+        <ControlesBoveda
+          disenos={enPonchado ? sinPonchado : deCarpeta}
+          tag={tag}
+          onTag={filtrar}
+          // Falta ponchado lleva primero lo que un pedido espera.
+          orden={enPonchado ? undefined : orden}
+          onOrden={setOrden}
+        />
+      )}
       {lista}
 
       {formulario && (
@@ -284,7 +328,7 @@ export default function PaginaBoveda() {
           diseno={detalle}
           onCerrar={() => setDetalleId(null)}
           acciones={
-            !soloConsulta && (
+            puedeEditar && (
               <>
                 <Button
                   variant="outline"
@@ -316,16 +360,21 @@ export default function PaginaBoveda() {
           }
         />
       )}
-      {editandoTag && (
+      {tagAbierto && (
         <DialogoTag
-          tag={editandoTag}
-          cantidad={todos.filter((d) => d.tags.includes(editandoTag)).length}
+          key={tagAbierto}
+          tag={tagAbierto}
+          cantidad={todos.filter((d) => d.tags.includes(tagAbierto)).length}
           existentes={tags}
           onListo={(nuevo) => {
             setEditandoTag(null)
-            setBusqueda(nuevo ?? '')
+            setBusqueda('')
+            filtrar(nuevo ?? '')
           }}
-          onCerrar={() => setEditandoTag(null)}
+          onCerrar={() => {
+            setEditandoTag(null)
+            if (revisando) filtrar(tag)
+          }}
         />
       )}
       <ConfirmarEliminar

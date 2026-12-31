@@ -2,19 +2,23 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
+import { Casilla } from '@/components/casilla'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useMarcarLeidas, useNotificaciones } from '@/hooks/use-notificaciones'
+import { ponerSonido, tocarTimbre, useSonidoEncendido } from '@/lib/sonido-avisos'
 import { fechaHora } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
-/** Avisos dentro de la app. Tocar uno lo marca como leído y lleva al pedido. */
+/** Avisos dentro de la app. Tocar uno lo marca como leído y lleva a lo que avisa. */
 export function Campana({ className, conTexto = false }: { className?: string; /** En la barra lateral abierta. */ conTexto?: boolean }) {
   const avisos = useNotificaciones()
   const marcar = useMarcarLeidas()
   const navegar = useNavigate()
   const queryClient = useQueryClient()
+  const sonido = useSonidoEncendido()
   const [abierta, setAbierta] = useState(false)
   const sinLeer = avisos.data?.filter((n) => !n.leida_en).length ?? 0
 
@@ -39,7 +43,7 @@ export function Campana({ className, conTexto = false }: { className?: string; /
                 setAbierta(false)
                 if (!n.enlace) return
                 // El aviso habla de algo que acaba de cambiar: que no se vea lo guardado de antes.
-                for (const clave of ['pedidos', 'pedido', 'taller']) void queryClient.invalidateQueries({ queryKey: [clave] })
+                for (const clave of ['pedidos', 'pedido', 'taller', 'disenos']) void queryClient.invalidateQueries({ queryKey: [clave] })
                 void navegar(n.enlace)
               }}
             >
@@ -93,6 +97,17 @@ export function Campana({ className, conTexto = false }: { className?: string; /
               Marcar todas como leídas
             </Button>
           )}
+          <Casilla
+            interruptor
+            etiqueta="Sonido en avisos"
+            ayuda="Solo en este equipo, con la app abierta. Si la recargas, toca la pantalla una vez."
+            marcada={sonido}
+            onCambiar={(si) => {
+              ponerSonido(si)
+              // La prueba también le pide permiso al navegador: tiene que salir de este toque.
+              if (si) void tocarTimbre().then((sono) => sono || toast.warning('El navegador no dejó sonar el aviso. Revisa el permiso de sonido'))
+            }}
+          />
           {lista}
         </DialogContent>
       </Dialog>

@@ -56,8 +56,9 @@
 - [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`d358703`, `025`) — **APROBADO**
 - [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`d4dca88`, `026`) — **APROBADO**
 - [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`a20397b`, `027`) y candado del último administrador (`4827d5e`, `028`) — **APROBADO**
-- [x] **Bloque 3 (`2X`):** asistente `Cliente → Productos → Presupuesto`, con el diseño elegido en cada ubicación (`2X.1`), y botones en 3 niveles (solo frontend, sin migraciones) — *pendiente de revisión*
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`028`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Bloque 3 (`2X` + `2X.1`–`2X.3`):** asistente de 3 pasos (`Cliente → Productos → Presupuesto`) con diseño en cada ubicación, botones en 3 niveles, interruptor `Urgente` legible (`1d26ada`), solo pedidos completos al taller (`029`), lista `Falta ponchado` priorizada (`030`) y fix para que Taller deje listo el diseño al subir archivo (`031`, `52f45bb`) — **APROBADO**
+- [x] **Bloque 4 (`2W`):** ponchado al crear el diseño (también Taller), filtro, orden y tags en MAYÚSCULAS con aviso al administrador (`032`); chips en `Pendiente por…` y sonido opcional en avisos — *pendiente de revisión*
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`032`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -527,3 +528,28 @@
 * **Migración `031_taller_sube_ponchado.sql`** (aplicada en `taller-pruebas` con `db query`, autorizada por Nelson; ensayada antes con reversa): corrige una falla anterior a la `029`. Al subir Taller el archivo de un diseño que ya estaba en un pedido, la versión no quedaba vigente (403) y el pedido seguía detenido, porque `proteger_columnas_partida` también frenaba el cambio automático del semáforo. Ahora solo pasa el que hace `recalcular_arte_partida`; a mano, Taller sigue sin poder cambiarlo.
 * **No es `2W`:** siguen pendientes ahí el ponchado al crear, los demás filtros y los tags.
 * **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador, Tienda y Taller, de 15 a 19 comprobaciones en cada combinación, con subida real de archivo hasta que el pedido pasa al taller, y Taller sin consultas prohibidas; datos y archivos temporales borrados. Sin probar en celulares reales.
+
+### Revisión del Bloque 3 (`2X` y `2X.1`–`2X.3`: `1d26ada`, `a1a7fa6`, `78aa7d2`, `847c463`, `52f45bb`, `029`–`031`) — APROBADOS (sin correcciones bloqueantes)
+
+* **Asistente 3 pasos y botones (`2X`, `2X.1`, `1d26ada`):** Excelente corrección basada en uso real de Nelson: elegir el diseño en cada ubicación evita confusiones con varios diseños, reduce a 3 pasos limpios y conserva compatibilidad de borradores (`version: 3`). Buena jerarquía de botones en 3 niveles y alto contraste en `Urgente`.
+* **Migración `029_solo_completos_al_taller.sql` (`2X.2`):** Regla de negocio y candados impecables. `faltas_pedido()` y `decidir_pedido_completo()` centralizan en BD el paso `en_preparacion` ↔ `listo_para_producir`, impiden fijar fecha antes de estar completo y bloquean el inicio (incluso para Admin) en pedidos incompletos. `trg_pedidos_notificar` actualizado correctamente para disparar también al poner la fecha.
+* **Migración `030_disenos_por_ponchar.sql` y `031_taller_sube_ponchado.sql` (`2X.3`):** `disenos_por_ponchar()` prioriza diseños esperados por pedidos aprobados/urgentes sin exponer pedido, cliente ni precios a `operario`. Excelente fix en `031` con `taller.arte` dentro de `recalcular_arte_partida()` permitiendo que Taller active el paso al taller al subir un ponchado sin darle permiso manual sobre `estado_arte`.
+* **Decisiones validadas y aprobadas:** decisión 4 de `2X` (las 1–3 quedaron sustituidas por `2X.1`) y las 3 decisiones de `2X.2` (lista de nombres detiene el pase, `Listo` manual de Admin cuenta, fecha previa se conserva).
+* **Siguiente paso:** queda únicamente el **Bloque 4 (`2W`: Bóveda con ponchado al crear, filtros y tags en MAYÚSCULAS con aviso al Admin)** antes de la prueba final en celular real y separar `taller-produccion` (`001`–`031`+).
+
+### Entrega del Bloque 4 (`2W`): ponchado al crear, tags en MAYÚSCULAS y mejoras de piso (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Migración `032_tags_mayusculas.sql`** (aplicada en `taller-pruebas` con `db query`; ensayada antes con reversa):
+  * Tags recortados, en MAYÚSCULAS y sin repetir: los 3 que había se convirtieron y un trigger lo asegura siempre.
+  * Aviso `tag_nuevo` a los administradores cuando otra persona estrena un tag. No detiene el guardado y no lleva cliente ni nombre del diseño.
+  * `cambiar_tag` queda solo para `admin`. **No era así:** desde la `020` también podían Tienda y el encargado.
+  * **Permiso nuevo para Taller:** antes no podía crear diseños. Ahora sí, para clientes activos, y sube la referencia solo de un diseño que está por crear. No edita ni elimina. Tienda no cambia.
+* **Crear diseño:** `Dejar pendiente` (por defecto) o `Cargar ponchado ahora` (`archivo de láser` o `de corte` según el servicio), con lectura del archivo, vista previa y `Secuencia de bordado`; queda con su `v1` vigente. Si falla la subida, el diseño no se duplica: se reintenta solo el archivo o se deja pendiente. También funciona desde un pedido. `formulario-version.tsx` y el alta comparten `campos-version.tsx`.
+* **Bóveda:** `Filtrar` muestra todos los tags y cuántos diseños tiene cada uno; `Ordenar por` `A–Z`, `Más recientes` o `Más antiguos`, con `Taller` siempre primero. `Falta ponchado` se filtra, pero conserva su propio orden.
+* **Tags al capturar:** al tocar `Escribe un tag` se abren los existentes. Al abrir el aviso, el administrador elige `Dejar`, `Reemplazar por uno existente` o `Quitar`; también puede corregir cómo está escrito.
+* **`Pendiente por…`:** los 4 motivos pedidos, en botones grandes sobre el campo. Sustituyen a los 5 anteriores (`Falta el archivo` ya no aplica desde `2X.2`).
+* **`Sonido en avisos`:** apagado por defecto y guardado en el equipo. Encendido, la app también revisa cada 60 s con la ventana oculta. Al recargar, el navegador pide un toque antes de volver a sonar.
+* **Verificado:** build sin errores; ensayo revertido de la `032` con 32 comprobaciones, con Taller leyendo 0 filas de las 9 tablas privadas; Chromium a 360 y 1280 px con Administrador, Tienda y Taller, de 40 a 61 comprobaciones en cada combinación, con un `.EMB` y un `.DST` reales (copias). Datos, archivos y avisos temporales borrados; los conteos quedaron iguales.
+* **Sin probar:** celulares reales, la app instalada y el timbre de oído (se comprobó que se genera, una vez por revisión).
+* **Por validar:** 1. Taller puede subir la referencia al crear; sin ella, un diseño pendiente no diría qué ponchar. 2. Mientras un tag solo esté en diseños eliminados, volver a usarlo avisa como nuevo.
+* **Siguiente paso:** prueba en celular real y separar `taller-produccion` (`001`–`032`).

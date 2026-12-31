@@ -58,9 +58,17 @@ export function validarArchivo(archivo: File, rol: Rol, uso: UsoArchivo): string
   if (!produce && (uso === 'produccion' || PRODUCCION.includes(extension))) {
     return `${AVISO_SOLO_TALLER} Tú puedes subir una imagen (PNG, JPG, WebP) o un PDF como referencia.`
   }
-  // Igual que `puede_subir_archivo()`: Taller sube producción y su vista previa, no referencias.
+  // Igual que `puede_subir_archivo()`: Taller no sube PDF como producción ni un ponchado como referencia.
   const permitidas =
-    uso === 'vista_previa' || uso === 'foto' ? RASTER : rol === 'operario' ? PRODUCCION : produce ? TODAS : REFERENCIA
+    uso === 'vista_previa' || uso === 'foto'
+      ? RASTER
+      : rol === 'operario'
+        ? uso === 'referencia'
+          ? REFERENCIA
+          : PRODUCCION
+        : produce
+          ? TODAS
+          : REFERENCIA
   if (!permitidas.includes(extension)) {
     return `Este tipo de archivo no se puede subir. Usa: ${permitidas.map((e) => `.${e}`).join(', ')}`
   }

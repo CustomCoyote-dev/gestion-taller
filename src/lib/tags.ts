@@ -1,8 +1,8 @@
-import { sinAcentos } from '@/lib/texto'
+import { enMayusculas, sinAcentos } from '@/lib/texto'
 
-/** Agrega el tag. Si ya existe escrito de otra forma ("vaquero"), se usa el que hay. */
+/** Agrega el tag en MAYÚSCULAS, como lo guarda la base. Si ya existe con o sin acentos, se usa el que hay. */
 export function conTag(tags: string[], texto: string, existentes: string[]): string[] {
-  const limpio = texto.trim().replace(/\s+/g, ' ')
+  const limpio = enMayusculas(texto.replace(/\s+/g, ' '))
   if (!limpio) return tags
   const tag = [...tags, ...existentes].find((t) => sinAcentos(t) === sinAcentos(limpio)) ?? limpio
   return tags.includes(tag) ? tags : [...tags, tag]

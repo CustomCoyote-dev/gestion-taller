@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCerrarSesion } from '@/hooks/use-cerrar-sesion'
+import { useTimbreDeAvisos } from '@/hooks/use-notificaciones'
 import { ETIQUETA_ROL } from '@/lib/etiquetas'
 import { seccionActiva, seccionesBarra, type Seccion } from '@/lib/secciones'
 import { cn } from '@/lib/utils'
@@ -17,6 +18,7 @@ const CLAVE_COLAPSADA = 'taller.barra-colapsada'
 
 export function AppLayout() {
   const perfil = usePerfil()
+  useTimbreDeAvisos()
   const secciones = seccionesBarra(perfil.rol)
   const activa = seccionActiva(perfil.rol, useLocation().pathname)
   const { ref: avisos, alto } = useAlto()

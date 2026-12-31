@@ -43,6 +43,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Agregar o quitar productos (nadie ha empezado el pedido) | Sí | Sí | Sí | No |
 | Editar especificaciones cuando el pedido está *En trabajo* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
 | Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Sí: `.emb .dst .svg .ai .dxf` y vista previa. No elimina versiones |
+| Crear un diseño en la Bóveda (con su ponchado o pendiente) | Sí | Sí, siempre pendiente de ponchado | Sí | Sí, con su referencia. No lo edita ni lo elimina |
+| Renombrar, reemplazar o quitar un tag en todos los diseños (RPC `cambiar_tag`) | Sí | No | No | No |
 | Completar un código Madeira que falte (RPC `completar_codigo_madeira`) | Sí | No | Sí | Sí, sin `UPDATE` directo |
 | Recibir avisos en la campana (solo los propios) | Sí | Sí | Sí | Sí, sin cliente ni precios |
 | Mover el pedido en el taller (semáforos, `Urgente`, participantes, avance) | Sí | No | Sí | `Empezar`, avance y `Pendiente por…` |
@@ -100,7 +102,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `nombre_diseno` (TEXT NOT NULL — ej. *"Logo Principal Pecho 9cm - Camisa"*)
 * `tipo_servicio` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
 * `imagen_referencia_path` (TEXT — ruta en bucket privado `taller-archivos`)
-* `tags` (TEXT[] — agrupan por tema; se renombran con la RPC `cambiar_tag`)
+* `tags` (TEXT[] — agrupan por tema; la base los guarda recortados, en MAYÚSCULAS y sin repetir; solo `admin` los cambia en todos los diseños con la RPC `cambiar_tag`)
 * `creado_en`, `eliminado_en`
 
 ### 3.6 `versiones_diseno` (Control de versiones de `.EMB` y vectores — hija de `disenos_boveda`)
@@ -212,7 +214,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
-* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
+* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision` | `tag_nuevo`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
 * **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
 
@@ -260,7 +262,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 7. **Primera pieza o muestra, solo si un admin la pide:** nunca viene por defecto. Con `revision` puesta, la partida no puede pasar a `terminado` sin `primera_pieza_verificada = true`, que confirma Taller. Sin `revision`, se termina directo.
 8. **Empezar (Taller):** no hay paso de contar piezas. `Empezar` pasa el producto a `en_proceso`, anota a la persona y congela el pedido para tienda, aunque falten piezas.
 9. **Pendiente por… (`pendiente_por`):** el taller dice qué falta y decide si sigue o pausa. Avisa a tienda y administradores, y queda en la bitácora.
-10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) y de pedido nuevo por hacer (taller). La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
+10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) de pedido nuevo por hacer (taller) y de tag nuevo en la Bóveda (administradores, si lo estrenó otra persona). `Sonido en avisos` es opcional y se guarda en cada equipo. La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
 
 ---
 
