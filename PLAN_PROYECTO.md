@@ -553,3 +553,4 @@
 * **Sin probar:** celulares reales, la app instalada y el timbre de oído (se comprobó que se genera, una vez por revisión).
 * **Por validar:** 1. Taller puede subir la referencia al crear; sin ella, un diseño pendiente no diría qué ponchar. 2. Mientras un tag solo esté en diseños eliminados, volver a usarlo avisa como nuevo.
 * **Siguiente paso:** prueba en celular real y separar `taller-produccion` (`001`–`032`).
+* **Notas para planear lo que sigue:** `ENTREGA_2Y_A_2W.md` reúne lo hecho de `2Y` a `2W`, el estado de `taller-pruebas`, lo no probado y las preguntas por decidir.
