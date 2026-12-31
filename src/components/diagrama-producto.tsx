@@ -721,6 +721,23 @@ export function VistaUbicacion({
   )
 }
 
+/** En cuadrícula en celular y en fila donde cabe. */
+export function DibujoTocable(props: Omit<Parameters<typeof DibujoProducto>[0], 'disposicion' | 'className'>) {
+  const variasFilas = DIBUJOS[props.tipo]?.vistas.some((v) => v.y > 0)
+  return (
+    <>
+      <DibujoProducto
+        {...props}
+        disposicion="cuadricula"
+        className={cn('mx-auto block w-full max-w-md touch-manipulation select-none', variasFilas && 'md:hidden')}
+      />
+      {variasFilas && (
+        <DibujoProducto {...props} disposicion="fila" className="mx-auto hidden w-full max-w-3xl touch-manipulation select-none md:block" />
+      )}
+    </>
+  )
+}
+
 /**
  * Para elegir ubicaciones tocando el dibujo.
  * - Mientras la ubicación activa no tiene zona elegida (o se toca "Cambiar zona"),
@@ -748,7 +765,6 @@ export function DiagramaInteractivo({
   const yaElegida = actual.ubicacion.trim().length > 0
   const eligiendo = !yaElegida || editandoId === actual.id
   const fuera = fueraDelDibujo(tipo, ubicaciones)
-  const variasFilas = DIBUJOS[tipo]?.vistas.some((v) => v.y > 0)
 
   function elegirZona(zona: string) {
     onActivar(actual.id)
@@ -804,26 +820,13 @@ export function DiagramaInteractivo({
         </div>
       )}
 
-      <DibujoProducto
+      <DibujoTocable
         tipo={tipo}
         ubicaciones={ubicaciones}
         activa={actual.id}
         mostrarVacias={eligiendo}
-        disposicion="cuadricula"
         onTocar={eligiendo ? elegirZona : undefined}
-        className={cn('mx-auto block w-full max-w-md touch-manipulation select-none', variasFilas && 'md:hidden')}
       />
-      {variasFilas && (
-        <DibujoProducto
-          tipo={tipo}
-          ubicaciones={ubicaciones}
-          activa={actual.id}
-          mostrarVacias={eligiendo}
-          disposicion="fila"
-          onTocar={eligiendo ? elegirZona : undefined}
-          className="mx-auto hidden w-full max-w-3xl touch-manipulation select-none md:block"
-        />
-      )}
       {fuera && <p className="text-sm break-words">{fuera}</p>}
     </div>
   )

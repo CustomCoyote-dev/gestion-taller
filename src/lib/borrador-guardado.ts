@@ -1,4 +1,4 @@
-import { borradorNuevo, partidaNueva, ubicacionNueva, VERSION_BORRADOR, type Borrador, type DisenoPedido } from '@/lib/pedidos'
+import { borradorNuevo, partidaNueva, ubicacionNueva, VERSION_BORRADOR, type Borrador } from '@/lib/pedidos'
 
 const CLAVE = 'taller:borrador-pedido'
 
@@ -26,17 +26,20 @@ export function borrarBorrador() {
   }
 }
 
-/** Antes el orden era Cliente, Productos, Diseño y Entrega, y los diseños solo se elegían en cada producto. */
-function alOrdenActual(b: Borrador, version: unknown): Borrador {
-  // Lo capturado se conserva. Quien iba en Productos pasa primero por Diseños.
-  const disenos = version === VERSION_BORRADOR && Array.isArray(b.disenos) ? b.disenos : disenosDe(b)
-  const paso = [1, 2, 3, 4].includes(b.paso) && b.cliente ? b.paso : 1
-  return { ...b, version: VERSION_BORRADOR, paso, disenos }
-}
+/** La versión 2 elegía los diseños para todo el pedido. Las dos anteriores tenían 4 pasos. */
+type Anterior = Borrador & { disenos?: unknown }
 
-function disenosDe(b: Borrador): DisenoPedido[] {
-  const todos = b.partidas.flatMap((p) => p.ubicaciones.flatMap((u) => (u.disenoId ? [{ id: u.disenoId, servicio: p.servicio }] : [])))
-  return todos.filter((d, i) => todos.findIndex((x) => x.id === d.id) === i)
+/** Lo capturado se conserva. Un diseño que no se había colocado queda a un toque en cada ubicación. */
+function alOrdenActual({ disenos, ...b }: Anterior, version: unknown): Borrador {
+  const actual = version === VERSION_BORRADOR
+  const paso = actual ? b.paso : ({ 2: 2, 3: 2, 4: 3 }[b.paso] ?? 1)
+  const previos = actual ? b.disenosPrevios : Array.isArray(disenos) ? disenos.map((d: { id?: unknown } | null) => d?.id) : []
+  return {
+    ...b,
+    version: VERSION_BORRADOR,
+    paso: [1, 2, 3].includes(paso) && b.cliente ? paso : 1,
+    disenosPrevios: Array.isArray(previos) ? previos.filter((id): id is string => typeof id === 'string') : [],
+  }
 }
 
 /** Solo el de esta persona. Uno ajeno o que ya no se entiende se borra. */

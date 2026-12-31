@@ -215,21 +215,15 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   ubicaciones: UbicacionBorrador[]
 }
 
-/** Elegido para el pedido, antes de decir en qué producto va. */
-export type DisenoPedido = { id: string; servicio: Servicio }
-
-/** Por qué no se eligió ningún diseño. */
-export type SinDiseno = 'no_lleva' | 'por_enviar'
-
 /** Cambia con el orden de los pasos: un borrador de otra versión se convierte al leerlo. */
-export const VERSION_BORRADOR = 2
+export const VERSION_BORRADOR = 3
 
 export type Borrador = {
   version: number
   paso: number
   cliente: Cliente | null
-  disenos: DisenoPedido[]
-  sinDiseno: SinDiseno | null
+  /** Ids que se ofrecen a un toque sin estar en ninguna ubicación: los que ya lleva el pedido guardado. */
+  disenosPrevios: string[]
   sucursalOrigenId: string
   sucursalProduccionId: string
   partidas: PartidaBorrador[]
@@ -295,8 +289,7 @@ export function borradorNuevo(sucursalId: string | null): Borrador {
     version: VERSION_BORRADOR,
     paso: 1,
     cliente: null,
-    disenos: [],
-    sinDiseno: null,
+    disenosPrevios: [],
     sucursalOrigenId: sucursalId ?? '',
     sucursalProduccionId: sucursalId ?? '',
     partidas: [partidaNueva()],
@@ -389,61 +382,9 @@ export function nombresConCantidades(p: PartidaBorrador, c: Partial<CantidadesBo
   return [filaSiguiente(gruposDe(matrizDe({ ...p, ...c })), [])]
 }
 
-// --- Diseños del pedido --------------------------------------------------------------
-type DisenosBorrador = Pick<Borrador, 'disenos' | 'sinDiseno'>
-
-/** Lo que ya se dijo en “Diseños”, para una ubicación que sigue vacía: el único elegido se coloca solo. */
-export function conDisenoDelPedido(u: UbicacionBorrador, servicio: Servicio, b: DisenosBorrador): UbicacionBorrador {
-  if (u.tipo !== 'diseno' || u.disenoId || u.porEnviar) return u
-  // Un diseño de bordado no sirve para láser, ni al revés.
-  if (b.disenos.length === 1 && b.disenos[0].servicio === servicio) return { ...u, disenoId: b.disenos[0].id }
-  return b.sinDiseno === 'por_enviar' ? { ...u, porEnviar: true } : u
-}
-
-/** Una ubicación más. Si el pedido no lleva diseño, empieza en nombres y sigue con etiqueta. */
-export function conUbicacionNueva(p: PartidaBorrador, b: DisenosBorrador): PartidaBorrador {
-  const nueva = conDisenoDelPedido(ubicacionNueva(), p.servicio, b)
-  const con = { ...p, ubicaciones: [...p.ubicaciones, nueva] }
-  return b.sinDiseno === 'no_lleva' ? sinUbicacionesDeDiseno(con) : con
-}
-
-export function partidaDelPedido(b: DisenosBorrador): PartidaBorrador {
-  return conUbicacionNueva({ ...partidaNueva(), ubicaciones: [] }, b)
-}
-
-/** Las que no tienen diseño pasan a nombres, y a etiqueta si ya hay una de nombres. */
-function sinUbicacionesDeDiseno(p: PartidaBorrador): PartidaBorrador {
-  return p.ubicaciones
-    .filter((u) => u.tipo === 'diseno' && !u.disenoId)
-    .reduce((actual, u) => {
-      const tipo = !ubicacionNombres(actual.ubicaciones) ? 'nombres' : admiteEtiqueta(p.tipo) ? 'etiqueta' : null
-      return tipo ? { ...actual, ...cambiarTipoUbicacion(actual, u.id, tipo) } : actual
-    }, p)
-}
-
-const nombresSinCapturar = (p: PartidaBorrador) =>
-  filasUsadas(p.nombres).length === 0 && !p.listaPendiente && !p.nombresPegados.trim()
-
-/** Cambia los diseños del pedido y pone al día los productos, sin tocar lo que ya se acomodó a mano. */
-export function cambiarDisenos(b: Borrador, { disenos = b.disenos, sinDiseno = null }: Partial<DisenosBorrador>): Partial<Borrador> {
-  const ahora = { disenos, sinDiseno }
-  const quitados = b.disenos.filter((d) => !disenos.some((x) => x.id === d.id)).map((d) => d.id)
-  // El que se colocó por ser el único deja de darse por hecho, salvo donde ya se dijo el lugar.
-  const dejaDeSerUnico = b.disenos.length === 1 && disenos.length > 1
-  const partidas = b.partidas.map((p) => {
-    const ubicaciones = p.ubicaciones.map((u): UbicacionBorrador => {
-      if (u.tipo === 'nombres') {
-        const vuelve = b.sinDiseno === 'no_lleva' && sinDiseno !== 'no_lleva' && !u.instrucciones.trim() && nombresSinCapturar(p)
-        return vuelve ? { ...u, tipo: 'diseno' } : u
-      }
-      const suelta = quitados.includes(u.disenoId) || (dejaDeSerUnico && !u.ubicacion.trim())
-      const porEnviar = b.sinDiseno === 'por_enviar' && sinDiseno !== 'por_enviar' ? false : u.porEnviar
-      return { ...u, porEnviar, disenoId: suelta ? '' : u.disenoId }
-    })
-    const nueva = { ...p, ubicaciones: ubicaciones.map((u) => conDisenoDelPedido(u, p.servicio, ahora)) }
-    return sinDiseno === 'no_lleva' ? sinUbicacionesDeDiseno(nueva) : nueva
-  })
-  return { ...ahora, partidas }
+/** Los que ya se eligieron en este pedido, para repetirlos en otra ubicación. */
+export function disenosUsados(b: Borrador): string[] {
+  return [...new Set([...b.disenosPrevios, ...b.partidas.flatMap((p) => p.ubicaciones.map((u) => u.disenoId))])].filter(Boolean)
 }
 
 /** Los nombres por cobrar: los escritos, o los que se esperan si la lista está pendiente. */
@@ -673,8 +614,7 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
     if (!haySucursalUnica && (!b.sucursalOrigenId || !b.sucursalProduccionId)) return 'Elige las sucursales del pedido'
   }
 
-  // El paso 2, Diseños, nunca detiene: el diseño también se elige en cada producto.
-  if (paso === 3) {
+  if (paso === 2) {
     if (b.partidas.length === 0) return 'Agrega al menos un producto'
     for (const [i, p] of b.partidas.entries()) {
       const cual = `Producto ${i + 1} (${p.tipo})`
@@ -688,7 +628,7 @@ export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean
     }
   }
 
-  if (paso === 4) {
+  if (paso === 3) {
     // Puede quedar pendiente: `finalizar` la exige al enviar a preparación.
     if (b.fechaCompromiso && b.fechaCompromiso < hoy()) return 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior'
     const entrega = problemaEntrega(b.entrega)

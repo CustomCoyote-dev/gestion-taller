@@ -7,21 +7,19 @@ import type { DisenoConDetalle } from '@/hooks/use-disenos'
 export const sirveParaPedido = (d: DisenoConDetalle, clienteId: string | undefined) =>
   d.cliente_id === clienteId || d.clientes.es_taller
 
-/** Para elegir uno, o varios. Los del taller van aparte: no se confunden con los del cliente. */
+/** Para elegir uno. Los del taller van aparte: no se confunden con los del cliente. */
 export function DisenosParaPedido({
   disenos,
   clienteId,
   elegido,
   deshabilitada,
-  detalle,
   onElegir,
 }: {
   /** Ya filtrados con `sirveParaPedido`. */
   disenos: DisenoConDetalle[]
   clienteId: string | undefined
-  elegido: string | readonly string[]
+  elegido: string
   deshabilitada?: boolean
-  detalle?: (d: DisenoConDetalle) => string
   onElegir: (id: string) => void
 }) {
   const grupos = [
@@ -31,7 +29,7 @@ export function DisenosParaPedido({
   const [elegidoGrupo, setElegidoGrupo] = useState<string | null>(null)
   // De entrada, donde está el que ya tiene.
   const grupo =
-    grupos.find((g) => g.texto === elegidoGrupo) ?? grupos.find((g) => g.disenos.some((d) => (typeof elegido === 'string' ? d.id === elegido : elegido.includes(d.id)))) ?? grupos[0]
+    grupos.find((g) => g.texto === elegidoGrupo) ?? grupos.find((g) => g.disenos.some((d) => d.id === elegido)) ?? grupos[0]
   if (!grupo) return null
 
   return (
@@ -57,7 +55,6 @@ export function DisenosParaPedido({
         disenos={grupo.disenos}
         elegido={elegido}
         deshabilitada={deshabilitada}
-        detalle={detalle}
         onElegir={onElegir}
       />
     </div>

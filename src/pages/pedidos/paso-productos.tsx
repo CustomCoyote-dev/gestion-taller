@@ -9,22 +9,18 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
-import { useDisenos } from '@/hooks/use-disenos'
 import { fotoDeCatalogo, modelosDeCatalogo } from '@/lib/catalogo'
 import { ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
-  conDisenoDelPedido,
   estadoPiezasDe,
   filaNueva,
   llevaMarca,
   marcaDe,
   nombresConCantidades,
-  partidaDelPedido,
+  partidaNueva,
   TIPOS_PRODUCTO,
   totalPiezas,
-  type Borrador,
   type CantidadesBorrador,
-  type DisenoPedido,
   type FilaColor,
   type PartidaBorrador,
 } from '@/lib/pedidos'
@@ -62,30 +58,18 @@ function modosDe(tipo: string, actual: CantidadesBorrador['modo']): CantidadesBo
 }
 
 export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico?: boolean }) {
-  const disenos = useDisenos().data ?? []
-  function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>, delPedido: Partial<Borrador> = {}) {
+  function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>) {
     cambiar({
-      ...delPedido,
       partidas: b.partidas.map((p) => {
         if (p.id !== id) return p
         const nueva = { ...p, ...cambios }
         // Un diseño de bordado no sirve para láser, ni al revés.
         return nueva.servicio === p.servicio
           ? nueva
-          : { ...nueva, ubicaciones: p.ubicaciones.map((u) => conDisenoDelPedido({ ...u, disenoId: '' }, nueva.servicio, b)) }
+          : { ...nueva, ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })) }
       }),
     })
   }
-  function ponerDiseno(p: PartidaBorrador, ubicacionId: string, diseno: DisenoPedido) {
-    cambiarPartida(
-      p.id,
-      { ubicaciones: p.ubicaciones.map((u) => (u.id === ubicacionId ? { ...u, disenoId: diseno.id, porEnviar: false } : u)) },
-      b.disenos.some((d) => d.id === diseno.id) ? {} : { disenos: [...b.disenos, diseno], sinDiseno: null },
-    )
-  }
-  const sinColocar = b.disenos.flatMap(({ id }) =>
-    b.partidas.some((p) => p.ubicaciones.some((u) => u.disenoId === id)) ? [] : (disenos.find((d) => d.id === id)?.nombre_diseno ?? []),
-  )
 
   return (
     <>
@@ -97,21 +81,11 @@ export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico
           onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
           onQuitar={b.partidas.length > 1 ? () => cambiar({ partidas: b.partidas.filter((x) => x.id !== p.id) }) : undefined}
         >
-          <UbicacionesProducto
-            b={b}
-            partida={p}
-            onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
-            onDiseno={(ubicacionId, diseno) => ponerDiseno(p, ubicacionId, diseno)}
-          />
+          <UbicacionesProducto b={b} partida={p} onCambiar={(cambios) => cambiarPartida(p.id, cambios)} />
         </EditorPartida>
       ))}
-      {!unico && sinColocar.length > 0 && (
-        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm break-words text-amber-900">
-          Todavía sin colocar: <span className="font-medium">{sinColocar.join(', ')}</span>. Ponlo en una ubicación o agrega el producto que lo lleva.
-        </p>
-      )}
       {!unico && (
-        <Button variant="outline" className="h-12 w-full" onClick={() => cambiar({ partidas: [...b.partidas, partidaDelPedido(b)] })}>
+        <Button variant="outline" className="h-12 w-full" onClick={() => cambiar({ partidas: [...b.partidas, partidaNueva()] })}>
           <Plus aria-hidden />
           Agregar otro producto
         </Button>

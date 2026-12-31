@@ -56,7 +56,7 @@
 - [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`d358703`, `025`) — **APROBADO**
 - [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`d4dca88`, `026`) — **APROBADO**
 - [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`a20397b`, `027`) y candado del último administrador (`4827d5e`, `028`) — **APROBADO**
-- [x] **Bloque 3 (`2X`):** asistente `Cliente → Diseños → Productos → Presupuesto` y botones en 3 niveles (solo frontend, sin migraciones) — *pendiente de revisión*
+- [x] **Bloque 3 (`2X`):** asistente `Cliente → Productos → Presupuesto`, con el diseño elegido en cada ubicación (`2X.1`), y botones en 3 niveles (solo frontend, sin migraciones) — *pendiente de revisión*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`028`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -492,3 +492,14 @@
   2. En `Agregar producto`, si el pedido lleva un solo diseño, también se coloca solo. Se puede cambiar o quitar.
   3. Un diseño elegido en el paso 3 se suma a los del pedido y queda a un toque en los demás productos.
   4. En Clientes, en celular, `Eliminar` muestra solo el ícono para no ocupar otro renglón.
+
+### Ajuste `2X.1`: el diseño se elige en cada ubicación (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Pedido por Nelson al usar `2X`:** elegir varios diseños juntos confunde; si al frente solo va uno, no se sabe qué hacer con el otro. **Sustituye el paso `Diseños` de `2X`** y sus decisiones por validar 1, 2 y 3.
+* **Asistente de 3 pasos:** `Cliente → Productos → Presupuesto`. Se quitó `paso-disenos.tsx`. 100% frontend, sin migraciones.
+* **`Qué lleva y dónde` (`ubicaciones-producto.tsx`):** cada ubicación es una tarjeta con este orden: `Diseño / Nombres / Etiqueta`, `¿Qué diseño va aquí?` (uno solo), `¿Dónde va?` (lista o su propio dibujo), medidas e instrucciones.
+* **Nada se coloca solo.** En una ubicación vacía, los diseños ya usados en el pedido quedan a un toque. `Agregar producto` ofrece igual los del pedido guardado.
+* **Sin diseño:** se elige `Nombres` o `Etiqueta`, o `El cliente aún no lo envía`, en cada ubicación.
+* **Borrador `version: 3`:** los anteriores se convierten sin perder lo capturado; un diseño que no se había colocado queda a un toque.
+* **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador y Tienda, 56 comprobaciones en cada una de las 4 combinaciones, revisando lo guardado en la base; Taller sin consultas prohibidas; datos temporales borrados.
+* **Sin probar:** celulares reales y la app instalada.

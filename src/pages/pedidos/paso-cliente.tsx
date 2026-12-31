@@ -52,7 +52,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
       // Los diseños y los datos de envío son de cada cliente: los de antes ya no aplican.
       ...(cliente.id !== b.cliente?.id && {
         entrega: entregaNueva(),
-        disenos: [],
+        disenosPrevios: [],
         partidas: b.partidas.map((p) => ({
           ...p,
           ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })),

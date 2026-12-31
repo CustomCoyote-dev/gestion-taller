@@ -17,12 +17,11 @@ import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borra
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
 import { IndicadorPasos } from '@/pages/pedidos/indicador-pasos'
 import { PasoCliente } from '@/pages/pedidos/paso-cliente'
-import { PasoDisenos } from '@/pages/pedidos/paso-disenos'
 import { PasoProductos } from '@/pages/pedidos/paso-productos'
 import { PasoResumen } from '@/pages/pedidos/paso-resumen'
 import type { PerfilUsuario } from '@/types/database'
 
-const PASOS = ['Cliente', 'Diseños', 'Productos', 'Presupuesto']
+const PASOS = ['Cliente', 'Productos', 'Presupuesto']
 const CLAVE = ['borrador-pedido']
 
 export type PropsPaso = { b: Borrador; cambiar: (cambios: Partial<Borrador>) => void }
@@ -134,7 +133,7 @@ export default function PaginaNuevoPedido() {
   }
 
   function finalizar(aprobar: boolean, sinFecha = false) {
-    const problema = primerError(4)
+    const problema = primerError(PASOS.length)
     if (problema) {
       if (problema.paso !== b.paso) irA(problema.paso)
       setError(problema.motivo)
@@ -198,9 +197,8 @@ export default function PaginaNuevoPedido() {
 
       <fieldset disabled={bloqueado} className="min-w-0 space-y-4">
         {b.paso === 1 && <PasoCliente {...props} />}
-        {b.paso === 2 && <PasoDisenos {...props} />}
-        {b.paso === 3 && <PasoProductos {...props} />}
-        {b.paso === 4 && <PasoResumen {...props} />}
+        {b.paso === 2 && <PasoProductos {...props} />}
+        {b.paso === 3 && <PasoResumen {...props} />}
       </fieldset>
 
       <MensajeError mensaje={error ?? (guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null)} />
@@ -235,7 +233,7 @@ export default function PaginaNuevoPedido() {
               <Link to="/pedidos">Volver a pedidos</Link>
             </Button>
           )}
-          {b.paso < 4 ? (
+          {b.paso < PASOS.length ? (
             <Button className="h-12 px-6 max-sm:flex-1" onClick={siguiente}>
               Siguiente
               <ArrowRight aria-hidden />

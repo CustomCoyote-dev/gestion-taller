@@ -14,7 +14,7 @@ import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { subirFotoPartida } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
-import { borradorNuevo, cotizableDe, importePartida, partidaDelPedido, puedeCambiarProductos, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
+import { borradorNuevo, cotizableDe, importePartida, puedeCambiarProductos, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { EditorPrecios } from '@/pages/pedidos/editor-precios'
 import { filaPartida, filasUbicacion, idsEnOrden } from '@/pages/pedidos/guardar-pedido'
@@ -41,10 +41,9 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
   const navigate = useNavigate()
   const refrescar = useRefrescarPedido()
   const [capturado, setCapturado] = useState<Borrador>(() => {
-    // Los que ya lleva el pedido quedan a un toque, igual que al levantarlo.
+    // Los que ya lleva el pedido quedan a un toque.
     const ids = new Set(pedido.partidas_pedido.flatMap((x) => x.ubicaciones_partida.map((u) => u.diseno_id)))
-    const suyos = disenos.filter((d) => ids.has(d.id)).map((d) => ({ id: d.id, servicio: d.tipo_servicio }))
-    return { ...borradorNuevo(null), disenos: suyos, partidas: [partidaDelPedido({ disenos: suyos, sinDiseno: null })] }
+    return { ...borradorNuevo(null), disenosPrevios: disenos.filter((d) => ids.has(d.id)).map((d) => d.id) }
   })
   // Fijo: reintentar tras perder la conexión no lo agrega dos veces.
   const [id] = useState(() => crypto.randomUUID())
@@ -85,7 +84,7 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
   }
 
   function enviar() {
-    const problema = validarPaso(3, b, true)
+    const problema = validarPaso(2, b, true)
     // Aquí hay un solo producto: su número sobra.
     const texto = problema?.replace(/^Producto 1( \([^)]*\))?: /, '')
     setError(texto ? texto[0].toUpperCase() + texto.slice(1) : null)
