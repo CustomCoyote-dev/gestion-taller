@@ -42,7 +42,7 @@ export function CamposEntrega({
       <div role="group" aria-label="Tipo de entrega" className="grid grid-cols-2 gap-2 sm:max-w-md">
         <Button
           type="button"
-          variant={e.tipo === 'tienda' ? 'default' : 'outline'}
+          variant="outline"
           aria-pressed={e.tipo === 'tienda'}
           className="h-12"
           onClick={() => onCambiar({ tipo: 'tienda' })}
@@ -52,7 +52,7 @@ export function CamposEntrega({
         </Button>
         <Button
           type="button"
-          variant={e.tipo === 'envio' ? 'default' : 'outline'}
+          variant="outline"
           aria-pressed={e.tipo === 'envio'}
           className="h-12"
           onClick={() => onCambiar(datosDeEnvio(e, cliente))}

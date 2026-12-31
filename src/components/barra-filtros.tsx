@@ -165,7 +165,7 @@ function PanelFiltros<Clave extends string>({
                   return (
                     <Button
                       key={o.valor}
-                      variant={activo ? 'default' : 'outline'}
+                      variant="outline"
                       aria-pressed={activo}
                       className="h-auto min-h-11 max-w-full whitespace-normal"
                       onClick={() => elegir(f.clave, activo ? '' : o.valor)}

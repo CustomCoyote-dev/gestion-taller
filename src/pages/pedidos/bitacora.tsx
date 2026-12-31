@@ -54,7 +54,7 @@ export function BitacoraPedido({ pedidoId }: { pedidoId: string }) {
             )}
           </Campo>
           <MensajeError mensaje={agregar.error && mensajeError(agregar.error)} />
-          <Button type="submit" className="h-11" disabled={agregar.isPending || !nota.trim()}>
+          <Button type="submit" variant="outline" className="h-11" disabled={agregar.isPending || !nota.trim()}>
             <StickyNote aria-hidden />
             {agregar.isPending ? 'Guardando…' : 'Agregar nota'}
           </Button>

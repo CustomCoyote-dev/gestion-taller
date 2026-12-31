@@ -208,7 +208,7 @@ export function PedidosGestion() {
               key={v}
               variant="ghost"
               aria-pressed={vista === v}
-              className={cn('h-11 px-3', vista === v && 'font-semibold text-primary underline decoration-2 underline-offset-8')}
+              className="h-11 px-3"
               onClick={() => {
                 setVistaAdmin(v)
                 setVer(PESTANAS[v][0])
@@ -275,7 +275,7 @@ export function PedidosGestion() {
 function BotonVer({ icono: Icono, texto, activo, onClick }: { icono: LucideIcon; texto: string; activo: boolean; onClick: () => void }) {
   return (
     <Button
-      variant={activo ? 'default' : 'ghost'}
+      variant="ghost"
       aria-pressed={activo}
       className="h-11 gap-1.5 max-sm:flex-col max-sm:gap-0.5 max-sm:px-1.5 max-sm:text-xs max-sm:has-[>svg]:px-1.5"
       onClick={onClick}

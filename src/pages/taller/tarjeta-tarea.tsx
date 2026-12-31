@@ -110,7 +110,6 @@ export function TarjetaTarea({
             {(medidas || puntadas) && <p className="font-semibold">{[medidas, puntadas].filter(Boolean).join(' · ')}</p>}
             {diseno && vigente && ruta ? (
               <BotonDescargar
-                variante={actual ? 'default' : 'outline'}
                 className="h-14 w-full text-lg"
                 ruta={ruta}
                 nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
@@ -215,7 +214,7 @@ export function TarjetaTarea({
             </div>
           )}
           {actual && onMarcar && tarea.tipo !== 'nombres' && (
-            <Button className="h-14 w-full bg-emerald-700 text-lg hover:bg-emerald-800" onClick={() => onMarcar({ [tarea.clave]: true })}>
+            <Button className="h-14 w-full text-lg" onClick={() => onMarcar({ [tarea.clave]: true })}>
               <Check aria-hidden />
               {tarea.titulo}: {textoListo(tarea)}
             </Button>

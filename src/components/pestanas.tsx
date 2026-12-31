@@ -18,7 +18,7 @@ export function Pestanas<Valor extends string>({
       {opciones.map(({ valor, texto, cuantos }) => (
         <Button
           key={valor}
-          variant={elegida === valor ? 'default' : 'ghost'}
+          variant="ghost"
           aria-pressed={elegida === valor}
           className="h-auto min-h-11 min-w-0 flex-1 px-1.5 py-1 leading-tight whitespace-normal"
           onClick={() => onElegir(valor)}

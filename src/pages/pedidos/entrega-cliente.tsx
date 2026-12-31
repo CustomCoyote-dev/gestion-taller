@@ -86,7 +86,7 @@ export function EntregaCliente({ pedido }: { pedido: PedidoDetalle }) {
             >
               {entregar.isPending ? 'Guardando…' : saldo > 0 ? 'Entregar con saldo pendiente' : 'Sí, entregar'}
             </Button>
-            <Button variant="ghost" className="h-12" disabled={entregar.isPending} onClick={cerrar}>
+            <Button variant="outline" className="h-12" disabled={entregar.isPending} onClick={cerrar}>
               Todavía no
             </Button>
           </div>

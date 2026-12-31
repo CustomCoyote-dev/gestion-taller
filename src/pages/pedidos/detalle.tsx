@@ -152,12 +152,13 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
               <DropdownMenuContent align="end" className="w-56">
                 {puedeCancelar && (
                   <DropdownMenuItem
+                    variant="destructive"
                     className="min-h-12 text-base"
                     disabled={cancelar.isPending}
                     onSelect={() => setDialogo('cancelar')}
                   >
                     <Ban aria-hidden />
-                    Cancelar
+                    Cancelar pedido
                   </DropdownMenuItem>
                 )}
                 {esAdmin && (
@@ -168,7 +169,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
                     onSelect={() => setDialogo('eliminar')}
                   >
                     <Trash2 aria-hidden />
-                    Eliminar
+                    Eliminar pedido
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>

@@ -72,7 +72,7 @@ export function BloqueFinanciero({ pedido, congelado }: { pedido: PedidoDetalle;
                 {sinPrecios ? 'Capturar precios' : 'Editar precios'}
               </Button>
             )}
-            <Button className="h-11" onClick={() => setDialogo('abono')}>
+            <Button variant="outline" className="h-11" onClick={() => setDialogo('abono')}>
               <HandCoins aria-hidden />
               Registrar abono
             </Button>
@@ -162,8 +162,8 @@ function ListaPagos({ pedido }: { pedido: PedidoDetalle }) {
               </div>
               {esAdmin && (
                 <Button
-                  variant="outline"
-                  className="h-11 text-destructive"
+                  variant="destructive"
+                  className="h-11"
                   disabled={eliminar.isPending}
                   onClick={() => setPorEliminar(p)}
                 >

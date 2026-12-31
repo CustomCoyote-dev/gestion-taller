@@ -48,6 +48,13 @@ export const ETIQUETA_SERVICIO: Record<Servicio, string> = {
   vinil: 'Corte de vinil',
 }
 
+/** El diseño existe, pero no su archivo de producción. */
+export const FALTA_ARCHIVO: Record<Servicio, string> = {
+  bordado: 'Falta el ponchado',
+  laser: 'Falta el archivo de láser',
+  vinil: 'Falta el archivo de corte',
+}
+
 export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {
   no_aplica: 'No aplica',
   por_enviar: 'Por enviar',

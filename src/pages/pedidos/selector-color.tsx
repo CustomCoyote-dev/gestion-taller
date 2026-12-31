@@ -44,7 +44,7 @@ export function SelectorColor({
               key={c.nombre}
               variant="ghost"
               aria-pressed={!otro && enMayusculas(c.nombre) === actual}
-              className="h-11 justify-start px-1 font-normal sm:px-2 aria-pressed:bg-secondary aria-pressed:font-semibold"
+              className="h-11 justify-start px-1 font-normal sm:px-2"
               onClick={() => {
                 setEligioOtro(false)
                 setAbierto(false)

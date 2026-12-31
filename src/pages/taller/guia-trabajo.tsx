@@ -99,7 +99,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
             </Button>
           ) : (
             <Button
-              className="h-14 w-full bg-emerald-700 text-lg hover:bg-emerald-800"
+              className="h-14 w-full text-lg"
               disabled={avance.isPending || marcar.isPending || faltan > 0}
               onClick={() => setDialogo('terminar')}
             >
@@ -118,8 +118,8 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
             <span>Productos dañados{t.merma_piezas > 0 && `: ${t.merma_piezas}`}</span>
           </Button>
           <Button
-            variant="outline"
-            className="h-auto min-h-12 whitespace-normal text-destructive"
+            variant="destructive"
+            className="h-auto min-h-12 whitespace-normal"
             disabled={pausado}
             onClick={() => setDialogo('pendiente')}
           >

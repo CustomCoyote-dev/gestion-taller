@@ -93,7 +93,7 @@ export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; o
               <Button
                 key={m}
                 type="button"
-                variant={motivo.startsWith(m) ? 'default' : 'outline'}
+                variant="outline"
                 aria-pressed={motivo.startsWith(m)}
                 className="h-12"
                 disabled={avisar.isPending}

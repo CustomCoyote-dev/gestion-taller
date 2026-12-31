@@ -73,6 +73,7 @@ export function Participantes({
       {yo.rol === 'operario' && !estoy && (
         <Button
           type="button"
+          variant="outline"
           className="h-14 w-full text-lg"
           disabled={participar.isPending}
           onClick={() =>

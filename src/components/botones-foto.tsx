@@ -44,7 +44,7 @@ function BotonArchivo({
   const campo = useRef<HTMLInputElement>(null)
   return (
     <>
-      <Button type="button" variant="secondary" className={ESTILO_BOTON_FOTO} onClick={() => campo.current?.click()}>
+      <Button type="button" variant="outline" className={ESTILO_BOTON_FOTO} onClick={() => campo.current?.click()}>
         <Icono aria-hidden />
         {texto}
       </Button>

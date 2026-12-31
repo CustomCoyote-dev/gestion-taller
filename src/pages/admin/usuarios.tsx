@@ -170,8 +170,8 @@ export default function PaginaUsuarios() {
                   </Button>
                   {!soyYo && (
                     <Button
-                      variant="outline"
-                      className="h-11 text-destructive"
+                      variant="destructive"
+                      className="h-11"
                       disabled={guardando}
                       onClick={() => setPorDarDeBaja(u)}
                     >
@@ -204,8 +204,8 @@ export default function PaginaUsuarios() {
       {totalBajas > 0 && (
         <section aria-label="Usuarios dados de baja" className="space-y-3 pt-2">
           <Button
-            variant="ghost"
-            className="h-11 text-muted-foreground"
+            variant="outline"
+            className="h-11"
             aria-expanded={verBajas}
             onClick={() => setVerBajas(!verBajas)}
           >

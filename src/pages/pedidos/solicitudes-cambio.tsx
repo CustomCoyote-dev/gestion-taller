@@ -48,7 +48,7 @@ export function SolicitudesCambio({ pedido }: { pedido: PedidoBasico }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Solicitudes de cambio</h2>
         {puedeSolicitar && (
-          <Button className="h-11" onClick={() => setAbierto(true)}>
+          <Button variant="outline" className="h-11" onClick={() => setAbierto(true)}>
             <MessageSquareWarning aria-hidden />
             Solicitar cambio
           </Button>

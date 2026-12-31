@@ -70,7 +70,7 @@ export function DialogoTag({
               <Campo etiqueta="Nombre del tag" ayuda={seJunta ? `Ya existe ${nuevo}: sus diseños quedarán juntos.` : undefined}>
                 {(a) => <Input {...a} maxLength={40} autoComplete="off" className="h-11" value={texto} onChange={(e) => setTexto(e.target.value)} />}
               </Campo>
-              <Button type="button" variant="ghost" className="h-11 px-2 text-destructive" onClick={() => setQuitando(true)}>
+              <Button type="button" variant="destructive" className="h-11 px-2" onClick={() => setQuitando(true)}>
                 Quitar este tag
               </Button>
             </>

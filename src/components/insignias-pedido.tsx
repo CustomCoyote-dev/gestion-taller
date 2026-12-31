@@ -1,17 +1,18 @@
-import { CalendarClock, CalendarX2, Check, Tag, X, type LucideIcon } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, FileX2, ImageOff, MousePointerClick, Tag, X, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   ETIQUETA_ARTE,
   ETIQUETA_ESTADO,
   ETIQUETA_PIEZAS,
   ETIQUETA_PRODUCCION,
+  FALTA_ARCHIVO,
 } from '@/lib/etiquetas'
 import { diaLocal, esUrgente, hoy } from '@/lib/pedidos'
 import { diasDesde } from '@/lib/retraso'
 import { fecha, fechaCorta, plural } from '@/lib/texto'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { cn } from '@/lib/utils'
-import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad } from '@/types/database'
+import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad, Servicio } from '@/types/database'
 
 const GRIS = 'border-slate-300 bg-slate-100 text-slate-700'
 const AZUL = 'border-sky-300 bg-sky-50 text-sky-800'
@@ -126,6 +127,25 @@ export function InsigniasPendientes({ partidas }: { partidas: Pendiente[] }) {
 /** “Falta diseño” ya dice de qué se trata. */
 export function InsigniaDiseno({ estado }: { estado: EstadoArte }) {
   return <InsigniaLuz luz={luzArte(estado)} texto={estado === 'pendiente' ? ETIQUETA_ARTE[estado] : `Diseño: ${ETIQUETA_ARTE[estado]}`} />
+}
+
+/** `logo`: el cliente no lo ha mandado. `archivo`: ya está en la bóveda, sin su archivo de producción. */
+export type FaltaDiseno = 'logo' | 'archivo' | 'elegir' | 'nada'
+
+/** Qué le falta a un diseño mientras se captura el pedido. Cada caso tiene su texto, su ícono y su color. */
+export function InsigniaFaltaDiseno({ falta, servicio }: { falta: FaltaDiseno; servicio: Servicio }) {
+  const { texto, icono: Icono, color } = {
+    logo: { texto: 'Falta el logo del cliente', icono: ImageOff, color: ROJO },
+    archivo: { texto: FALTA_ARCHIVO[servicio], icono: FileX2, color: AMARILLO },
+    elegir: { texto: 'Falta elegir el diseño', icono: MousePointerClick, color: GRIS },
+    nada: { texto: 'Diseño listo', icono: Check, color: VERDE },
+  }[falta]
+  return (
+    <Badge variant="outline" className={cn('gap-1.5', color)}>
+      <Icono aria-hidden />
+      {texto}
+    </Badge>
+  )
 }
 
 export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: EstadoPiezas }) {

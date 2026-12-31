@@ -55,7 +55,8 @@
 - [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`4188f6b`, `024`, `crear-usuario` v3) — **APROBADO**
 - [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`d358703`, `025`) — **APROBADO**
 - [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`d4dca88`, `026`) — **APROBADO**
-- [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`027`, `a20397b`) y candado del último administrador (`028`) — *pendiente de revisión*
+- [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`a20397b`, `027`) y candado del último administrador (`4827d5e`, `028`) — **APROBADO**
+- [x] **Bloque 3 (`2X`):** asistente `Cliente → Diseños → Productos → Presupuesto` y botones en 3 niveles (solo frontend, sin migraciones) — *pendiente de revisión*
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`028`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -458,3 +459,36 @@
   2. Siempre queda un administrador activo: lo garantiza la base desde la `028` (autorizado por Nelson).
   3. El saludo de WhatsApp y `Quién recibe` usan el contacto si existe; si no, la empresa.
   4. En listas desplegables y otros textos de un renglón se lee `Empresa · Contacto`, para distinguir dos contactos de la misma empresa.
+
+### Revisión del Bloque 2 (`2V`: `a20397b`, `4827d5e`, `027`, `028`) — APROBADO (sin correcciones bloqueantes)
+
+* **Migración `027_empresa_primero.sql` y `src/lib/clientes.ts`:** Aprobado. `clientes_empresa_o_contacto` asegura al menos un nombre con texto, `clientes_de_boveda()` ordena por nombre visible y `lib/clientes.ts` centraliza formato, búsqueda y orden sin acentos evitando duplicados o `"null"` en pantallas, WhatsApp y ambos PDFs.
+* **Migración `028_ultimo_administrador.sql`:** Excelente blindaje con `pg_advisory_xact_lock` en `AFTER UPDATE/DELETE` impidiendo que dos administradores concurrentes o un cambio directo dejen el sistema sin administrador activo.
+* **Las 4 decisiones planteadas quedan VALIDADAS Y APROBADAS.**
+* **Siguiente paso:** quedan **Bloque 3 (`2X`: Asistente Diseños → Productos + jerarquía de botones)** y **Bloque 4 (`2W`: Bóveda con ponchado al crear, filtros y tags en MAYÚSCULAS con aviso al Admin)** antes de la validación en celular real y separar `taller-produccion` (`001`–`028`+).
+
+### Entrega del Bloque 3 (`2X`): Diseños antes que Productos y botones en 3 niveles (Claude, 2026-12-30) — PENDIENTE DE REVISIÓN
+
+* **100% frontend:** sin migraciones ni cambios en funciones.
+* **Paso 2, `Diseños` (`paso-disenos.tsx`):** elige uno o varios de `Del cliente` y `Del taller`, o crea uno con `Nuevo diseño` sin perder el avance. Sin diseño elegido, dos botones de un toque: `Sin diseño (solo nombres o etiqueta)` y `El cliente aún no envía el logo`. `Siguiente` nunca se bloquea.
+* **Qué falta:** `Falta el logo del cliente` (rojo) y `Falta el ponchado` (ámbar) tienen texto, ícono y color propios. En láser y vinil dice `Falta el archivo de láser` o `de corte`.
+* **Paso 3, `Productos` (`paso-productos.tsx` y `ubicaciones-producto.tsx`, antes `paso-arte.tsx`):** cada producto y sus ubicaciones van en la misma tarjeta.
+  * Con un solo diseño, se coloca solo si coincide el servicio.
+  * Con varios, son botones de un toque. Los de otro servicio van al final, sin poder usarse, y dicen por qué.
+  * Un aviso, que no detiene, nombra los diseños elegidos que ningún producto lleva.
+  * Con `Sin diseño`, la primera ubicación empieza en `Nombres` y la segunda en `Etiqueta`.
+* **Borrador:** lleva `version: 2`. Uno anterior se convierte sin perder lo capturado: los diseños se toman de sus ubicaciones. Uno dañado se borra.
+* **`Agregar producto`:** una sola pantalla, sin Cliente ni Diseños. Ofrece los diseños que ya lleva el pedido.
+* **Botones (`ui/button.tsx`):** Principal con relleno sólido; Secundario con contorno; Peligro con borde grueso rojo y fondo claro. Las opciones y pestañas elegidas ya no parecen botón principal: se marcan con contorno, fondo suave y negrita. Los botones de solo ícono no llevan contorno.
+* **Un principal por bloque:** pasaron a secundarios `Nuevo cliente` (en el asistente), `Registrar abono`, `Agregar nota`, `Solicitar cambio`, `Ayudar en este pedido`, `Descargar diseño` y `Guardar` de códigos Madeira. `Terminar trabajo` y `listo en todas` dejan el verde y usan el estilo principal.
+* **Verificado:**
+  * `npm run build` sin errores de TypeScript.
+  * Chromium a 360 y 1280 px con Administrador y Tienda, 47 comprobaciones en cada una de las 4 combinaciones: los 5 casos pedidos, revisando lo guardado en la base; 7 borradores viejos, incompletos o dañados; y un solo botón principal por paso, sin desborde.
+  * Taller, a los dos tamaños: empezar, marcar listo y llegar a `Terminar trabajo`. 0 consultas prohibidas y sin errores de consola.
+  * Datos y usuarios temporales borrados; los conteos de la base quedaron iguales.
+* **Sin probar:** celulares reales, la app instalada y los 2 PDF (no cambiaron).
+* **Decisiones por validar:**
+  1. Al elegir un segundo diseño, el primero se quita de las ubicaciones que todavía no tienen lugar; donde ya se dijo el lugar, se queda.
+  2. En `Agregar producto`, si el pedido lleva un solo diseño, también se coloca solo. Se puede cambiar o quitar.
+  3. Un diseño elegido en el paso 3 se suma a los del pedido y queda a un toque en los demás productos.
+  4. En Clientes, en celular, `Eliminar` muestra solo el ícono para no ocupar otro renglón.

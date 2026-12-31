@@ -234,7 +234,7 @@ export default function PaginaBoveda() {
                 </Button>
                 {esAdmin && (
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     className="h-11"
                     onClick={() => {
                       setDetalleId(null)

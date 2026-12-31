@@ -136,13 +136,13 @@ export default function PaginaClientes() {
                   )}
                   {esAdmin && !c.es_taller && (
                     <Button
-                      variant="outline"
-                      className="h-11 text-destructive"
+                      variant="destructive"
+                      className="h-11"
                       disabled={eliminar.isPending && eliminar.variables.id === c.id}
                       onClick={() => setPorEliminar(c)}
                     >
                       <Trash2 aria-hidden />
-                      Eliminar
+                      <span className="max-sm:sr-only">Eliminar</span>
                     </Button>
                   )}
                 </div>

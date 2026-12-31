@@ -14,12 +14,11 @@ import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { subirFotoPartida } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
-import { borradorNuevo, cotizableDe, importePartida, puedeCambiarProductos, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
+import { borradorNuevo, cotizableDe, importePartida, partidaDelPedido, puedeCambiarProductos, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { EditorPrecios } from '@/pages/pedidos/editor-precios'
 import { filaPartida, filasUbicacion, idsEnOrden } from '@/pages/pedidos/guardar-pedido'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
-import { PasoArte } from '@/pages/pedidos/paso-arte'
 import { PasoProductos } from '@/pages/pedidos/paso-productos'
 
 /** Un producto más en un pedido que nadie ha empezado. Mismos campos que al levantarlo. */
@@ -41,7 +40,12 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
   const cliente = useClientes().data?.find((c) => c.id === pedido.cliente_id) ?? null
   const navigate = useNavigate()
   const refrescar = useRefrescarPedido()
-  const [capturado, setCapturado] = useState<Borrador>(() => borradorNuevo(null))
+  const [capturado, setCapturado] = useState<Borrador>(() => {
+    // Los que ya lleva el pedido quedan a un toque, igual que al levantarlo.
+    const ids = new Set(pedido.partidas_pedido.flatMap((x) => x.ubicaciones_partida.map((u) => u.diseno_id)))
+    const suyos = disenos.filter((d) => ids.has(d.id)).map((d) => ({ id: d.id, servicio: d.tipo_servicio }))
+    return { ...borradorNuevo(null), disenos: suyos, partidas: [partidaDelPedido({ disenos: suyos, sinDiseno: null })] }
+  })
   // Fijo: reintentar tras perder la conexión no lo agrega dos veces.
   const [id] = useState(() => crypto.randomUUID())
   const [error, setError] = useState<string | null>(null)
@@ -81,7 +85,7 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
   }
 
   function enviar() {
-    const problema = [2, 3].map((paso) => validarPaso(paso, b, true)).find((x) => x !== null)
+    const problema = validarPaso(3, b, true)
     // Aquí hay un solo producto: su número sobra.
     const texto = problema?.replace(/^Producto 1( \([^)]*\))?: /, '')
     setError(texto ? texto[0].toUpperCase() + texto.slice(1) : null)
@@ -93,7 +97,6 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
       <EncabezadoDetalle volverA={`/pedidos/${pedido.id}`} textoVolver="Volver al pedido" titulo={`Agregar a ${pedido.folio}`} />
       <fieldset disabled={guardar.isPending} className="min-w-0 space-y-4">
         <PasoProductos {...props} unico />
-        <PasoArte {...props} unico />
         {cobra ? (
           <Card className="gap-4 p-4">
             <h2 className="font-semibold">Precio</h2>

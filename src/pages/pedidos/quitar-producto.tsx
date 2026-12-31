@@ -29,8 +29,8 @@ export function QuitarProducto({ pedido, partida: p }: { pedido: PedidoDetalle; 
   return (
     <>
       <Button
-        variant="ghost"
-        className="h-11 text-destructive"
+        variant="destructive"
+        className="h-11"
         aria-label={`Quitar ${p.tipo_producto} del pedido`}
         disabled={quitar.isPending}
         onClick={() => setAbierto(true)}

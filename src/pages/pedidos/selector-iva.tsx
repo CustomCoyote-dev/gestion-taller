@@ -10,7 +10,7 @@ export function SelectorIva({ valor, onCambiar }: { valor: TasaIva; onCambiar: (
           <Button
             type="button"
             key={tasa}
-            variant={valor === tasa ? 'default' : 'outline'}
+            variant="outline"
             aria-pressed={valor === tasa}
             className="h-11"
             onClick={() => onCambiar(tasa)}

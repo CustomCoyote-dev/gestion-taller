@@ -116,7 +116,7 @@ export default function PaginaCatalogoFotos() {
                   </Button>
                   {esAdmin && (
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       className="size-11 text-destructive"
                       aria-label={`Eliminar ${f.nombre}`}
                       disabled={eliminar.isPending && eliminar.variables.id === f.id}

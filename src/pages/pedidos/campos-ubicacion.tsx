@@ -62,7 +62,7 @@ export function CampoUbicacion({
       {onQuitar && (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           className="mt-8 size-11 text-destructive"
           aria-label={`Quitar ubicación ${numero}`}
           onClick={onQuitar}
@@ -158,7 +158,7 @@ export function SelectorTipoUbicacion({
         <Button
           type="button"
           key={tipo}
-          variant={valor === tipo ? 'default' : 'outline'}
+          variant="outline"
           aria-pressed={valor === tipo}
           disabled={tipo === 'nombres' && hayNombres && valor !== 'nombres'}
           className="h-11 min-w-0 flex-1 px-1 sm:flex-none sm:px-4"
@@ -202,7 +202,7 @@ export function ColoresUbicacion({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          variant={elegidos ? 'outline' : 'default'}
+          variant="outline"
           aria-pressed={!elegidos}
           className="h-11"
           onClick={() => onCambiar({ colores: null })}
@@ -213,7 +213,7 @@ export function ColoresUbicacion({
           <Button
             type="button"
             key={g.color}
-            variant={lleva(g) ? 'default' : 'outline'}
+            variant="outline"
             aria-pressed={lleva(g)}
             className="h-auto min-h-11 max-w-full whitespace-normal"
             onClick={() => alternar(g)}

@@ -40,7 +40,7 @@ export function FotoProducto({
       ) : (
         <BotonesFoto onElegir={(nueva) => onCambiar({ foto: nueva, fotoCatalogo: null })}>
           {hayCatalogo && (
-            <Button type="button" variant="secondary" className={ESTILO_BOTON_FOTO} onClick={() => setEligiendo(true)}>
+            <Button type="button" variant="outline" className={ESTILO_BOTON_FOTO} onClick={() => setEligiendo(true)}>
               <BookImage aria-hidden />
               Del catálogo
             </Button>

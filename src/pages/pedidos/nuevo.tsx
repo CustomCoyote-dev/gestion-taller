@@ -16,13 +16,13 @@ import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
 import { IndicadorPasos } from '@/pages/pedidos/indicador-pasos'
-import { PasoArte } from '@/pages/pedidos/paso-arte'
 import { PasoCliente } from '@/pages/pedidos/paso-cliente'
+import { PasoDisenos } from '@/pages/pedidos/paso-disenos'
 import { PasoProductos } from '@/pages/pedidos/paso-productos'
 import { PasoResumen } from '@/pages/pedidos/paso-resumen'
 import type { PerfilUsuario } from '@/types/database'
 
-const PASOS = ['Cliente', 'Productos', 'Diseño', 'Entrega']
+const PASOS = ['Cliente', 'Diseños', 'Productos', 'Presupuesto']
 const CLAVE = ['borrador-pedido']
 
 export type PropsPaso = { b: Borrador; cambiar: (cambios: Partial<Borrador>) => void }
@@ -173,8 +173,8 @@ export default function PaginaNuevoPedido() {
           <h1 className="text-xl font-semibold lg:text-2xl">Nuevo pedido</h1>
           {capturando && !bloqueado && (
             <Button
-              variant="outline"
-              className="h-11 gap-1 bg-card text-destructive has-[>svg]:px-1.5 sm:has-[>svg]:px-3"
+              variant="destructive"
+              className="h-11 gap-1 has-[>svg]:px-1.5 sm:has-[>svg]:px-3"
               onClick={() => setConfirmarAbortar(true)}
             >
               <X aria-hidden />
@@ -198,8 +198,8 @@ export default function PaginaNuevoPedido() {
 
       <fieldset disabled={bloqueado} className="min-w-0 space-y-4">
         {b.paso === 1 && <PasoCliente {...props} />}
-        {b.paso === 2 && <PasoProductos {...props} />}
-        {b.paso === 3 && <PasoArte {...props} />}
+        {b.paso === 2 && <PasoDisenos {...props} />}
+        {b.paso === 3 && <PasoProductos {...props} />}
         {b.paso === 4 && <PasoResumen {...props} />}
       </fieldset>
 
@@ -236,7 +236,7 @@ export default function PaginaNuevoPedido() {
             </Button>
           )}
           {b.paso < 4 ? (
-            <Button className="h-12 px-6" onClick={siguiente}>
+            <Button className="h-12 px-6 max-sm:flex-1" onClick={siguiente}>
               Siguiente
               <ArrowRight aria-hidden />
             </Button>

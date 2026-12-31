@@ -39,8 +39,8 @@ export function FormularioDiseno({
   diseno: DisenoConDetalle | null
   clienteInicial?: string
   servicioInicial?: Servicio | ''
-  /** Alta desde un pedido: cliente y servicio quedan fijos en los iniciales. */
-  onCreado?: (id: string) => void
+  /** Alta desde un pedido: el cliente queda fijo, y el servicio también si viene dado. */
+  onCreado?: (id: string, servicio: Servicio) => void
   onCerrar: () => void
 }) {
   const { rol } = usePerfil()
@@ -82,7 +82,7 @@ export function FormularioDiseno({
     },
     onSuccess: (id) => {
       toast.success(diseno ? 'Cambios guardados' : `Se creó el diseño ${nombre.trim()}`)
-      if (!diseno && id) onCreado?.(id)
+      if (!diseno && id && servicio) onCreado?.(id, servicio)
       onCerrar()
       return refrescar()
     },
@@ -156,7 +156,7 @@ export function FormularioDiseno({
               <NativeSelect
                 {...a}
                 required
-                disabled={tieneVersiones || desdePedido}
+                disabled={tieneVersiones || (desdePedido && servicioInicial !== '')}
                 className="h-11"
                 value={servicio}
                 onChange={(e) => setServicio(e.target.value as Servicio)}

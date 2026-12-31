@@ -64,6 +64,7 @@ export function SelectorTags({
             <li key={t} className="min-w-0 max-w-full">
               <Button
                 type="button"
+                variant="outline"
                 className="h-auto min-h-11 max-w-full rounded-full whitespace-normal"
                 aria-label={`Quitar el tag ${t}`}
                 onClick={() => onCambiar(valor.filter((x) => x !== t))}

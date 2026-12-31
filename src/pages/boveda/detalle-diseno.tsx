@@ -223,7 +223,6 @@ function FilaVersion({
         <div className="flex flex-wrap gap-2">
           {v.archivo_produccion_path && (
             <BotonDescargar
-              variante={v.es_vigente ? 'default' : 'outline'}
               ruta={v.archivo_produccion_path}
               nombre={v.archivo_produccion_nombre ?? `version-${v.numero_version}.${extensionDe(v.archivo_produccion_path)}`}
             >
@@ -246,7 +245,7 @@ function FilaVersion({
           )}
           {onEliminar && (
             <Button
-              variant="outline"
+              variant="destructive"
               className="h-11"
               aria-label={`Eliminar la versión ${v.numero_version}`}
               disabled={ocupada}

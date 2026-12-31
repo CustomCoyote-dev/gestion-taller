@@ -53,7 +53,7 @@ function Codigo({ partidaId, versionId, hilo: h }: { partidaId: string; versionI
           disabled={completar.isPending}
           onChange={(e) => setCodigo(e.target.value.replace(/[^0-9]/g, ''))}
         />
-        <Button type="submit" className="h-12" disabled={completar.isPending || codigo.length !== 4}>
+        <Button type="submit" variant="outline" className="h-12" disabled={completar.isPending || codigo.length !== 4}>
           {completar.isPending ? 'Guardando…' : 'Guardar'}
         </Button>
       </form>

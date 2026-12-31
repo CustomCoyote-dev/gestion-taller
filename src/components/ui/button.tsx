@@ -7,17 +7,19 @@ const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
+      // Tres niveles. En cada bloque o paso, un solo principal: lo que avanza o guarda.
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        // Principal: relleno sólido.
+        default: "bg-primary font-semibold text-primary-foreground shadow-sm hover:bg-primary/90",
+        // Peligro: borde grueso y fondo rojo claro. Solo lo que destruye o alerta.
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "border-2 border-destructive bg-red-50 font-semibold text-destructive hover:bg-red-100 focus-visible:border-destructive focus-visible:ring-destructive/30",
+        // Secundario: contorno. Lo elegido (`aria-pressed`) se marca sin parecer principal.
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "border border-foreground/25 bg-card shadow-xs hover:bg-accent hover:text-accent-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary",
+        // Secundario sin contorno: solo íconos y pestañas.
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
+          "hover:bg-accent hover:text-accent-foreground aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

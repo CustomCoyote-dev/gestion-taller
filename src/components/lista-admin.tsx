@@ -37,7 +37,7 @@ export function ListaError({ error, reintentar }: { error: unknown; reintentar: 
       icono={CloudOff}
       titulo="No se pudo cargar la información"
       acciones={
-        <Button className="h-12 px-6" onClick={reintentar}>
+        <Button variant="outline" className="h-12 px-6" onClick={reintentar}>
           <RefreshCw aria-hidden />
           Reintentar
         </Button>

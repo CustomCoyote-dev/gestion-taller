@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
@@ -8,21 +9,25 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
+import { useDisenos } from '@/hooks/use-disenos'
 import { fotoDeCatalogo, modelosDeCatalogo } from '@/lib/catalogo'
 import { ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
+  conDisenoDelPedido,
   estadoPiezasDe,
   filaNueva,
   llevaMarca,
   marcaDe,
-  partidaNueva,
+  nombresConCantidades,
+  partidaDelPedido,
   TIPOS_PRODUCTO,
   totalPiezas,
+  type Borrador,
   type CantidadesBorrador,
+  type DisenoPedido,
   type FilaColor,
   type PartidaBorrador,
 } from '@/lib/pedidos'
-import { seguirColor } from '@/lib/nombres'
 import { TALLAS } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { FotoProducto } from '@/pages/pedidos/foto-producto'
@@ -31,6 +36,7 @@ import { SelectorColor } from '@/pages/pedidos/selector-color'
 import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import { SelectorModelo } from '@/pages/pedidos/selector-modelo'
 import { SelectorRevision } from '@/pages/pedidos/selector-revision'
+import { UbicacionesProducto } from '@/pages/pedidos/ubicaciones-producto'
 import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
 
 const ETIQUETA_MODO: Record<PartidaBorrador['modo'], string> = {
@@ -56,18 +62,30 @@ function modosDe(tipo: string, actual: CantidadesBorrador['modo']): CantidadesBo
 }
 
 export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico?: boolean }) {
-  function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>) {
+  const disenos = useDisenos().data ?? []
+  function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>, delPedido: Partial<Borrador> = {}) {
     cambiar({
+      ...delPedido,
       partidas: b.partidas.map((p) => {
         if (p.id !== id) return p
         const nueva = { ...p, ...cambios }
         // Un diseño de bordado no sirve para láser, ni al revés.
         return nueva.servicio === p.servicio
           ? nueva
-          : { ...nueva, ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })) }
+          : { ...nueva, ubicaciones: p.ubicaciones.map((u) => conDisenoDelPedido({ ...u, disenoId: '' }, nueva.servicio, b)) }
       }),
     })
   }
+  function ponerDiseno(p: PartidaBorrador, ubicacionId: string, diseno: DisenoPedido) {
+    cambiarPartida(
+      p.id,
+      { ubicaciones: p.ubicaciones.map((u) => (u.id === ubicacionId ? { ...u, disenoId: diseno.id, porEnviar: false } : u)) },
+      b.disenos.some((d) => d.id === diseno.id) ? {} : { disenos: [...b.disenos, diseno], sinDiseno: null },
+    )
+  }
+  const sinColocar = b.disenos.flatMap(({ id }) =>
+    b.partidas.some((p) => p.ubicaciones.some((u) => u.disenoId === id)) ? [] : (disenos.find((d) => d.id === id)?.nombre_diseno ?? []),
+  )
 
   return (
     <>
@@ -78,10 +96,22 @@ export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico
           titulo={unico ? 'Producto' : `Producto ${i + 1}`}
           onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
           onQuitar={b.partidas.length > 1 ? () => cambiar({ partidas: b.partidas.filter((x) => x.id !== p.id) }) : undefined}
-        />
+        >
+          <UbicacionesProducto
+            b={b}
+            partida={p}
+            onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
+            onDiseno={(ubicacionId, diseno) => ponerDiseno(p, ubicacionId, diseno)}
+          />
+        </EditorPartida>
       ))}
+      {!unico && sinColocar.length > 0 && (
+        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm break-words text-amber-900">
+          Todavía sin colocar: <span className="font-medium">{sinColocar.join(', ')}</span>. Ponlo en una ubicación o agrega el producto que lo lleva.
+        </p>
+      )}
       {!unico && (
-        <Button variant="outline" className="h-12 w-full" onClick={() => cambiar({ partidas: [...b.partidas, partidaNueva()] })}>
+        <Button variant="outline" className="h-12 w-full" onClick={() => cambiar({ partidas: [...b.partidas, partidaDelPedido(b)] })}>
           <Plus aria-hidden />
           Agregar otro producto
         </Button>
@@ -95,11 +125,14 @@ function EditorPartida({
   titulo,
   onCambiar,
   onQuitar,
+  children,
 }: {
   partida: PartidaBorrador
   titulo: string
   onCambiar: (cambios: Partial<PartidaBorrador>) => void
   onQuitar?: () => void
+  /** Sus ubicaciones. */
+  children: ReactNode
 }) {
   const { rol } = usePerfil()
   const fotos = useCatalogoFotos().data ?? []
@@ -146,7 +179,7 @@ function EditorPartida({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">{titulo}</h2>
         {onQuitar && (
-          <Button variant="outline" className="h-11 text-destructive" onClick={onQuitar}>
+          <Button variant="destructive" className="h-11" onClick={onQuitar}>
             <Trash2 aria-hidden />
             Quitar producto
           </Button>
@@ -216,7 +249,7 @@ function EditorPartida({
         </Campo>
       </div>
 
-      <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: seguirColor(p.nombres, p.filas, c.filas) })} />
+      <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: nombresConCantidades(p, c) })} />
 
       <Campo etiqueta="Estado de las piezas" ayuda="Se sugiere según el origen; cámbialo si no corresponde.">
         {(a) => (
@@ -237,7 +270,7 @@ function EditorPartida({
       {parcial && (
         <Campo
           etiqueta="¿Qué falta por llegar? (opcional)"
-          ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala en la lista de nombres del siguiente paso."
+          ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala en la lista de nombres de más abajo."
         >
           {(a) => (
             <Textarea
@@ -251,6 +284,7 @@ function EditorPartida({
       )}
       {rol === 'admin' && <SelectorRevision valor={p.revision} onCambiar={(revision) => onCambiar({ revision })} />}
       {!otro && descripcion}
+      {children}
     </Card>
   )
 }
@@ -275,7 +309,7 @@ export function EditorCantidades({
             <Button
               type="button"
               key={modo}
-              variant={p.modo === modo ? 'default' : 'outline'}
+              variant="outline"
               aria-pressed={p.modo === modo}
               className="h-11"
               onClick={() => onCambiar({ modo })}
@@ -328,7 +362,7 @@ function RenglonesColor({
             {filas.length > 1 && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 className="size-11 text-destructive"
                 aria-label={`Quitar color ${f.color || i + 1}`}
                 onClick={() => onCambiar(filas.filter((x) => x.id !== f.id))}

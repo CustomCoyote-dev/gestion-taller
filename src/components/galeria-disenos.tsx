@@ -23,15 +23,18 @@ export function GaleriaDisenos({
   buscador = true,
   deshabilitada = false,
   conCliente = false,
+  detalle,
   onElegir,
 }: {
   disenos: DisenoConDetalle[]
-  /** Id marcado. Sin definir: tocar uno lo abre, no lo selecciona. */
-  elegido?: string
+  /** Id marcado, o varios. Sin definir: tocar uno lo abre, no lo selecciona. */
+  elegido?: string | readonly string[]
   buscador?: boolean
   deshabilitada?: boolean
   /** Cuando se mezclan diseños de varios. */
   conCliente?: boolean
+  /** Un renglón más bajo el nombre. */
+  detalle?: (d: DisenoConDetalle) => string
   onElegir: (id: string) => void
 }) {
   const [busqueda, setBusqueda] = useState('')
@@ -55,7 +58,7 @@ export function GaleriaDisenos({
       {visibles.length === 0 && <p className="text-sm text-muted-foreground">Ningún diseño coincide.</p>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {mostrados.map((d) => {
-          const activo = d.id === elegido
+          const activo = typeof elegido === 'string' ? d.id === elegido : !!elegido?.includes(d.id)
           return (
             <li key={d.id} className="min-w-0">
               <button
@@ -72,6 +75,7 @@ export function GaleriaDisenos({
                 <span className="min-w-0 break-words">
                   {d.nombre_diseno}
                   {conCliente && <span className="block font-normal text-muted-foreground">{clienteEnLinea(d.clientes)}</span>}
+                  {detalle && <span className="block font-normal text-muted-foreground">{detalle(d)}</span>}
                 </span>
                 {activo && (
                   <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">

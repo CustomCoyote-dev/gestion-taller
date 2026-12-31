@@ -30,7 +30,7 @@ export function Miniatura({ ruta, alt, className }: { ruta: string | null; alt: 
   }
 
   return (
-    <div className={cn('flex items-center justify-center overflow-hidden rounded-md border bg-white', className)}>
+    <div className={cn('@container flex items-center justify-center overflow-hidden rounded-md border bg-white', className)}>
       {contenido}
     </div>
   )
@@ -39,8 +39,9 @@ export function Miniatura({ ruta, alt, className }: { ruta: string | null; alt: 
 function Icono({ icono: Dibujo, texto }: { icono: LucideIcon; texto: string }) {
   return (
     <span className="flex flex-col items-center gap-1 p-2 text-center text-xs text-muted-foreground">
-      <Dibujo className="size-8" aria-hidden />
-      {texto}
+      <Dibujo className="size-8 @max-[4.5rem]:size-6" aria-hidden />
+      {/* En las chicas solo cabe el ícono. */}
+      <span className="@max-[4.5rem]:sr-only">{texto}</span>
     </span>
   )
 }

@@ -6,20 +6,18 @@ import { useDescargar } from '@/hooks/use-url-firmada'
 export function BotonDescargar({
   ruta,
   nombre,
-  variante = 'outline',
   className = 'h-11',
   children,
 }: {
   ruta: string
   nombre: string
-  variante?: 'default' | 'outline'
   className?: string
   children: ReactNode
 }) {
   const descargar = useDescargar()
   return (
     <Button
-      variant={variante}
+      variant="outline"
       className={className}
       title={nombre}
       disabled={descargar.isPending}
