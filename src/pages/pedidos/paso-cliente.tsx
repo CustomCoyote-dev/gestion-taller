@@ -1,4 +1,4 @@
-import { ArrowDownUp, Plus, UserRoundCheck } from 'lucide-react'
+import { ArrowDownUp, Check, Plus, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
@@ -17,11 +17,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { ZonaError } from '@/components/zona-error'
 import { usePerfil } from '@/contexts/auth-context'
 import { useClientes } from '@/hooks/use-clientes'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { coincideCliente, porNombreCliente } from '@/lib/clientes'
 import { entregaNueva } from '@/lib/entrega'
+import { CAMPO, type Borrador } from '@/lib/pedidos'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import type { Cliente } from '@/types/database'
@@ -36,18 +38,27 @@ const ORDENES = {
 }
 type Orden = keyof typeof ORDENES
 
-export function PasoCliente({ b, cambiar }: PropsPaso) {
+export function PasoCliente({
+  b,
+  cambiar,
+  onElegido,
+}: PropsPaso & {
+  /** Con una sola sucursal no queda nada más que elegir aquí: sigue el paso 2. */
+  onElegido: (cambios: Partial<Borrador>) => void
+}) {
   const { rol } = usePerfil()
   const clientes = useClientes()
   const sucursales = useSucursales()
   const [busqueda, setBusqueda] = useState('')
-  // La lista completa se despliega al tocar la búsqueda.
-  const [abierta, setAbierta] = useState(false)
+  const variasSucursales = sucursales.activas.length > 1
+  // Con varias sucursales, ya elegido el cliente, lo que falta es la sucursal: la lista se pliega.
+  const [cambiando, setCambiando] = useState(false)
+  const abierta = !b.cliente || !variasSucursales || cambiando
   const [orden, setOrden] = useState<Orden>('az')
   const [creando, setCreando] = useState(false)
 
   function elegir(cliente: Cliente) {
-    cambiar({
+    const cambios: Partial<Borrador> = {
       cliente,
       // Los diseños y los datos de envío son de cada cliente: los de antes ya no aplican.
       ...(cliente.id !== b.cliente?.id && {
@@ -58,9 +69,11 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
           ubicaciones: p.ubicaciones.map((u) => ({ ...u, disenoId: '' })),
         })),
       }),
-    })
+    }
+    if (!variasSucursales) return onElegido(cambios)
+    cambiar(cambios)
     setBusqueda('')
-    setAbierta(false)
+    setCambiando(false)
   }
 
   const resultados = (clientes.data ?? []).filter((c) => coincideCliente(c, busqueda)).sort(ORDENES[orden].comparar)
@@ -68,7 +81,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
 
   return (
     <>
-      {b.cliente ? (
+      {b.cliente && (
         <Card className="flex-row flex-wrap items-center justify-between gap-4 border-primary p-4">
           <div className="flex min-w-0 items-center gap-3">
             <UserRoundCheck className="size-6 shrink-0 text-primary" aria-hidden />
@@ -78,12 +91,15 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
               {b.cliente.telefono && <p className="text-sm text-muted-foreground">{b.cliente.telefono}</p>}
             </div>
           </div>
-          <Button variant="outline" className="h-11" onClick={() => cambiar({ cliente: null })}>
-            Cambiar cliente
-          </Button>
+          {!abierta && (
+            <Button variant="outline" className="h-11" onClick={() => setCambiando(true)}>
+              Cambiar cliente
+            </Button>
+          )}
         </Card>
-      ) : (
-        <>
+      )}
+      {abierta && (
+        <ZonaError campo={CAMPO.cliente} className="space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="flex min-w-0 flex-1">
               <Input
@@ -93,16 +109,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
                 placeholder="Buscar cliente"
                 className="h-12 min-w-0 flex-1 rounded-r-none bg-card focus-visible:z-10"
                 value={busqueda}
-                // También con clic: al volver del menú de orden, el campo ya podía tener el foco.
-                onClick={() => setAbierta(true)}
-                onFocus={() => setAbierta(true)}
-                onChange={(e) => {
-                  setBusqueda(e.target.value)
-                  setAbierta(true)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setAbierta(false)
-                }}
+                onChange={(e) => setBusqueda(e.target.value)}
               />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -119,10 +126,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
                   <DropdownMenuLabel>Ordenar por</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={orden}
-                    onValueChange={(valor) => {
-                      setOrden(valor as Orden)
-                      setAbierta(true)
-                    }}
+                    onValueChange={(valor) => setOrden(valor as Orden)}
                   >
                     {Object.entries(ORDENES).map(([valor, { texto }]) => (
                       <DropdownMenuRadioItem key={valor} value={valor} className="min-h-11">
@@ -141,45 +145,45 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
             )}
           </div>
 
-          {abierta && (
-            <section aria-label="Clientes" className="space-y-3">
-              {clientes.data === undefined ? (
-                clientes.isError ? (
-                  <ListaError error={clientes.error} reintentar={() => void clientes.refetch()} />
-                ) : (
-                  <ListaCargando />
-                )
-              ) : resultados.length === 0 ? (
-                <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
-                  {clientes.data.length === 0 ? 'Todavía no hay clientes registrados.' : 'Ningún cliente coincide.'}
-                  {rol === 'encargado_taller' && ' Tienda o un administrador puede registrarlo.'}
-                </p>
+          <section aria-label="Clientes" className="space-y-3">
+            {clientes.data === undefined ? (
+              clientes.isError ? (
+                <ListaError error={clientes.error} reintentar={() => void clientes.refetch()} />
               ) : (
-                <>
-                  <ul className="divide-y overflow-hidden rounded-md border bg-card">
-                    {mostrados.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          type="button"
-                          className="min-h-14 w-full px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
-                          onClick={() => elegir(c)}
-                        >
-                          <NombreCliente cliente={c} />
-                          {c.telefono && <span className="text-sm text-muted-foreground">{c.telefono}</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  {botonMas}
-                </>
-              )}
-            </section>
-          )}
-        </>
+                <ListaCargando />
+              )
+            ) : resultados.length === 0 ? (
+              <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
+                {clientes.data.length === 0 ? 'Todavía no hay clientes registrados.' : 'Ningún cliente coincide.'}
+                {rol === 'encargado_taller' && ' Tienda o un administrador puede registrarlo.'}
+              </p>
+            ) : (
+              <>
+                <ul className="divide-y overflow-hidden rounded-md border bg-card">
+                  {mostrados.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        aria-current={c.id === b.cliente?.id || undefined}
+                        className="relative min-h-14 w-full px-3 py-2 text-left outline-none aria-[current]:bg-primary/5 aria-[current]:pr-11 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+                        onClick={() => elegir(c)}
+                      >
+                        <NombreCliente cliente={c} />
+                        {c.telefono && <span className="text-sm text-muted-foreground">{c.telefono}</span>}
+                        {c.id === b.cliente?.id && <Check className="absolute top-1/2 right-3 size-5 -translate-y-1/2 text-primary" aria-hidden />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {botonMas}
+              </>
+            )}
+          </section>
+        </ZonaError>
       )}
 
-      {sucursales.activas.length > 1 && (
-        <div className="grid gap-4 sm:grid-cols-2">
+      {variasSucursales && (
+        <ZonaError campo={CAMPO.sucursales} className="grid gap-4 space-y-0 sm:grid-cols-2">
           {(
             [
               ['Sucursal que recibe el pedido', 'sucursalOrigenId'],
@@ -199,7 +203,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
               )}
             </Campo>
           ))}
-        </div>
+        </ZonaError>
       )}
 
       {creando && <FormularioCliente cliente={null} onCreado={elegir} onCerrar={() => setCreando(false)} />}

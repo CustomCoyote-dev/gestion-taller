@@ -9,9 +9,12 @@ import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { Miniatura } from '@/components/miniatura'
 import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { ZonaError } from '@/components/zona-error'
 import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
+  CAMPO,
   cambiarTipoUbicacion,
   disenosUsados,
   estadoPiezasDe,
@@ -112,7 +115,7 @@ function EstadoDiseno({ partida: p, disenos }: { partida: PartidaBorrador; disen
         <p className="text-sm text-muted-foreground">
           Puedes seguir.{' '}
           {pendientes.every((f) => f === 'archivo')
-            ? 'Al subir su archivo a la bóveda, pasa a “Listo” solo.'
+            ? 'Al subir su archivo a la bóveda, queda listo solo.'
             : 'El diseño se puede agregar después desde el pedido.'}
         </p>
       )}
@@ -144,7 +147,7 @@ function EditorUbicacion({
   onQuitar?: () => void
 }) {
   return (
-    <div role="group" aria-label={`Ubicación ${numero}`} className="space-y-4 rounded-md border p-3">
+    <div role="group" aria-label={`Ubicación ${numero}`} className="space-y-4 rounded-lg bg-fondo p-3">
       <div className="flex min-h-11 items-center gap-2">
         <span aria-hidden>
           <NumeroUbicacion numero={numero} tipo={u.tipo} className="block" />
@@ -174,14 +177,16 @@ function EditorUbicacion({
       <ColoresUbicacion ubicacion={u} numero={numero} cantidades={partida} onCambiar={onCambiar} />
       <MedidasUbicacion ubicacion={u} onCambiar={onCambiar} />
       {u.tipo === 'nombres' && (
-        <SeccionNombres
-          valor={partida}
-          tipo={partida.tipo}
-          servicio={partida.servicio}
-          ubicacion={u.ubicacion}
-          parcial={estadoPiezasDe(partida) === 'recibido_parcial'}
-          onCambiar={onPartida}
-        />
+        <ZonaError campo={CAMPO.nombres(partida.id)}>
+          <SeccionNombres
+            valor={partida}
+            tipo={partida.tipo}
+            servicio={partida.servicio}
+            ubicacion={u.ubicacion}
+            parcial={estadoPiezasDe(partida) === 'recibido_parcial'}
+            onCambiar={onPartida}
+          />
+        </ZonaError>
       )}
     </div>
   )
@@ -294,7 +299,7 @@ function DisenoUbicacion({
   )
 }
 
-/** El lugar se elige de la lista o tocando el dibujo. Ya elegido, solo se ve esa parte. */
+/** El lugar se toca en el dibujo. Ya elegido, solo se ve esa parte. Sin dibujo, se elige de una lista. */
 function LugarUbicacion({
   ubicacion: u,
   numero,
@@ -302,44 +307,100 @@ function LugarUbicacion({
   onCambiar,
 }: Pick<Parameters<typeof EditorUbicacion>[0], 'ubicacion' | 'numero' | 'partida' | 'onCambiar'>) {
   const [cambiando, setCambiando] = useState(false)
-  const enDibujo = tieneVista(p.tipo, u.ubicacion.trim())
-  const tocando = tieneDiagrama(p.tipo) && (!u.ubicacion.trim() || cambiando)
+  const [escribiendo, setEscribiendo] = useState(false)
+  const lugar = u.ubicacion.trim()
+  const enDibujo = tieneVista(p.tipo, lugar)
+  // También la escrita antes, o la de otro tipo de producto.
+  const otra = escribiendo || (lugar !== '' && !enDibujo && !cambiando)
 
   function ubicar(ubicacion: string) {
     onCambiar({ ubicacion })
     setCambiando(false)
+    setEscribiendo(false)
+  }
+
+  if (!tieneDiagrama(p.tipo)) {
+    return (
+      <ZonaError campo={CAMPO.lugar(u.id)}>
+        <Campo etiqueta="¿Dónde va?">
+          {(a) => (
+            <ListaUbicaciones
+              {...a}
+              valor={u.ubicacion}
+              sugeridas={ubicacionesSugeridas(p.tipo, p.servicio)}
+              etiquetaOtra={`¿Cuál ubicación? (${numero})`}
+              vacia={!u.ubicacion && <OpcionTitulo>Elige la ubicación</OpcionTitulo>}
+              onCambiar={(ubicacion) => onCambiar({ ubicacion })}
+            />
+          )}
+        </Campo>
+      </ZonaError>
+    )
   }
 
   return (
-    <div className="space-y-3">
-      <Campo etiqueta="¿Dónde va?">
-        {(a) => (
-          <ListaUbicaciones
-            {...a}
-            valor={u.ubicacion}
-            sugeridas={ubicacionesSugeridas(p.tipo, p.servicio)}
-            etiquetaOtra={`¿Cuál ubicación? (${numero})`}
-            vacia={!u.ubicacion && <OpcionTitulo>Elige la ubicación</OpcionTitulo>}
-            onCambiar={ubicar}
-          />
-        )}
-      </Campo>
-      {tocando ? (
-        <div role="group" aria-label={`Dibujo para la ubicación ${numero}`} className="space-y-2 rounded-lg border bg-white p-3">
-          <p className="text-sm font-medium">O toca el dibujo</p>
-          <DibujoTocable tipo={p.tipo} ubicaciones={p.ubicaciones} activa={u.id} mostrarVacias onTocar={ubicar} />
+    <ZonaError campo={CAMPO.lugar(u.id)}>
+      {otra ? (
+        <div className="space-y-2">
+          <Campo etiqueta="¿Dónde va?">
+            {(a) => (
+              <Input
+                {...a}
+                autoFocus={escribiendo}
+                placeholder="Ej. Bolsillo trasero"
+                autoComplete="off"
+                className="h-11"
+                value={u.ubicacion}
+                onChange={(e) => {
+                  // Al escribir una del dibujo, el campo no debe desaparecer.
+                  setEscribiendo(true)
+                  onCambiar({ ubicacion: e.target.value })
+                }}
+              />
+            )}
+          </Campo>
+          <Button
+            variant="ghost"
+            className="h-11 px-3 text-primary"
+            onClick={() => {
+              setEscribiendo(false)
+              setCambiando(true)
+            }}
+          >
+            <Pencil aria-hidden />
+            Elegir en el dibujo
+          </Button>
+        </div>
+      ) : !lugar || cambiando ? (
+        <div role="group" aria-label={`Dibujo para la ubicación ${numero}`} className="space-y-2">
+          <p className="text-sm font-medium">¿Dónde va? Toca el dibujo</p>
+          <div className="rounded-lg bg-white p-3">
+            <DibujoTocable tipo={p.tipo} ubicaciones={p.ubicaciones} activa={u.id} mostrarVacias onTocar={ubicar} />
+          </div>
+          <Button
+            variant="ghost"
+            className="h-11 px-3 text-primary"
+            onClick={() => {
+              setCambiando(false)
+              setEscribiendo(true)
+              if (enDibujo) onCambiar({ ubicacion: '' })
+            }}
+          >
+            Otra ubicación…
+          </Button>
         </div>
       ) : (
-        enDibujo && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3">
-            <VistaUbicacion tipo={p.tipo} ubicacion={u.ubicacion.trim()} numero={numero} clase={u.tipo} className="w-36" />
+        <div className="space-y-2">
+          <p className="text-sm font-medium">¿Dónde va?</p>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-3">
+            <VistaUbicacion tipo={p.tipo} ubicacion={lugar} numero={numero} clase={u.tipo} className="w-36" />
             <Button variant="outline" className="h-11" onClick={() => setCambiando(true)}>
               <Pencil aria-hidden />
-              Cambiar en el dibujo
+              Cambiar
             </Button>
           </div>
-        )
+        </div>
       )}
-    </div>
+    </ZonaError>
   )
 }

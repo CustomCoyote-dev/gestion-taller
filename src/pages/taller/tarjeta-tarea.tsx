@@ -9,6 +9,7 @@ import type { Trabajo } from '@/hooks/use-taller'
 import { nombreProduccion } from '@/lib/archivos'
 import { piezasPorColor, porRevisar, renglonesPiezas, type NombrePorHacer, type Tarea } from '@/lib/avance-taller'
 import { tonoUbicacion } from '@/lib/colores-ubicacion'
+import { FALTA_ARCHIVO } from '@/lib/etiquetas'
 import { textoMedidas } from '@/lib/medidas'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { marcaModelo } from '@/lib/pedidos'
@@ -93,9 +94,9 @@ export function TarjetaTarea({
             </p>
           )}
           {!tarea.hecha && tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && (
-            <p className="text-lg font-medium text-red-800">Sin instrucciones de la etiqueta. Pregunta a tienda cómo va.</p>
+            <p className="text-lg font-medium text-amber-900">Sin instrucciones de la etiqueta. Pregunta a tienda cómo va.</p>
           )}
-          {!u && !tarea.hecha && <p className="text-lg font-medium text-red-800">Falta decir dónde van. Pregunta a tienda.</p>}
+          {!u && !tarea.hecha && <p className="text-lg font-medium text-amber-900">Falta decir dónde van. Pregunta a tienda.</p>}
           {tarea.tipo !== 'diseno' && medidas && <p className="text-lg font-semibold">{medidas}</p>}
         </section>
 
@@ -117,7 +118,7 @@ export function TarjetaTarea({
                 Descargar diseño
               </BotonDescargar>
             ) : (
-              <p className="font-medium text-red-800">Todavía no hay archivo. Súbelo en la Bóveda o avisa con “Pendiente por…”.</p>
+              <p className="font-medium text-amber-900">{FALTA_ARCHIVO[t.servicio]}. Súbelo en la Bóveda o avisa con “Pendiente por…”.</p>
             )}
           </section>
         )}
@@ -166,14 +167,14 @@ export function TarjetaTarea({
       <section aria-label="Piezas" className="space-y-1 text-lg">
         <Piezas trabajo={t} tarea={tarea} />
         {tarea.sinLlegar > 0 && !tarea.hecha && (
-          <p className="font-medium text-red-800">
+          <p className="font-medium text-amber-900">
             {tarea.sinLlegar === tarea.piezas ? 'Todavía no llegan' : `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`}
           </p>
         )}
       </section>
 
       {faltan > 0 && (
-        <p className="text-lg font-medium text-red-800">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
+        <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
       )}
 
       {/* Solo si un administrador la pidió. Va una sola vez, en el primer bordado. */}
@@ -340,7 +341,7 @@ function Nombre({
             {n.color && <NombreColor color={n.color} />}
             {n.talla && n.talla !== UNITALLA && <span>Talla {n.talla}</span>}
             {n.ubicacion && n.ubicacion !== lugar && <span className="font-semibold">Va en: {n.ubicacion}</span>}
-            {n.falta && <span className="font-medium text-red-800">La prenda no ha llegado</span>}
+            {n.falta && <span className="font-medium text-amber-900">La prenda no ha llegado</span>}
           </span>
         </span>
       </label>

@@ -1,6 +1,6 @@
 import { ChevronRight, Package } from 'lucide-react'
 import { Link } from 'react-router'
-import { FechaCompromiso, InsigniaEstado, InsigniaUrgente, InsigniasPendientes } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaPausa, InsigniaUrgente, InsigniasPendientes } from '@/components/insignias-pedido'
 import { NombreCliente } from '@/components/nombre-cliente'
 import { Badge } from '@/components/ui/badge'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
@@ -29,15 +29,13 @@ export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
             <InsigniaEstado estado={p.estado_general} esperaAnticipo={anticipoEnEspera(p) > 0} />
             <InsigniaUrgente pedido={p} />
             {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
-            {p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema') && (
-              <Badge variant="destructive">PENDIENTE</Badge>
-            )}
+            {p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema') && <InsigniaPausa />}
           </div>
           <NombreCliente cliente={p.clientes} />
           {/* Incompleto no está agendado, aunque ya tuviera fecha. */}
           {!porCompletar(p) && <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />}
           {porCompletar(p) && (
-            <p className="text-sm font-medium break-words text-red-800">
+            <p className="text-sm font-medium break-words text-amber-900">
               Falta: {faltas.length > 0 ? faltas.join(', ') : 'fecha de entrega'}
             </p>
           )}

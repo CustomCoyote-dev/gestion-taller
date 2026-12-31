@@ -50,9 +50,9 @@ export const ETIQUETA_SERVICIO: Record<Servicio, string> = {
 
 /** El diseño existe, pero no su archivo de producción. */
 export const FALTA_ARCHIVO: Record<Servicio, string> = {
-  bordado: 'Falta el ponchado',
-  laser: 'Falta el archivo de láser',
-  vinil: 'Falta el archivo de corte',
+  bordado: 'Falta ponchado',
+  laser: 'Falta archivo de láser',
+  vinil: 'Falta archivo de corte',
 }
 
 export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {
@@ -63,24 +63,28 @@ export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {
   aprobado: 'Aprobado',
 }
 
-/** Hasta “Por completar”, el pedido es de tienda; desde “Por empezar”, del taller. */
+/**
+ * Un solo nombre por etapa, el mismo en pedidos, productos y pestañas: Por empezar → En curso → Terminado
+ * (producto) → Listo para entregar (pedido). Hasta “Por completar”, el pedido es de tienda.
+ */
 export const ETIQUETA_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: 'Cotización',
   en_preparacion: 'Por completar',
   listo_para_producir: 'Por empezar',
-  en_produccion: 'En trabajo',
-  control_calidad: 'En trabajo',
-  listo_entrega: 'Listo',
+  en_produccion: 'En curso',
+  control_calidad: 'En curso',
+  listo_entrega: 'Listo para entregar',
   entregado: 'Entregado',
   cancelado: 'Cancelado',
 }
 
-export const ETIQUETA_ARTE: Record<EstadoArte, string> = {
+/** `por_revisar`: el diseño está elegido, pero sin su archivo. El nombre depende del servicio. */
+export const etiquetasArte = (servicio: Servicio): Record<EstadoArte, string> => ({
   pendiente: 'Falta diseño',
   en_ponchador: 'En ponchador',
-  por_revisar: 'Pendiente de revisión',
+  por_revisar: FALTA_ARCHIVO[servicio],
   listo: 'Listo',
-}
+})
 
 export const ETIQUETA_PIEZAS: Record<EstadoPiezas, string> = {
   por_pedir: 'Por pedir',
@@ -91,8 +95,8 @@ export const ETIQUETA_PIEZAS: Record<EstadoPiezas, string> = {
 }
 
 export const ETIQUETA_PRODUCCION: Record<EstadoProduccion, string> = {
-  en_espera: 'En espera',
-  en_proceso: 'En proceso',
+  en_espera: 'Por empezar',
+  en_proceso: 'En curso',
   pausado_con_problema: 'En pausa',
   terminado: 'Terminado',
 }
@@ -137,3 +141,13 @@ export const ETIQUETA_REVISION: Record<Revision, string> = {
   primera_pieza: 'Primera pieza',
   muestra: 'Muestra para el cliente',
 }
+
+const NOMBRES_ANTERIORES: Record<string, string> = {
+  '“En trabajo”': `“${ETIQUETA_ESTADO.en_produccion}”`,
+  '“En proceso”': `“${ETIQUETA_PRODUCCION.en_proceso}”`,
+  '“Listo”': `“${ETIQUETA_ESTADO.listo_entrega}”`,
+}
+
+/** La bitácora guarda el nombre que tenía cada etapa, y la base todavía escribe algunos: se leen con el de hoy. */
+export const conNombresActuales = (mensaje: string) =>
+  mensaje.replace(/“(En trabajo|En proceso|Listo)”/g, (nombre) => NOMBRES_ANTERIORES[nombre])

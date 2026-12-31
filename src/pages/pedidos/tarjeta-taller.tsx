@@ -1,7 +1,7 @@
 import { ChevronRight, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { IconoServicio } from '@/components/icono-servicio'
-import { FechaCompromiso, InsigniaEstado, InsigniaUrgente, SemaforoPedido } from '@/components/insignias-pedido'
+import { FechaCompromiso, InsigniaEstado, InsigniaPausa, InsigniasPendientes, InsigniaUrgente } from '@/components/insignias-pedido'
 import { NombreCliente } from '@/components/nombre-cliente'
 import { Badge } from '@/components/ui/badge'
 import { usePerfil } from '@/contexts/auth-context'
@@ -41,7 +41,7 @@ export function TarjetaTaller({
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-2xl font-bold">{p.folio}</span>
           {conEstado && <InsigniaEstado estado={p.estado_general} />}
-          {problema && <Badge variant="destructive">PENDIENTE</Badge>}
+          {problema && <InsigniaPausa />}
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           <InsigniaUrgente pedido={p} />
         </span>
@@ -52,12 +52,7 @@ export function TarjetaTaller({
             <IconoServicio key={s} servicio={s} />
           ))}
           <span className="text-sm font-medium">{plural(piezas, 'pieza')}</span>
-          <SemaforoPedido partidas={p.partidas_pedido} />
-          {p.partidas_pedido.some((x) => x.nombres_esperados !== null) && (
-            <Badge variant="outline" className="border-red-300 bg-red-50 text-red-800">
-              Faltan nombres
-            </Badge>
-          )}
+          <InsigniasPendientes partidas={p.partidas_pedido} />
         </span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           {terminados > 0 && terminados === p.partidas_pedido.length ? (

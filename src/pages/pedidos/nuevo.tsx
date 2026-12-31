@@ -1,12 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileText, Hourglass, RefreshCw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { BarraCaptura } from '@/components/barra-captura'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { Button } from '@/components/ui/button'
+import { ErroresDeCaptura } from '@/components/zona-error'
 import { usePerfil } from '@/contexts/auth-context'
 import { useDisenos } from '@/hooks/use-disenos'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
@@ -14,7 +17,8 @@ import { useSucursales } from '@/hooks/use-sucursales'
 import { borrarBorrador, guardarBorrador, leerBorrador } from '@/lib/borrador-guardado'
 import { faltasDeBorrador } from '@/lib/completo'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
-import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
+import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, totalesDe, validarPaso, type Borrador, type Problema } from '@/lib/pedidos'
+import { pesos } from '@/lib/texto'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
 import { IndicadorPasos } from '@/pages/pedidos/indicador-pasos'
 import { PasoCliente } from '@/pages/pedidos/paso-cliente'
@@ -22,7 +26,7 @@ import { PasoProductos } from '@/pages/pedidos/paso-productos'
 import { PasoResumen } from '@/pages/pedidos/paso-resumen'
 import type { PerfilUsuario } from '@/types/database'
 
-const PASOS = ['Cliente', 'Productos', 'Presupuesto']
+const PASOS = ['Cliente', 'Productos', 'Presupuesto y entrega']
 const CLAVE = ['borrador-pedido']
 
 export type PropsPaso = { b: Borrador; cambiar: (cambios: Partial<Borrador>) => void }
@@ -67,15 +71,16 @@ export default function PaginaNuevoPedido() {
   const sucursales = useSucursales()
   const disenos = useDisenos()
   const { b, cambiar, olvidar, descartar, recuperado, faltaFoto } = useBorrador(yo)
-  const [error, setError] = useState<string | null>(null)
-  const [confirmarAbortar, setConfirmarAbortar] = useState(false)
+  const [problema, setProblema] = useState<Problema | null>(null)
+  const [descartando, setDescartando] = useState(false)
   // Existe desde que se intentó crear el pedido: ya solo se puede reintentar.
   const [plan, setPlan] = useState<PlanPedido | null>(null)
-  const [avisoFecha, setAvisoFecha] = useState(false)
-  const titulo = useRef<HTMLHeadingElement>(null)
+  const [aviso, setAviso] = useState<'cero' | 'fecha' | null>(null)
+  const titulo = useRef<HTMLParagraphElement>(null)
 
   const capturando = b.cliente !== null
-  const faltas = faltasDeBorrador(b, disenos.data ?? [], puedeCobrar(yo.rol))
+  const cobra = puedeCobrar(yo.rol)
+  const faltas = faltasDeBorrador(b, disenos.data ?? [], cobra)
   // Incompleto no se agenda: la fecha que se haya elegido antes no cuenta.
   const porGuardar = faltas.length > 0 ? { ...b, fechaCompromiso: '' } : b
   // Lo demás se recupera al volver.
@@ -86,6 +91,8 @@ export default function PaginaNuevoPedido() {
     window.addEventListener('beforeunload', avisar)
     return () => window.removeEventListener('beforeunload', avisar)
   }, [sePierde])
+
+  const { total } = totalesDe(b)
 
   const guardar = useMutation({
     // Sin conexión debe fallar y avisar, no quedarse esperando.
@@ -114,40 +121,40 @@ export default function PaginaNuevoPedido() {
     },
   })
 
-  function irA(paso: number) {
-    setError(null)
-    cambiar({ paso })
+  function irA(paso: number, cambios: Partial<Borrador> = {}) {
+    setProblema(null)
+    cambiar({ ...cambios, paso })
     window.scrollTo({ top: 0 })
     titulo.current?.focus()
   }
 
   function primerError(hasta: number) {
     for (let paso = 1; paso <= hasta; paso++) {
-      const motivo = validarPaso(paso, porGuardar, sucursales.activas.length <= 1)
-      if (motivo) return { paso, motivo }
+      const encontrado = validarPaso(paso, porGuardar, sucursales.activas.length <= 1)
+      if (encontrado) return { paso, encontrado }
     }
     return null
   }
 
-  function siguiente() {
-    const problema = primerError(b.paso)
-    if (!problema) return irA(b.paso + 1)
-    if (problema.paso !== b.paso) irA(problema.paso)
-    setError(problema.motivo)
+  /** Va al paso donde está; ahí, `ZonaError` marca el campo y mueve la pantalla hasta él. */
+  function mostrar({ paso, encontrado }: { paso: number; encontrado: Problema }) {
+    if (paso !== b.paso) irA(paso)
+    setProblema(encontrado)
   }
 
-  function finalizar(aprobar: boolean, sinFecha = false) {
-    const problema = primerError(PASOS.length)
-    if (problema) {
-      if (problema.paso !== b.paso) irA(problema.paso)
-      setError(problema.motivo)
-      return
-    }
-    setError(null)
-    if (aprobar && faltas.length === 0 && !b.fechaCompromiso && !sinFecha) {
-      setAvisoFecha(true)
-      return
-    }
+  function siguiente() {
+    const error = primerError(b.paso)
+    if (error) mostrar(error)
+    else irA(b.paso + 1)
+  }
+
+  /** `aceptado`: hasta qué aviso ya se contestó que sí. Primero el de $0 y luego el de la fecha. */
+  function finalizar(aprobar: boolean, aceptado: 'cero' | 'fecha' | null = null) {
+    const error = primerError(PASOS.length)
+    if (error) return mostrar(error)
+    setProblema(null)
+    if (aprobar && !aceptado && cobra && total === 0) return setAviso('cero')
+    if (aprobar && aceptado !== 'fecha' && faltas.length === 0 && !b.fechaCompromiso) return setAviso('fecha')
     guardar.mutate(aprobar)
   }
 
@@ -159,29 +166,37 @@ export default function PaginaNuevoPedido() {
     )
   }
 
-  const enEspera = puedeCobrar(yo.rol) && anticipoFaltanteDe(b) > 0
+  const anticipo = cobra ? anticipoFaltanteDe(b) : 0
   const bloqueado = guardar.isPending || plan !== null
   const props: PropsPaso = {
     b,
     cambiar: (cambios) => {
-      setError(null)
+      setProblema(null)
       cambiar(cambios)
     },
   }
 
+  /** A dónde va el pedido al confirmarlo, para que no sea sorpresa. */
+  const destino =
+    faltas.length > 0
+      ? `Al confirmarlo queda en “Por completar”. Falta: ${faltas.join(', ')}.`
+      : b.fechaCompromiso
+        ? 'Al confirmarlo pasa directo al taller.'
+        : 'Al confirmarlo queda en “Por completar”. Falta: fecha de entrega.'
+
   return (
     <div className="space-y-4 lg:space-y-6">
       <div>
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-1">
-          <h1 className="text-xl font-semibold lg:text-2xl">Nuevo pedido</h1>
+        <div className="flex min-h-11 items-center gap-1">
+          <Button asChild variant="ghost" className="-ml-3 size-12 shrink-0">
+            <Link to="/pedidos" aria-label="Volver a pedidos" title="Volver a pedidos">
+              <ArrowLeft className="size-5" aria-hidden />
+            </Link>
+          </Button>
+          <h1 className="min-w-0 flex-1 text-xl font-semibold lg:text-2xl">Nuevo pedido</h1>
           {capturando && !bloqueado && (
-            <Button
-              variant="destructive"
-              className="h-11 gap-1 has-[>svg]:px-1.5 sm:has-[>svg]:px-3"
-              onClick={() => setConfirmarAbortar(true)}
-            >
-              <X aria-hidden />
-              Abortar pedido
+            <Button variant="ghost" className="-mr-2 h-11 px-3 text-muted-foreground" onClick={() => setDescartando(true)}>
+              Descartar
             </Button>
           )}
         </div>
@@ -194,103 +209,144 @@ export default function PaginaNuevoPedido() {
 
       {recuperado && !bloqueado && (
         <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
-          Recuperamos el pedido que estabas capturando. Si es otro, usa “Abortar pedido” y levanta uno nuevo.
+          Recuperamos el pedido que estabas capturando. Si es otro, usa “Descartar” y levanta uno nuevo.
           {faltaFoto && ' La foto del producto no se guardó: vuelve a elegirla.'}
         </p>
       )}
 
-      <fieldset disabled={bloqueado} className="min-w-0 space-y-4">
-        {b.paso === 1 && <PasoCliente {...props} />}
-        {b.paso === 2 && <PasoProductos {...props} />}
-        {b.paso === 3 && <PasoResumen {...props} />}
-      </fieldset>
-
-      <MensajeError mensaje={error ?? (guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null)} />
-
-      {plan && !guardar.isPending && guardar.isError ? (
-        <div className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900">
-          <p>
-            El pedido no terminó de guardarse. Reintenta para completarlo: no se duplicará. Si sigue fallando, revisa lo
-            que alcanzó a guardarse; quedó como cotización.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button className="h-12 px-6" onClick={() => guardar.mutate(plan.aprobacion !== null)}>
-              <RefreshCw aria-hidden />
-              Reintentar
-            </Button>
-            <Button asChild variant="outline" className="h-12 px-6">
-              <Link to={`/pedidos/${plan.pedido.id}`} onClick={descartar}>
-                Revisar pedido
-              </Link>
-            </Button>
+      {b.paso === 2 && b.cliente && (
+        <div className="flex items-center gap-2 rounded-xl bg-secondary py-1 pr-1 pl-4">
+          <span className="shrink-0 text-sm text-muted-foreground">Cliente:</span>
+          <div className="min-w-0 flex-1">
+            <NombreCliente cliente={b.cliente} />
           </div>
+          <Button variant="ghost" className="h-11 px-3 text-primary" disabled={bloqueado} onClick={() => irA(1)}>
+            Cambiar
+          </Button>
         </div>
-      ) : (
-        <div className="flex flex-wrap justify-between gap-3 border-t pt-4">
-          {b.paso > 1 ? (
-            <Button variant="outline" className="h-12 px-6" disabled={bloqueado} onClick={() => irA(b.paso - 1)}>
-              <ArrowLeft aria-hidden />
-              Atrás
-            </Button>
-          ) : (
-            <Button asChild variant="outline" className="h-12 px-6">
-              <Link to="/pedidos">Volver a pedidos</Link>
-            </Button>
-          )}
-          {b.paso < PASOS.length ? (
-            <Button className="h-12 px-6 max-sm:flex-1" onClick={siguiente}>
-              Siguiente
-              <ArrowRight aria-hidden />
-            </Button>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              {enEspera ? (
-                <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(false)}>
-                  <Hourglass aria-hidden />
+      )}
+
+      <ErroresDeCaptura problema={problema}>
+        <fieldset disabled={bloqueado} className="min-w-0 space-y-4">
+          {b.paso === 1 && <PasoCliente {...props} onElegido={(cambios) => irA(2, cambios)} />}
+          {b.paso === 2 && <PasoProductos {...props} />}
+          {b.paso === 3 && <PasoResumen {...props} />}
+        </fieldset>
+      </ErroresDeCaptura>
+
+      <BarraCaptura>
+        <MensajeError
+          mensaje={
+            problema?.campo === '' ? problema.motivo : guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null
+          }
+        />
+        {plan && !guardar.isPending && guardar.isError ? (
+          <>
+            <p className="text-sm text-amber-900">
+              El pedido no terminó de guardarse. Reintenta para completarlo: no se duplicará. Si sigue fallando, revisa lo
+              que alcanzó a guardarse; quedó como cotización.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button asChild variant="outline" className="h-12 px-6 max-sm:flex-1">
+                <Link to={`/pedidos/${plan.pedido.id}`} onClick={descartar}>
+                  Revisar pedido
+                </Link>
+              </Button>
+              <Button className="h-12 px-6 max-sm:flex-1" onClick={() => guardar.mutate(plan.aprobacion !== null)}>
+                <RefreshCw aria-hidden />
+                Reintentar
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {b.paso === PASOS.length && cobra && (
+              <p className="flex items-baseline justify-between gap-3 font-semibold" aria-live="polite">
+                Total
+                <span className="text-xl tabular-nums">{pesos(total)}</span>
+              </p>
+            )}
+            <div className="flex gap-2">
+              {b.paso > 1 && (
+                <Button
+                  variant="outline"
+                  className="h-12 w-12 shrink-0 sm:w-auto sm:px-6"
+                  aria-label="Atrás"
+                  disabled={bloqueado}
+                  onClick={() => irA(b.paso - 1)}
+                >
+                  <ArrowLeft aria-hidden />
+                  <span className="max-sm:hidden">Atrás</span>
+                </Button>
+              )}
+              {b.paso < PASOS.length ? (
+                <Button className="h-12 flex-1 text-base sm:ml-auto sm:max-w-56" onClick={siguiente}>
+                  Siguiente
+                  <ArrowRight aria-hidden />
+                </Button>
+              ) : anticipo > 0 ? (
+                // La base no deja confirmar sin el anticipo: aquí las dos opciones guardarían lo mismo.
+                <Button className="h-12 flex-1 sm:ml-auto sm:max-w-72" disabled={bloqueado} onClick={() => finalizar(false)}>
                   {guardar.isPending ? 'Guardando…' : 'Guardar en espera de anticipo'}
                 </Button>
               ) : (
                 <>
-                  <Button variant="outline" className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(false)}>
-                    <FileText aria-hidden />
-                    {guardar.isPending && !guardar.variables ? 'Guardando…' : 'Guardar como cotización'}
+                  <Button
+                    variant="outline"
+                    className="h-12 min-w-0 flex-1 px-2 leading-tight whitespace-normal sm:ml-auto sm:flex-none sm:px-6"
+                    disabled={bloqueado}
+                    onClick={() => finalizar(false)}
+                  >
+                    {guardar.isPending && !guardar.variables ? 'Guardando…' : 'Solo cotización'}
                   </Button>
-                  <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(true)}>
-                    <ClipboardCheck aria-hidden />
-                    {guardar.isPending && guardar.variables
-                      ? 'Guardando…'
-                      : faltas.length > 0
-                        ? 'Aprobar, por completar'
-                        : 'Aprobar y pasar al taller'}
+                  <Button className="h-12 min-w-0 flex-auto px-2 leading-tight whitespace-normal sm:flex-none sm:px-6" disabled={bloqueado} onClick={() => finalizar(true)}>
+                    {guardar.isPending && guardar.variables ? 'Guardando…' : 'Confirmar pedido'}
                   </Button>
                 </>
               )}
             </div>
-          )}
-        </div>
-      )}
+            {b.paso === PASOS.length && (
+              <p role="status" className="text-xs text-muted-foreground sm:text-right sm:text-sm">
+                {anticipo > 0
+                  ? `Faltan ${pesos(anticipo)} del anticipo. Queda en “Cotizaciones” hasta que registres el pago.`
+                  : destino}
+              </p>
+            )}
+          </>
+        )}
+      </BarraCaptura>
 
       <ConfirmarAccion
-        abierto={avisoFecha}
+        abierto={aviso === 'cero'}
+        titulo="Este pedido está en $0"
+        descripcion="¿Seguro que quieres confirmarlo así?"
+        textoConfirmar="Sí, confirmar en $0"
+        textoVolver="Poner precio"
+        destructiva={false}
+        onConfirmar={() => finalizar(true, 'cero')}
+        onCerrar={() => setAviso(null)}
+      />
+      <ConfirmarAccion
+        abierto={aviso === 'fecha'}
         titulo="No elegiste la fecha de entrega"
         descripcion="Puedes guardarlo así: queda “Por completar” y el taller no lo ve hasta que le pongas la fecha."
         textoConfirmar="Guardar sin fecha"
         textoVolver="Elegir fecha"
         destructiva={false}
-        onConfirmar={() => finalizar(true, true)}
-        onCerrar={() => setAvisoFecha(false)}
+        onConfirmar={() => finalizar(true, 'fecha')}
+        onCerrar={() => setAviso(null)}
       />
       <ConfirmarAccion
-        abierto={confirmarAbortar}
-        titulo="¿Seguro que quieres abortar el pedido?"
+        abierto={descartando}
+        titulo="¿Descartar este pedido?"
         descripcion="Se borrará todo lo que capturaste y volverás a la página de pedidos."
-        textoConfirmar="Sí, abortar"
+        textoConfirmar="Sí, descartar"
         textoVolver="Seguir capturando"
         onConfirmar={() => {
           descartar()
           void navigate('/pedidos', { replace: true })
         }}
-        onCerrar={() => setConfirmarAbortar(false)}
+        onCerrar={() => setDescartando(false)}
       />
     </div>
   )

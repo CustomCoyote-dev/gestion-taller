@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Mail, Palette, Pencil, Phone, SearchX, StickyNote, Trash2, UserPlus, Users } from 'lucide-react'
+import { Ellipsis, Mail, Palette, Pencil, Phone, SearchX, StickyNote, Trash2, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { usePerfil } from '@/contexts/auth-context'
 import { useClientes } from '@/hooks/use-clientes'
 import { clienteEnLinea, coincideCliente, nombreCliente } from '@/lib/clientes'
@@ -135,15 +136,24 @@ export default function PaginaClientes() {
                     </Button>
                   )}
                   {esAdmin && !c.es_taller && (
-                    <Button
-                      variant="destructive"
-                      className="h-11"
-                      disabled={eliminar.isPending && eliminar.variables.id === c.id}
-                      onClick={() => setPorEliminar(c)}
-                    >
-                      <Trash2 aria-hidden />
-                      <span className="max-sm:sr-only">Eliminar</span>
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="size-11" aria-label={`Más acciones de ${nombreCliente(c)}`}>
+                          <Ellipsis className="size-5" aria-hidden />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          variant="destructive"
+                          className="min-h-12 text-base"
+                          disabled={eliminar.isPending && eliminar.variables.id === c.id}
+                          onSelect={() => setPorEliminar(c)}
+                        >
+                          <Trash2 aria-hidden />
+                          Eliminar cliente
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </div>
               </Card>

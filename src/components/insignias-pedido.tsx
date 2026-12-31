@@ -1,10 +1,10 @@
-import { CalendarClock, CalendarX2, Check, FileX2, ImageOff, MousePointerClick, Tag, X, type LucideIcon } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, FileX2, ImageOff, MousePointerClick, Tag } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
-  ETIQUETA_ARTE,
   ETIQUETA_ESTADO,
   ETIQUETA_PIEZAS,
   ETIQUETA_PRODUCCION,
+  etiquetasArte,
   FALTA_ARCHIVO,
 } from '@/lib/etiquetas'
 import { diaLocal, esUrgente, hoy } from '@/lib/pedidos'
@@ -12,7 +12,7 @@ import { diasDesde } from '@/lib/retraso'
 import { fecha, fechaCorta, plural } from '@/lib/texto'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { cn } from '@/lib/utils'
-import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, Prioridad, Servicio } from '@/types/database'
+import type { EstadoArte, EstadoGeneral, EstadoPiezas, EstadoProduccion, PartidaPedido, Prioridad, Servicio } from '@/types/database'
 
 const GRIS = 'border-slate-300 bg-slate-100 text-slate-700'
 const AZUL = 'border-sky-300 bg-sky-50 text-sky-800'
@@ -20,7 +20,7 @@ const AMARILLO = 'border-amber-300 bg-amber-50 text-amber-900'
 const VERDE = 'border-emerald-300 bg-emerald-50 text-emerald-800'
 const ROJO = 'border-red-300 bg-red-50 text-red-800'
 
-// El rojo se reserva para lo pendiente, urgente o con problema: un estado del pedido nunca lo usa.
+// El rojo es solo para lo urgente, vencido, en pausa o modificado. Lo que falta preparar va en ámbar.
 const COLOR_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: GRIS,
   en_preparacion: AMARILLO,
@@ -32,16 +32,16 @@ const COLOR_ESTADO: Record<EstadoGeneral, string> = {
   cancelado: GRIS,
 }
 
-/** Rojo mientras falte algo, aunque ya venga en camino: el texto dice en qué va. */
-type Luz = 'rojo' | 'verde'
+/** Ámbar mientras falte algo: el texto dice en qué va. */
+type Luz = 'ambar' | 'verde'
 
 const ESTILO_LUZ: Record<Luz, { caja: string; punto: string }> = {
-  rojo: { caja: ROJO, punto: 'bg-red-600' },
+  ambar: { caja: AMARILLO, punto: 'bg-amber-500' },
   verde: { caja: VERDE, punto: 'bg-emerald-600' },
 }
 
-const luzArte = (estado: EstadoArte): Luz => (estado === 'listo' ? 'verde' : 'rojo')
-const luzPiezas = (estado: EstadoPiezas): Luz => (estado === 'completo_en_taller' ? 'verde' : 'rojo')
+const luzArte = (estado: EstadoArte): Luz => (estado === 'listo' ? 'verde' : 'ambar')
+const luzPiezas = (estado: EstadoPiezas): Luz => (estado === 'completo_en_taller' ? 'verde' : 'ambar')
 
 const COLOR_PRODUCCION: Record<EstadoProduccion, string> = {
   en_espera: GRIS,
@@ -60,7 +60,7 @@ export function InsigniaEstado({
 }) {
   if (esperaAnticipo) {
     return (
-      <Badge variant="outline" className={ROJO}>
+      <Badge variant="outline" className={AMARILLO}>
         Espera anticipo
       </Badge>
     )
@@ -90,33 +90,40 @@ export function InsigniaProduccion({ estado }: { estado: EstadoProduccion }) {
   )
 }
 
+/** El pedido tiene algún producto detenido por un problema. */
+export function InsigniaPausa() {
+  return <Badge variant="destructive">{ETIQUETA_PRODUCCION.pausado_con_problema}</Badge>
+}
+
 /** Solo aparece si el cliente todavía no manda todos los nombres. */
 export function InsigniaNombres({ partida }: { partida: Parameters<typeof nombresFaltantes>[0] }) {
   const faltan = nombresFaltantes(partida)
   if (faltan <= 0) return null
   return (
-    <Badge variant="outline" className={ROJO}>
+    <Badge variant="outline" className={AMARILLO}>
       {textoFaltantes(faltan)}
     </Badge>
   )
 }
 
-type Pendiente = { estado_arte: EstadoArte; estado_piezas: EstadoPiezas; nombres_esperados: number | null }
+type Pendiente = Pick<PartidaPedido, 'servicio' | 'estado_arte' | 'estado_piezas' | 'nombres_esperados' | 'estado_produccion'>
 
-/** Lo que falta, en rojo. Si no falta nada, no ocupa lugar. */
-export function InsigniasPendientes({ partidas }: { partidas: Pendiente[] }) {
+/** Lo que falta en lo que no se ha terminado. Si no falta nada, no ocupa lugar. */
+export function InsigniasPendientes({ partidas: todas }: { partidas: Pendiente[] }) {
+  const partidas = todas.filter((p) => p.estado_produccion !== 'terminado')
   const pendientes = [
-    partidas.some((p) => p.estado_arte === 'pendiente')
-      ? 'Falta diseño'
-      : partidas.some((p) => p.estado_arte !== 'listo') && 'Falta archivo del diseño',
-    partidas.some((p) => p.estado_piezas !== 'completo_en_taller') && 'Faltan piezas',
+    partidas.some((p) => p.estado_arte === 'pendiente') && 'Falta diseño',
+    ...new Set(
+      partidas.filter((p) => p.estado_arte !== 'pendiente' && p.estado_arte !== 'listo').map((p) => FALTA_ARCHIVO[p.servicio]),
+    ),
+    partidas.some((p) => p.estado_piezas !== 'completo_en_taller') && 'Piezas por llegar',
     partidas.some((p) => p.nombres_esperados !== null) && 'Faltan nombres',
   ].filter((x) => x !== false)
   if (pendientes.length === 0) return null
   return (
     <span className="flex flex-wrap gap-2">
       {pendientes.map((texto) => (
-        <Badge key={texto} variant="outline" className={ROJO}>
+        <Badge key={texto} variant="outline" className={AMARILLO}>
           {texto}
         </Badge>
       ))}
@@ -124,9 +131,10 @@ export function InsigniasPendientes({ partidas }: { partidas: Pendiente[] }) {
   )
 }
 
-/** “Falta diseño” ya dice de qué se trata. */
-export function InsigniaDiseno({ estado }: { estado: EstadoArte }) {
-  return <InsigniaLuz luz={luzArte(estado)} texto={estado === 'pendiente' ? ETIQUETA_ARTE[estado] : `Diseño: ${ETIQUETA_ARTE[estado]}`} />
+/** “Falta diseño” y “Falta ponchado” ya dicen de qué se trata. */
+export function InsigniaDiseno({ estado, servicio }: { estado: EstadoArte; servicio: Servicio }) {
+  const texto = etiquetasArte(servicio)[estado]
+  return <InsigniaLuz luz={luzArte(estado)} texto={estado === 'pendiente' || estado === 'por_revisar' ? texto : `Diseño: ${texto}`} />
 }
 
 /** `logo`: el cliente no lo ha mandado. `archivo`: ya está en la bóveda, sin su archivo de producción. */
@@ -135,9 +143,9 @@ export type FaltaDiseno = 'logo' | 'archivo' | 'elegir' | 'nada'
 /** Qué le falta a un diseño mientras se captura el pedido. Cada caso tiene su texto, su ícono y su color. */
 export function InsigniaFaltaDiseno({ falta, servicio }: { falta: FaltaDiseno; servicio: Servicio }) {
   const { texto, icono: Icono, color } = {
-    logo: { texto: 'Falta el logo del cliente', icono: ImageOff, color: ROJO },
+    logo: { texto: 'Falta el logo del cliente', icono: ImageOff, color: AMARILLO },
     archivo: { texto: FALTA_ARCHIVO[servicio], icono: FileX2, color: AMARILLO },
-    elegir: { texto: 'Falta elegir el diseño', icono: MousePointerClick, color: GRIS },
+    elegir: { texto: 'Falta elegir el diseño', icono: MousePointerClick, color: AMARILLO },
     nada: { texto: 'Diseño listo', icono: Check, color: VERDE },
   }[falta]
   return (
@@ -148,40 +156,12 @@ export function InsigniaFaltaDiseno({ falta, servicio }: { falta: FaltaDiseno; s
   )
 }
 
-export function SemaforoDual({ arte, piezas }: { arte: EstadoArte; piezas: EstadoPiezas }) {
+export function SemaforoDual({ arte, piezas, servicio }: { arte: EstadoArte; piezas: EstadoPiezas; servicio: Servicio }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <InsigniaDiseno estado={arte} />
+      <InsigniaDiseno estado={arte} servicio={servicio} />
       <InsigniaLuz luz={luzPiezas(piezas)} texto={`Piezas: ${ETIQUETA_PIEZAS[piezas]}`} />
     </div>
-  )
-}
-
-const ICONO_LUZ: Record<Luz, LucideIcon> = { rojo: X, verde: Check }
-
-/** Todo el pedido en dos luces: manda el producto más atrasado. El ícono evita depender solo del color. */
-export function SemaforoPedido({ partidas }: { partidas: { estado_arte: EstadoArte; estado_piezas: EstadoPiezas }[] }) {
-  if (partidas.length === 0) return null
-  const peor = (luces: Luz[]): Luz => (luces.includes('rojo') ? 'rojo' : 'verde')
-  const luces = [
-    { nombre: 'Diseño', luz: peor(partidas.map((p) => luzArte(p.estado_arte))) },
-    { nombre: 'Piezas', luz: peor(partidas.map((p) => luzPiezas(p.estado_piezas))) },
-  ]
-  return (
-    <span className="flex flex-wrap gap-2">
-      {luces.map(({ nombre, luz }) => {
-        const Icono = ICONO_LUZ[luz]
-        return (
-          <Badge key={nombre} variant="outline" className={cn('gap-1.5 py-1', ESTILO_LUZ[luz].caja)}>
-            <span className={cn('flex size-4 items-center justify-center rounded-full text-white', ESTILO_LUZ[luz].punto)}>
-              <Icono className="size-3" strokeWidth={3} aria-hidden />
-            </span>
-            {nombre}
-            <span className="sr-only">: {luz === 'verde' ? 'listo' : 'falta'}</span>
-          </Badge>
-        )
-      })}
-    </span>
   )
 }
 
@@ -214,7 +194,7 @@ export function FechaCompromiso({
 }) {
   if (!iso) {
     return (
-      <span className={cn('flex w-fit items-center gap-1.5 text-sm', pendiente ? 'font-medium text-red-800' : 'text-muted-foreground', className)}>
+      <span className={cn('flex w-fit items-center gap-1.5 text-sm', pendiente ? 'font-medium text-amber-900' : 'text-muted-foreground', className)}>
         <CalendarClock className="size-4 shrink-0" aria-hidden />
         {pendiente ? 'Falta la fecha de entrega' : 'Fecha de entrega por definir'}
       </span>

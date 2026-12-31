@@ -3,16 +3,19 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
+import { CamposOpcionales } from '@/components/campos-opcionales'
+import { Riel } from '@/components/riel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { ZonaError } from '@/components/zona-error'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
 import { fotoDeCatalogo, modelosDeCatalogo } from '@/lib/catalogo'
-import { ETIQUETA_ORIGEN, ETIQUETA_PIEZAS, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
-  estadoPiezasDe,
+  CAMPO,
   filaNueva,
   llevaMarca,
   marcaDe,
@@ -28,12 +31,13 @@ import { TALLAS } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { FotoProducto } from '@/pages/pedidos/foto-producto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
+import { PreguntaPiezas } from '@/pages/pedidos/pregunta-piezas'
 import { SelectorColor } from '@/pages/pedidos/selector-color'
 import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import { SelectorModelo } from '@/pages/pedidos/selector-modelo'
 import { SelectorRevision } from '@/pages/pedidos/selector-revision'
 import { UbicacionesProducto } from '@/pages/pedidos/ubicaciones-producto'
-import type { EstadoPiezas, OrigenMercancia, Servicio } from '@/types/database'
+import type { Servicio } from '@/types/database'
 
 const ETIQUETA_MODO: Record<PartidaBorrador['modo'], string> = {
   tallas: 'Por tallas y colores',
@@ -111,12 +115,10 @@ function EditorPartida({
   const { rol } = usePerfil()
   const fotos = useCatalogoFotos().data ?? []
   const piezas = totalPiezas(p)
-  const estadoPiezas = estadoPiezasDe(p)
-  const parcial = estadoPiezas === 'recibido_parcial'
   const otro = p.tipo === 'Otro'
   const descripcion = (
     <Campo
-      etiqueta={otro ? 'Descripción' : 'Descripción (opcional)'}
+      etiqueta="Descripción"
       ayuda={otro ? '¿Qué producto es?' : 'Tela o cualquier detalle que ayude a identificarlo.'}
     >
       {(a) => <Textarea {...a} value={p.descripcion} onChange={(e) => onCambiar({ descripcion: e.target.value })} />}
@@ -153,7 +155,7 @@ function EditorPartida({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">{titulo}</h2>
         {onQuitar && (
-          <Button variant="destructive" className="h-11" onClick={onQuitar}>
+          <Button variant="ghost" className="h-11 text-destructive" onClick={onQuitar}>
             <Trash2 aria-hidden />
             Quitar producto
           </Button>
@@ -161,9 +163,6 @@ function EditorPartida({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="min-w-0 sm:order-last">
-          <FotoProducto partida={p} onCambiar={onCambiar} />
-        </div>
         <div className="min-w-0 space-y-4">
           <Campo etiqueta="Tipo de producto">
             {(a) => (
@@ -181,12 +180,19 @@ function EditorPartida({
               </NativeSelect>
             )}
           </Campo>
-          {llevaMarca(p.tipo) && <SelectorMarca valor={p.marca} onCambiar={(marca) => cambiarModelo({ marca })} />}
+          {llevaMarca(p.tipo) && (
+            <ZonaError campo={CAMPO.marca(p.id)}>
+              <SelectorMarca valor={p.marca} onCambiar={(marca) => cambiarModelo({ marca })} />
+            </ZonaError>
+          )}
           <SelectorModelo tipo={p.tipo} marca={p.marca} valor={p.modelo} onCambiar={(modelo) => cambiarModelo({ modelo })} />
+        </div>
+        <div className="min-w-0">
+          <FotoProducto partida={p} onCambiar={onCambiar} />
         </div>
       </div>
       {/* De “Otro” no se sabe nada: ahí la descripción es lo indispensable. */}
-      {otro && descripcion}
+      {otro && <ZonaError campo={CAMPO.descripcion(p.id)}>{descripcion}</ZonaError>}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Servicio">
@@ -205,59 +211,20 @@ function EditorPartida({
             </NativeSelect>
           )}
         </Campo>
-        <Campo etiqueta="¿Quién pone la mercancía?">
-          {(a) => (
-            <NativeSelect
-              {...a}
-              className="h-11"
-              value={p.origen}
-              onChange={(e) => onCambiar({ origen: e.target.value as OrigenMercancia, estadoPiezas: null })}
-            >
-              {Object.entries(ETIQUETA_ORIGEN).map(([valor, texto]) => (
-                <NativeSelectOption key={valor} value={valor}>
-                  {texto}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-        </Campo>
       </div>
 
-      <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: nombresConCantidades(p, c) })} />
+      <ZonaError campo={CAMPO.cantidades(p.id)}>
+        <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: nombresConCantidades(p, c) })} />
+      </ZonaError>
 
-      <Campo etiqueta="Estado de las piezas" ayuda="Se sugiere según el origen; cámbialo si no corresponde.">
-        {(a) => (
-          <NativeSelect
-            {...a}
-            className="h-11"
-            value={estadoPiezas}
-            onChange={(e) => onCambiar({ estadoPiezas: e.target.value as EstadoPiezas })}
-          >
-            {Object.entries(ETIQUETA_PIEZAS).map(([valor, texto]) => (
-              <NativeSelectOption key={valor} value={valor}>
-                {texto}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-      </Campo>
-      {parcial && (
-        <Campo
-          etiqueta="¿Qué falta por llegar? (opcional)"
-          ayuda="Captura el pedido completo. Si la prenda que falta lleva nombre, márcala en la lista de nombres de más abajo."
-        >
-          {(a) => (
-            <Textarea
-              {...a}
-              placeholder="Ej. 1 playera talla S"
-              value={p.faltante}
-              onChange={(e) => onCambiar({ faltante: e.target.value })}
-            />
-          )}
-        </Campo>
-      )}
+      <PreguntaPiezas partida={p} onCambiar={onCambiar} />
       {rol === 'admin' && <SelectorRevision valor={p.revision} onCambiar={(revision) => onCambiar({ revision })} />}
-      {!otro && descripcion}
+      {!otro && (
+        <CamposOpcionales
+          etiqueta="Agregar al producto"
+          opciones={[{ clave: 'descripcion', texto: 'Descripción', lleno: p.descripcion !== '', campo: descripcion }]}
+        />
+      )}
       {children}
     </Card>
   )
@@ -278,20 +245,13 @@ export function EditorCantidades({
     <fieldset className="min-w-0 space-y-3">
       <legend className="mb-2 text-sm font-medium">Cantidades</legend>
       {modos.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {modos.map((modo) => (
-            <Button
-              type="button"
-              key={modo}
-              variant="outline"
-              aria-pressed={p.modo === modo}
-              className="h-11"
-              onClick={() => onCambiar({ modo })}
-            >
-              {ETIQUETA_MODO[modo]}
-            </Button>
-          ))}
-        </div>
+        <Riel
+          etiqueta="Cómo se cuentan"
+          className="sm:max-w-md"
+          opciones={modos.map((modo) => ({ valor: modo, texto: ETIQUETA_MODO[modo] }))}
+          elegida={p.modo}
+          onElegir={(modo) => onCambiar({ modo })}
+        />
       )}
       {p.modo === 'unica' ? (
         <Campo etiqueta="Número de piezas">
@@ -330,49 +290,51 @@ function RenglonesColor({
   return (
     <div className="space-y-3">
       {filas.map((f, i) => (
-        <div key={f.id} role="group" aria-label={`Color ${i + 1}`} className="space-y-3 rounded-md border p-3">
-          <div className="flex items-start gap-2">
-            <SelectorColor valor={f.color} numero={i + 1} onCambiar={(color) => cambiarFila(f.id, { color })} />
-            {filas.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="size-11 text-destructive"
-                aria-label={`Quitar color ${f.color || i + 1}`}
-                onClick={() => onCambiar(filas.filter((x) => x.id !== f.id))}
-              >
-                <Trash2 aria-hidden />
-              </Button>
+        <ZonaError key={f.id} campo={CAMPO.color(f.id)}>
+          <div role="group" aria-label={`Color ${i + 1}`} className="space-y-3 rounded-lg bg-fondo p-3">
+            <div className="flex items-start gap-2">
+              <SelectorColor valor={f.color} numero={i + 1} onCambiar={(color) => cambiarFila(f.id, { color })} />
+              {filas.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="size-11 text-destructive"
+                  aria-label={`Quitar color ${f.color || i + 1}`}
+                  onClick={() => onCambiar(filas.filter((x) => x.id !== f.id))}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              )}
+            </div>
+            {conTallas ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {TALLAS.map((t) => (
+                  <label key={t} className="space-y-1 text-center text-sm font-medium">
+                    {t}
+                    <CampoNumero
+                      entero
+                      placeholder="0"
+                      className="text-center"
+                      value={f.tallas[t]}
+                      onValor={(valor) => cambiarFila(f.id, { tallas: { ...f.tallas, [t]: valor } })}
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <label className="flex items-center gap-3 text-sm font-medium">
+                Piezas
+                <CampoNumero
+                  entero
+                  placeholder="0"
+                  className="w-32"
+                  value={f.piezas}
+                  onValor={(piezas) => cambiarFila(f.id, { piezas })}
+                />
+              </label>
             )}
           </div>
-          {conTallas ? (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {TALLAS.map((t) => (
-                <label key={t} className="space-y-1 text-center text-sm font-medium">
-                  {t}
-                  <CampoNumero
-                    entero
-                    placeholder="0"
-                    className="text-center"
-                    value={f.tallas[t]}
-                    onValor={(valor) => cambiarFila(f.id, { tallas: { ...f.tallas, [t]: valor } })}
-                  />
-                </label>
-              ))}
-            </div>
-          ) : (
-            <label className="flex items-center gap-3 text-sm font-medium">
-              Piezas
-              <CampoNumero
-                entero
-                placeholder="0"
-                className="w-32"
-                value={f.piezas}
-                onValor={(piezas) => cambiarFila(f.id, { piezas })}
-              />
-            </label>
-          )}
-        </div>
+        </ZonaError>
       ))}
       <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar([...filas, filaNueva()])}>
         <Plus aria-hidden />

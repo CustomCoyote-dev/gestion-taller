@@ -251,7 +251,7 @@ export default function PaginaBoveda() {
             <span className="flex-1">
               Falta ponchado: {plural(sinPonchado.length, 'diseño')}
               {esperados.length > 0 && (
-                <span className="block text-sm font-normal text-red-800">
+                <span className="block text-sm font-normal text-amber-900">
                   {esperados.length === 1 ? '1 lo espera un pedido' : `${esperados.length} los espera un pedido`}
                 </span>
               )}

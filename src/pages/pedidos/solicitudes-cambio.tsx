@@ -42,34 +42,51 @@ export function SolicitudesCambio({ pedido }: { pedido: PedidoBasico }) {
     return null
   }
 
-  if (!puedeSolicitar && !abierto && solicitudes.data?.length === 0) return null
+  const boton = puedeSolicitar && (
+    <Button variant="outline" className="h-11" onClick={() => setAbierto(true)}>
+      <MessageSquareWarning aria-hidden />
+      Solicitar cambio
+    </Button>
+  )
+  const dialogo = abierto && <DialogoSolicitar pedido={pedido} onCerrar={() => setAbierto(false)} />
+  const tarjetas = (lista: SolicitudConAutores[]) => (
+    <ul className="space-y-2">
+      {lista.map((s) => (
+        <li key={s.id}>
+          <TarjetaSolicitud pedido={pedido} solicitud={s} motivo={motivoDe(s.id)} />
+        </li>
+      ))}
+    </ul>
+  )
+  const abiertas = solicitudes.data?.filter((s) => s.estado === 'pendiente_revisar') ?? []
+  const resueltas = solicitudes.data?.filter((s) => s.estado !== 'pendiente_revisar') ?? []
+
+  // Sin ninguna, la sección no ocupa lugar: solo queda cómo pedir un cambio.
+  if (!solicitudes.isError && abiertas.length + resueltas.length === 0) {
+    return boton || dialogo ? (
+      <div>
+        {boton}
+        {dialogo}
+      </div>
+    ) : null
+  }
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Solicitudes de cambio</h2>
-        {puedeSolicitar && (
-          <Button variant="outline" className="h-11" onClick={() => setAbierto(true)}>
-            <MessageSquareWarning aria-hidden />
-            Solicitar cambio
-          </Button>
-        )}
+        {boton}
       </div>
-      {solicitudes.data === undefined ? (
-        solicitudes.isError && <ListaError error={solicitudes.error} reintentar={() => void solicitudes.refetch()} />
-      ) : solicitudes.data.length === 0 ? (
-        <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
-          No se han solicitado cambios.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {solicitudes.data.map((s) => (
-            <li key={s.id}>
-              <TarjetaSolicitud pedido={pedido} solicitud={s} motivo={motivoDe(s.id)} />
-            </li>
-          ))}
-        </ul>
+      {solicitudes.data === undefined && <ListaError error={solicitudes.error} reintentar={() => void solicitudes.refetch()} />}
+      {abiertas.length > 0 && tarjetas(abiertas)}
+      {resueltas.length > 0 && (
+        <details className="rounded-md border bg-card px-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+            Ya resueltas ({resueltas.length})
+          </summary>
+          <div className="pb-3">{tarjetas(resueltas)}</div>
+        </details>
       )}
-      {abierto && <DialogoSolicitar pedido={pedido} onCerrar={() => setAbierto(false)} />}
+      {dialogo}
     </section>
   )
 }

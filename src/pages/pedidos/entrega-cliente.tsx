@@ -66,7 +66,7 @@ export function EntregaCliente({ pedido }: { pedido: PedidoDetalle }) {
             <DialogDescription>Al entregarlo, el pedido se cierra y pasa al historial.</DialogDescription>
           </DialogHeader>
           {saldo > 0 && (
-            <p className="rounded-md border border-red-300 bg-red-50 p-3 font-medium text-red-800">
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 font-medium text-amber-900">
               Falta cobrar {pesos(saldo)}.{!cobra && ' Avisa a Tienda antes de entregarlo.'}
             </p>
           )}

@@ -213,7 +213,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       </Card>
 
       {falta > 0 && (
-        <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Faltan {pesos(falta)} del anticipo.{' '}
           {puedeCobrar(yo.rol)
             ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo.'
@@ -323,6 +323,8 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const f = pedido.pedidos_financiero
   const falta = anticipoEnEspera(pedido)
   const faltas = faltasDe(pedido)
+  const enCero = puedeCobrar(yo.rol) && !(f && f.total > 0)
+  const [confirmandoCero, setConfirmandoCero] = useState(false)
   const [fecha, setFecha] = useState(pedido.fecha_compromiso ? diaLocal(pedido.fecha_compromiso) : '')
 
   const aprobar = useMutation({
@@ -364,7 +366,8 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault()
-            aprobar.mutate()
+            if (enCero) setConfirmandoCero(true)
+            else aprobar.mutate()
           }}
         >
           {faltas.length === 0 ? (
@@ -388,7 +391,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
             )
           )}
           {falta > 0 && (
-            <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               Falta cubrir {pesos(falta)} del anticipo requerido.{' '}
               {puedeCobrar(yo.rol)
                 ? 'Regístralo en “Presupuesto y pagos” para poder aprobar.'
@@ -410,6 +413,15 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
             </Button>
           </DialogFooter>
         </form>
+        <ConfirmarAccion
+          abierto={confirmandoCero}
+          titulo="Este pedido está en $0"
+          descripcion="¿Seguro que quieres confirmarlo así?"
+          textoConfirmar="Sí, confirmar en $0"
+          destructiva={false}
+          onConfirmar={() => aprobar.mutate()}
+          onCerrar={() => setConfirmandoCero(false)}
+        />
       </DialogContent>
     </Dialog>
   )

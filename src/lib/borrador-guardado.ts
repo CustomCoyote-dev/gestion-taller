@@ -26,17 +26,23 @@ export function borrarBorrador() {
   }
 }
 
-/** La versión 2 elegía los diseños para todo el pedido. Las dos anteriores tenían 4 pasos. */
+/** Antes de la 3 había 4 pasos y los diseños eran de todo el pedido. En la 3, las piezas se daban por completas. */
 type Anterior = Borrador & { disenos?: unknown }
 
 /** Lo capturado se conserva. Un diseño que no se había colocado queda a un toque en cada ubicación. */
 function alOrdenActual({ disenos, ...b }: Anterior, version: unknown): Borrador {
-  const actual = version === VERSION_BORRADOR
+  const actual = version === VERSION_BORRADOR || version === 3
   const paso = actual ? b.paso : ({ 2: 2, 3: 2, 4: 3 }[b.paso] ?? 1)
   const previos = actual ? b.disenosPrevios : Array.isArray(disenos) ? disenos.map((d: { id?: unknown } | null) => d?.id) : []
+  // Nadie había dicho nada de las piezas: se pregunta, sin suponer que ya están.
+  const partidas =
+    version === VERSION_BORRADOR
+      ? b.partidas
+      : b.partidas.map((p) => (!p.estadoPiezas && p.origen === 'inventario_propio' ? { ...p, origen: null } : p))
   return {
     ...b,
     version: VERSION_BORRADOR,
+    partidas,
     paso: [1, 2, 3].includes(paso) && b.cliente ? paso : 1,
     disenosPrevios: Array.isArray(previos) ? previos.filter((id): id is string => typeof id === 'string') : [],
   }

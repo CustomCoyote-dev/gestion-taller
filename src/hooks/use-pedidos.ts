@@ -107,6 +107,8 @@ const ARCHIVOS = 'id, numero_version, archivo_produccion_path, archivo_produccio
 export function usePedido(id: string) {
   return useQuery({
     queryKey: ['pedido', id],
+    // En una PC fija puede quedarse abierto horas.
+    refetchInterval: 30_000,
     queryFn: async ({ signal }): Promise<PedidoDetalle | null> => {
       // Una dirección mal escrita no es un error de servidor: el pedido no existe.
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null
@@ -151,6 +153,7 @@ export type PagoConAutor = PagoPedido & { perfiles_usuarios: { nombre_completo: 
 export function usePagos(pedidoId: string) {
   return useQuery({
     queryKey: ['pagos', pedidoId],
+    refetchInterval: 60_000,
     queryFn: async ({ signal }): Promise<PagoConAutor[]> => {
       const { data, error } = await supabase
         .from('pagos_pedido')
@@ -169,6 +172,7 @@ export type EventoConAutor = BitacoraActividad & { perfiles_usuarios: { nombre_c
 export function useBitacora(pedidoId: string) {
   return useQuery({
     queryKey: ['bitacora', pedidoId],
+    refetchInterval: 60_000,
     queryFn: ({ signal }) =>
       traerTodo<EventoConAutor>((desde, hasta) =>
         supabase

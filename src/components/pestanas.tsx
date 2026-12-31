@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button'
+import { Riel } from '@/components/riel'
 
-/** Todas a la vista, con cuántos hay en cada una. */
+/** Todas a la vista, con cuántos hay en cada una. En 360 px cada una cabe en dos renglones. */
 export function Pestanas<Valor extends string>({
   etiqueta,
   opciones,
@@ -14,21 +14,21 @@ export function Pestanas<Valor extends string>({
   onElegir: (valor: Valor) => void
 }) {
   return (
-    <div role="group" aria-label={etiqueta} className="flex gap-1 rounded-xl border bg-card p-1">
-      {opciones.map(({ valor, texto, cuantos }) => (
-        <Button
-          key={valor}
-          variant="ghost"
-          aria-pressed={elegida === valor}
-          className="h-auto min-h-11 min-w-0 flex-1 px-1.5 py-1 leading-tight whitespace-normal"
-          onClick={() => onElegir(valor)}
-        >
+    <Riel
+      etiqueta={etiqueta}
+      opciones={opciones.map(({ valor, texto, cuantos }) => ({
+        valor,
+        texto: (
           <span className="min-w-0">
             {texto}
             {cuantos !== undefined && <span className="tabular-nums"> ({cuantos})</span>}
           </span>
-        </Button>
-      ))}
-    </div>
+        ),
+      }))}
+      elegida={elegida}
+      onElegir={onElegir}
+      // Cada una toma lo que mide su texto: así caben cuatro en 360 px.
+      claseOpcion="max-sm:flex-auto max-sm:px-0 max-sm:text-xs max-sm:tracking-tight"
+    />
   )
 }

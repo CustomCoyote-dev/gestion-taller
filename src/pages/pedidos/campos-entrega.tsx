@@ -2,7 +2,7 @@ import { Store, Truck } from 'lucide-react'
 import { useEffect } from 'react'
 import { Campo } from '@/components/campo'
 import { OpcionTitulo } from '@/components/opcion-titulo'
-import { Button } from '@/components/ui/button'
+import { Riel } from '@/components/riel'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
@@ -39,28 +39,16 @@ export function CamposEntrega({
 
   return (
     <>
-      <div role="group" aria-label="Tipo de entrega" className="grid grid-cols-2 gap-2 sm:max-w-md">
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={e.tipo === 'tienda'}
-          className="h-12"
-          onClick={() => onCambiar({ tipo: 'tienda' })}
-        >
-          <Store aria-hidden />
-          En tienda
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={e.tipo === 'envio'}
-          className="h-12"
-          onClick={() => onCambiar(datosDeEnvio(e, cliente))}
-        >
-          <Truck aria-hidden />
-          Envío
-        </Button>
-      </div>
+      <Riel
+        etiqueta="Tipo de entrega"
+        className="sm:max-w-md"
+        opciones={[
+          { valor: 'tienda', texto: <><Store aria-hidden /> En tienda</> },
+          { valor: 'envio', texto: <><Truck aria-hidden /> Envío</> },
+        ]}
+        elegida={e.tipo}
+        onElegir={(tipo) => onCambiar(tipo === 'envio' ? datosDeEnvio(e, cliente) : { tipo })}
+      />
 
       {e.tipo === 'tienda' ? (
         <div className="sm:max-w-md">

@@ -41,14 +41,14 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | Ver precios, totales, anticipos y abonos | Sí | Sí | Solo lectura (opcional) | **Nunca** |
 | Crear cotizaciones y levantar pedidos nuevos | Sí | Sí | Sí | No |
 | Agregar o quitar productos (nadie ha empezado el pedido) | Sí | Sí | Sí | No |
-| Editar especificaciones cuando el pedido está *En trabajo* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
+| Editar especificaciones cuando el pedido está *En curso* | Sí | **No** (solo Solicitud de Cambio) | Sí (registrado en bitácora con diff) | No |
 | Subir/versionar `.EMB` y marcar versión vigente | Sí | Solo subir logo fuente | Sí | Sí: `.emb .dst .svg .ai .dxf` y vista previa. No elimina versiones |
 | Crear un diseño en la Bóveda (con su ponchado o pendiente) | Sí | Sí, siempre pendiente de ponchado | Sí | Sí, con su referencia. No lo edita ni lo elimina |
 | Renombrar, reemplazar o quitar un tag en todos los diseños (RPC `cambiar_tag`) | Sí | No | No | No |
 | Completar un código Madeira que falte (RPC `completar_codigo_madeira`) | Sí | No | Sí | Sí, sin `UPDATE` directo |
 | Recibir avisos en la campana (solo los propios) | Sí | Sí | Sí | Sí, sin cliente ni precios |
 | Mover el pedido en el taller (semáforos, `Urgente`, participantes, avance) | Sí | No | Sí | `Empezar`, avance y `Pendiente por…` |
-| Entregar un pedido que está *Listo* | Sí | Sí | Sí | No |
+| Entregar un pedido que está *Listo para entregar* | Sí | Sí | Sí | No |
 | Ver los pedidos del taller y reportar avance | Sí | No | Sí | Todos los del taller |
 | Eliminar registros (borrado lógico `eliminado_en`) | Sí | No | No | No |
 
@@ -181,7 +181,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `cantidad_total_piezas` (INT NOT NULL DEFAULT 0)
 * `lista_personalizacion` (JSONB — lista estructurada de nombres/textos individuales)
 * **Carril A — Semáforo de Arte:**
-  * `estado_arte` (TEXT NOT NULL DEFAULT `'pendiente'` CHECK: `pendiente` = *Falta diseño* | `en_ponchador` | `por_revisar` = *Pendiente de revisión* | `listo`). Sale solo de los diseños elegidos; al levantar el pedido nadie lo elige
+  * `estado_arte` (TEXT NOT NULL DEFAULT `'pendiente'` CHECK: `pendiente` = *Falta diseño* | `en_ponchador` | `por_revisar` = *Falta ponchado*, *Falta archivo de láser* o *Falta archivo de corte*, según el servicio | `listo`). Sale solo de los diseños elegidos; al levantar el pedido nadie lo elige
 * **Carril B — Semáforo de Piezas/Material:**
   * `origen_mercancia` (TEXT NOT NULL CHECK: `inventario_propio` | `compra_proveedor` | `trae_cliente`)
   * `estado_piezas` (TEXT NOT NULL DEFAULT `'por_pedir'` CHECK: `por_pedir` | `pedido_en_camino` | `esperando_cliente` | `recibido_parcial` | `completo_en_taller`)
@@ -237,17 +237,17 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | **Cotización** | `cotizacion` | Al guardar el pedido. |
 | **Por completar** | `en_preparacion` | Al aprobar (regla 1), si le falta algo. Lo completa Tienda; el taller no lo ve. |
 | **Por empezar** | `listo_para_producir` | Solo, al estar completo y con fecha de entrega (regla 2). Desde aquí es del taller. |
-| **En trabajo** | `en_produccion`, `control_calidad` | Solo: cuando alguien del taller empieza o cuenta piezas. |
-| **Listo** | `listo_entrega` | Solo: al terminar el último producto, si no hay cambios por revisar. |
+| **En curso** | `en_produccion`, `control_calidad` | Solo: cuando alguien del taller empieza o cuenta piezas. |
+| **Listo para entregar** | `listo_entrega` | Solo: al terminar el último producto, si no hay cambios por revisar. |
 | **Entregado** | `entregado` | Con `Marcar entregado` (RPC `entregar_pedido`), que avisa si hay saldo pendiente. |
 
 `Cancelado` solo aparece en el Historial. `control_calidad` se conserva por pedidos anteriores; ya no se usa.
 
 **Flujo automático (migración `022`):**
-* El estado del diseño es automático: sin elegir alguno, `pendiente` (*Falta diseño*); elegidos pero sin archivo vigente, `por_revisar` (*Pendiente de revisión*); todos con archivo vigente, `listo`. *En ponchador* solo cambia a `listo`. Que falte el diseño no detiene el pedido.
+* El estado del diseño es automático: sin elegir alguno, `pendiente` (*Falta diseño*); elegidos pero sin archivo vigente, `por_revisar` (*Falta ponchado*, *Falta archivo de láser* o *Falta archivo de corte*, según el servicio); todos con archivo vigente, `listo`. *En ponchador* solo cambia a `listo`. Que falte el diseño no detiene el pedido.
 * Administrador puede corregirlo a mano en el detalle. Un `listo` puesto a mano se conserva hasta que cambie el diseño.
-* Si se reabre un producto terminado de un pedido *Listo*, el pedido regresa a *En trabajo*.
-* Cambiar una fecha ya puesta, con el pedido *En trabajo* o *Listo*, sube `version_orden`.
+* Si se reabre un producto terminado de un pedido *Listo para entregar*, el pedido regresa a *En curso*.
+* Cambiar una fecha ya puesta, con el pedido *En curso* o *Listo para entregar*, sube `version_orden`.
 
 **Productos (migración `023`):** se agregan o quitan con `agregar_producto` y `quitar_producto`, solo antes de que el taller empiece. Un producto en pausa que nunca se empezó no lo impide (`024`). Un pedido nunca se queda sin productos. La base recalcula los importes, y la bitácora lo anota **sin precios**.
 
@@ -307,7 +307,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
      * *Tienda:* `Por cobrar / aprobar`, `Por completar`, `En taller`, `Para entregar`.
      * *Encargado (cuentas anteriores):* las mismas pestañas que Taller, más Calendario y el botón `Necesitan atención`.
      * *Admin:* cambia entre la vista de Tienda y la de Taller, que usa las mismas pestañas que ve Taller, más el botón `Necesitan atención`.
-     * *Taller:* `Pendientes` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.
+     * *Taller:* `Por empezar` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.
      * `Historial` reúne entregados y cancelados. Todas las acciones están dentro del pedido. `/pizarron` y `/taller` llevan aquí.
   2. **Asistente de Nuevo Pedido (Wizard 3 pasos):** `Cliente → Productos → Presupuesto`, sin menús desplegables anidados dentro de los pasos. En Productos el orden es: foto y tipo (con marca y modelo, que ponen solos la foto del catálogo), servicio y quién pone la mercancía, cantidades, estado de las piezas y, al final, descripción opcional; después, en la misma tarjeta, sus ubicaciones. **Cada ubicación pide lo suyo, en este orden:** qué lleva (diseño, nombres o etiqueta), qué diseño va ahí (uno solo), dónde va (lista o dibujo) y medidas proporcionales. Los diseños nunca se eligen todos juntos para el pedido. La foto se pone con **Tomar foto**, **Del catálogo** o **Galería**. Los ya usados en el pedido quedan a un toque en las ubicaciones vacías.
   3. **Guía de trabajo (Taller — Tablet/Celular):** Botones grandes (≥ 48 px) y `Empezar` por producto. Cada bordado va en este orden: ubicación con diagrama; diseño con descarga, medidas, puntadas y *Secuencia de bordado*; código Madeira si falta; y piezas por color y modelo. Después, la primera pieza o la muestra si un admin la pidió, nombres uno por uno, `Pendiente por…` y `Terminar trabajo`. Cero precios.

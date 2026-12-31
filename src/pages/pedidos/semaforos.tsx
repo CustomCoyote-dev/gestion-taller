@@ -11,7 +11,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { actualizarSemaforos } from '@/hooks/use-gestion'
 import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
-import { ETIQUETA_ARTE, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
+import { ETIQUETA_PIEZAS, etiquetasArte } from '@/lib/etiquetas'
 import { textoONulo } from '@/lib/texto'
 import type { EstadoArte, EstadoPiezas } from '@/types/database'
 
@@ -73,7 +73,7 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
             <Campo etiqueta="Diseño">
               {(a) => (
                 <NativeSelect {...a} className="h-11" value={arte} onChange={(e) => cambiar({ arte: e.target.value as EstadoArte })}>
-                  {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
+                  {Object.entries(etiquetasArte(p.servicio)).map(([valor, texto]) => (
                     <NativeSelectOption key={valor} value={valor}>
                       {texto}
                     </NativeSelectOption>
@@ -100,7 +100,7 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
           </Campo>
         </div>
         {cambios.arte === 'listo' && sinArchivo.length > 0 && (
-          <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Sin archivo para descargar en: {sinArchivo.map((u) => u.ubicacion).join(', ')}.
           </p>
         )}

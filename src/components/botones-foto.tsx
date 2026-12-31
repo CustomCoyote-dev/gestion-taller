@@ -28,7 +28,7 @@ export function BotonesFoto({ onElegir, children }: { onElegir: (foto: File) => 
   )
 }
 
-export const ESTILO_BOTON_FOTO = 'h-auto min-h-16 flex-col gap-1.5 px-2 py-2 [&_svg]:size-6'
+export const ESTILO_BOTON_FOTO = 'h-auto min-h-14 flex-col gap-1 px-2 py-1.5 [&_svg]:size-5'
 
 function BotonArchivo({
   icono: Icono,

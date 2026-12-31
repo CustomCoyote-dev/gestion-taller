@@ -16,11 +16,15 @@ import { cn } from '@/lib/utils'
 
 const CLAVE_COLAPSADA = 'taller.barra-colapsada'
 
+/** Mientras se captura, ese lugar es de la barra con “Siguiente” y “Confirmar pedido”. */
+const sinMenuInferior = (ruta: string) => /^\/pedidos\/(nuevo|[^/]+\/agregar)\/?$/.test(ruta)
+
 export function AppLayout() {
   const perfil = usePerfil()
   useTimbreDeAvisos()
   const secciones = seccionesBarra(perfil.rol)
-  const activa = seccionActiva(perfil.rol, useLocation().pathname)
+  const { pathname } = useLocation()
+  const activa = seccionActiva(perfil.rol, pathname)
   const { ref: avisos, alto } = useAlto()
 
   return (
@@ -39,7 +43,7 @@ export function AppLayout() {
           </Suspense>
         </main>
       </div>
-      <BarraInferior secciones={secciones} activa={activa} />
+      {!sinMenuInferior(pathname) && <BarraInferior secciones={secciones} activa={activa} />}
     </div>
   )
 }

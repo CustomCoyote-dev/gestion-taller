@@ -7,6 +7,7 @@ import { CampoArchivo } from '@/components/campo-archivo'
 import { MensajeError } from '@/components/mensaje-error'
 import { Miniatura } from '@/components/miniatura'
 import { OpcionTitulo } from '@/components/opcion-titulo'
+import { Riel } from '@/components/riel'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -239,23 +240,17 @@ export function FormularioDiseno({
           {puedeCargar && (
             <fieldset className="min-w-0 space-y-4">
               <legend className="mb-2 text-sm font-medium first-letter:uppercase">{ARCHIVO[servicio]}</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {[false, true].map((ahora) => (
-                  <Button
-                    key={String(ahora)}
-                    type="button"
-                    variant="outline"
-                    aria-pressed={conArchivo === ahora}
-                    className="h-auto min-h-12 whitespace-normal"
-                    // Ya creado, lo pendiente es justo su archivo.
-                    disabled={guardar.isPending || creadoId !== null}
-                    onClick={() => setConArchivo(ahora)}
-                  >
-                    {ahora ? <Upload aria-hidden /> : <Clock aria-hidden />}
-                    {ahora ? `Cargar ${ARCHIVO[servicio]} ahora` : 'Dejar pendiente'}
-                  </Button>
-                ))}
-              </div>
+              <Riel
+                etiqueta="Cuándo se carga"
+                opciones={[false, true].map((ahora) => ({
+                  valor: ahora ? 'ahora' : 'despues',
+                  texto: ahora ? <><Upload aria-hidden /> Cargar {ARCHIVO[servicio]} ahora</> : <><Clock aria-hidden /> Dejar pendiente</>,
+                  // Ya creado, lo pendiente es justo su archivo.
+                  deshabilitada: guardar.isPending || creadoId !== null,
+                }))}
+                elegida={conArchivo ? 'ahora' : 'despues'}
+                onElegir={(valor) => setConArchivo(valor === 'ahora')}
+              />
               {conArchivo &&
                 (servicio ? (
                   <CamposVersion key={servicio} ref={captura} primera servicio={servicio} />

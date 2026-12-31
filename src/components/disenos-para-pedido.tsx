@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { GaleriaDisenos } from '@/components/galeria-disenos'
-import { Button } from '@/components/ui/button'
+import { Riel } from '@/components/riel'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 
 /** Los que se pueden usar en un pedido: los de su cliente y los propios del taller. */
@@ -35,20 +35,13 @@ export function DisenosParaPedido({
   return (
     <div className="space-y-3">
       {(grupos.length > 1 || grupo.texto === 'Del taller') && (
-        <div role="group" aria-label="De quién es el diseño" className="flex flex-wrap gap-2">
-          {grupos.map((g) => (
-            <Button
-              key={g.texto}
-              type="button"
-              variant="outline"
-              aria-pressed={g === grupo}
-              className="h-11"
-              onClick={() => setElegidoGrupo(g.texto)}
-            >
-              {g.texto} ({g.disenos.length})
-            </Button>
-          ))}
-        </div>
+        <Riel
+          etiqueta="De quién es el diseño"
+          className="sm:max-w-md"
+          opciones={grupos.map((g) => ({ valor: g.texto, texto: `${g.texto} (${g.disenos.length})` }))}
+          elegida={grupo.texto}
+          onElegir={setElegidoGrupo}
+        />
       )}
       <GaleriaDisenos
         key={grupo.texto}

@@ -68,7 +68,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
       <section ref={queHacer} aria-label={TITULO[t.servicio]} className="scroll-mt-4 space-y-3">
         <h2 className="text-xl font-semibold">{TITULO[t.servicio]}</h2>
         {tareas.length === 0 && (
-          <p className="text-lg font-medium text-red-800">No hay nada capturado. Pregunta a tienda antes de empezar.</p>
+          <p className="text-lg font-medium text-amber-900">No hay nada capturado. Pregunta a tienda antes de empezar.</p>
         )}
         <ol className="space-y-4">
           {tareas.map((x) => (
@@ -92,7 +92,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
       {trabajando && porHacer.length === 0 && (
         <section aria-label="Terminar" className="space-y-3 rounded-xl border-2 border-emerald-700 bg-card p-4">
           <p className="text-xl font-semibold">Ya está todo. Revisa las piezas y entrega.</p>
-          {faltan > 0 && <p className="text-lg font-medium text-red-800">{textoFaltantes(faltan)}. No puedes terminar sin la lista completa.</p>}
+          {faltan > 0 && <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)}. No puedes terminar sin la lista completa.</p>}
           {porRevisar(t) ? (
             <Button className="h-14 w-full text-lg" disabled={avance.isPending} onClick={primeraPieza}>
               {t.revision === 'muestra' ? 'La muestra ya se aprobó' : 'La primera pieza quedó bien'}
@@ -110,15 +110,15 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
         </section>
       )}
 
-      {/* Siempre a la mano: algo puede faltar en cualquier momento. */}
+      {/* Pegada abajo mientras se recorre la guía, arriba del menú: algo puede faltar en cualquier momento. */}
       {enOperacion && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 grid grid-cols-2 gap-2 rounded-xl border bg-card p-2 shadow-lg lg:bottom-4">
           <Button variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => setDialogo('danados')}>
             <PackageX aria-hidden />
             <span>Productos dañados{t.merma_piezas > 0 && `: ${t.merma_piezas}`}</span>
           </Button>
           <Button
-            variant="destructive"
+            variant="aviso"
             className="h-auto min-h-12 whitespace-normal"
             disabled={pausado}
             onClick={() => setDialogo('pendiente')}

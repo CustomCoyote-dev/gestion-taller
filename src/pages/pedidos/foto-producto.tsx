@@ -28,9 +28,9 @@ export function FotoProducto({
       {foto || fotoCatalogo ? (
         <div className="flex flex-wrap items-center gap-3">
           {foto ? (
-            <FotoLocal foto={foto} className="size-32" />
+            <FotoLocal foto={foto} className="size-20 sm:size-32" />
           ) : (
-            <Miniatura ruta={fotoCatalogo} alt={`${p.tipo} ${marcaModelo(marcaDe(p))}, del catálogo`} className="size-32" />
+            <Miniatura ruta={fotoCatalogo} alt={`${p.tipo} ${marcaModelo(marcaDe(p))}, del catálogo`} className="size-20 sm:size-32" />
           )}
           <Button type="button" variant="outline" className="h-11" onClick={() => onCambiar({ foto: null, fotoCatalogo: null })}>
             <RefreshCw aria-hidden />

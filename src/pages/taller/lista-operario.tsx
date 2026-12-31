@@ -17,7 +17,7 @@ const PESTANAS = Object.keys(GRUPOS_TALLER) as GrupoTaller[]
 
 const VACIO: Record<GrupoTaller, { icono: LucideIcon; titulo: string; texto: string }> = {
   pendientes: { icono: ClipboardList, titulo: 'No hay pedidos por empezar', texto: 'Aparecerán aquí en cuanto lleguen al taller.' },
-  en_curso: { icono: Scissors, titulo: 'No hay pedidos en curso', texto: 'Abre uno de Pendientes y toca “Empezar”.' },
+  en_curso: { icono: Scissors, titulo: 'No hay pedidos en curso', texto: 'Abre uno de “Por empezar” y toca “Empezar”.' },
   terminados: { icono: CircleCheckBig, titulo: 'No hay pedidos terminados', texto: 'Los terminados se quedan aquí hasta que se entregan.' },
 }
 

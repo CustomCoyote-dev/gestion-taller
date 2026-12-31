@@ -48,7 +48,7 @@ function Codigo({ partidaId, versionId, hilo: h }: { partidaId: string; versionI
           maxLength={4}
           title="Son 4 dígitos"
           placeholder="4 dígitos"
-          className="h-12 min-w-0 flex-1 bg-card sm:w-28 sm:flex-none text-center text-lg tabular-nums md:text-lg"
+          className="h-12 min-w-0 flex-1 bg-card sm:w-28 sm:flex-none text-center text-lg tabular-nums"
           value={codigo}
           disabled={completar.isPending}
           onChange={(e) => setCodigo(e.target.value.replace(/[^0-9]/g, ''))}

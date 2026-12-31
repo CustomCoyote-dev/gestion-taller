@@ -38,7 +38,7 @@ export function ListaNombres({
           ))}
         </tbody>
       </table>
-      {lista.some((n) => n.falta) && <p className="py-2 font-medium text-red-800">{NOTA_FALTA}</p>}
+      {lista.some((n) => n.falta) && <p className="py-2 font-medium text-amber-900">{NOTA_FALTA}</p>}
     </div>
   )
 }

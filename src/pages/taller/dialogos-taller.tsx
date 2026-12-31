@@ -48,14 +48,14 @@ export function DialogoDanados({ trabajo: t, onCerrar }: { trabajo: Trabajo; onC
                 min={0}
                 max={999999}
                 step={1}
-                className="h-14 text-xl md:text-xl"
+                className="h-14 text-xl"
                 value={piezas}
                 onChange={(e) => setPiezas(e.target.value)}
               />
             )}
           </Campo>
           <Campo etiqueta="¿Qué pasó?">
-            {(a) => <Textarea {...a} className="text-base md:text-base" value={notas} onChange={(e) => setNotas(e.target.value)} />}
+            {(a) => <Textarea {...a} className="text-base" value={notas} onChange={(e) => setNotas(e.target.value)} />}
           </Campo>
           <DialogFooter className="gap-3">
             <Button type="button" variant="outline" className="h-14 text-base" disabled={avance.isPending} onClick={onCerrar}>
@@ -113,7 +113,7 @@ export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; o
               <Textarea
                 {...a}
                 maxLength={500}
-                className="min-h-24 text-base md:text-base"
+                className="min-h-24 text-base"
                 placeholder="Ejemplo: Faltan piezas: 2 gorras verdes"
                 value={motivo}
                 disabled={avisar.isPending}
@@ -126,7 +126,7 @@ export function DialogoPendiente({ trabajo: t, onCerrar }: { trabajo: Trabajo; o
             <Button type="button" className="h-14 text-base" disabled={bloqueado} onClick={() => enviar(false)}>
               {terminado ? 'Solo avisar' : 'Avisar y seguir'}
             </Button>
-            <Button type="button" variant="destructive" className="h-14 text-base" disabled={bloqueado} onClick={() => enviar(true)}>
+            <Button type="button" variant="aviso" className="h-14 text-base" disabled={bloqueado} onClick={() => enviar(true)}>
               {terminado ? 'Avisar y reabrir' : 'Avisar y pausar'}
             </Button>
           </div>

@@ -12,10 +12,10 @@ const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
 /** De lo más a lo menos urgente: el día toma el primero que tenga alguno de sus pedidos. Texto y fondo cumplen AA. */
 const TONOS = [
-  { clave: 'rojo', color: 'bg-red-600 text-white hover:bg-red-700', texto: 'Urgente, vencido, modificado o pendiente' },
-  { clave: 'ambar', color: 'bg-amber-400 text-amber-950 hover:bg-amber-500', texto: 'Falta diseño, piezas o nombres' },
+  { clave: 'rojo', color: 'bg-red-600 text-white hover:bg-red-700', texto: 'Urgente, vencido, modificado o en pausa' },
+  { clave: 'ambar', color: 'bg-amber-400 text-amber-950 hover:bg-amber-500', texto: 'Falta diseño, ponchado, piezas o nombres' },
   { clave: 'azul', color: 'bg-sky-700 text-white hover:bg-sky-800', texto: 'En el taller, sin pendientes' },
-  { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Listo o entregado' },
+  { clave: 'verde', color: 'bg-emerald-700 text-white hover:bg-emerald-800', texto: 'Listo para entregar o entregado' },
 ] as const
 
 function tonoDe(p: PedidoResumen): (typeof TONOS)[number]['clave'] {
@@ -63,7 +63,7 @@ export function Calendario({
       {sinFecha.length > 0 && (
         <Aparte
           elegido={seleccion === 'sin_fecha'}
-          className="border border-red-300 bg-red-50 text-red-800 hover:bg-red-100"
+          className="border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
           onElegir={() => setElegido('sin_fecha')}
         >
           {sinFecha.length} sin fecha de entrega — ver

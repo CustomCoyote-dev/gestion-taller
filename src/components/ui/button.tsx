@@ -11,9 +11,12 @@ const buttonVariants = cva(
       variant: {
         // Principal: relleno sólido.
         default: "bg-primary font-semibold text-primary-foreground shadow-sm hover:bg-primary/90",
-        // Peligro: borde grueso y fondo rojo claro. Solo lo que destruye o alerta.
+        // Peligro: borde grueso y fondo rojo claro. Solo lo que destruye.
         destructive:
           "border-2 border-destructive bg-red-50 font-semibold text-destructive hover:bg-red-100 focus-visible:border-destructive focus-visible:ring-destructive/30",
+        // Aviso: pedir ayuda o detener algo. No destruye nada.
+        aviso:
+          "border-2 border-amber-500 bg-amber-50 font-semibold text-amber-950 hover:bg-amber-100 focus-visible:border-amber-600 focus-visible:ring-amber-500/40",
         // Secundario: contorno. Lo elegido (`aria-pressed`) se marca sin parecer principal.
         outline:
           "border border-foreground/25 bg-card shadow-xs hover:bg-accent hover:text-accent-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary",

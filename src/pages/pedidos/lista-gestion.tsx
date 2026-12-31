@@ -6,6 +6,7 @@ import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Pestanas } from '@/components/pestanas'
+import { Riel } from '@/components/riel'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { clienteEnLinea } from '@/lib/clientes'
@@ -28,7 +29,7 @@ const listo = (p: PedidoResumen) => p.estado_general === 'listo_entrega'
 /** Todo lo que se puede ver, y qué pedidos entran en cada cosa. */
 const VER = {
   // Tienda: por lo que toca hacer con el cliente.
-  cobrar: { texto: 'Por cobrar / aprobar', pasa: (p) => p.estado_general === 'cotizacion' },
+  cobrar: { texto: 'Cotizaciones', pasa: (p) => p.estado_general === 'cotizacion' },
   completar: { texto: 'Por completar', pasa: porCompletar },
   en_taller: { texto: 'En taller', pasa: (p) => enTaller(p) && !listo(p) },
   entregar: { texto: 'Para entregar', pasa: listo },
@@ -205,22 +206,21 @@ export function PedidosGestion() {
         }
       />
       {rol === 'admin' && (
-        <div role="group" aria-label="Cómo ver los pedidos" className="flex w-fit items-center gap-1 text-sm">
+        <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Ver como</span>
-          {VISTAS.map((v) => (
-            <Button
-              key={v}
-              variant="ghost"
-              aria-pressed={vista === v}
-              className="h-11 px-3"
-              onClick={() => {
-                setVistaAdmin(v)
-                setVer(PESTANAS[v][0])
-              }}
-            >
-              {v === 'tienda' ? 'Tienda' : 'Taller'}
-            </Button>
-          ))}
+          <Riel
+            etiqueta="Cómo ver los pedidos"
+            opciones={[
+              { valor: 'tienda', texto: 'Tienda' },
+              { valor: 'taller', texto: 'Taller' },
+            ]}
+            elegida={vista}
+            onElegir={(v) => {
+              setVistaAdmin(v)
+              setVer(PESTANAS[v][0])
+            }}
+            claseOpcion="px-4"
+          />
         </div>
       )}
       <Pestanas
@@ -247,8 +247,8 @@ export function PedidosGestion() {
           type="button"
           aria-pressed={ver === 'atencion'}
           className={cn(
-            'flex min-h-12 w-full items-center gap-2 rounded-xl border border-red-300 bg-card px-4 py-2 text-left font-medium text-red-800 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-            ver === 'atencion' && 'bg-red-50',
+            'flex min-h-12 w-full items-center gap-2 rounded-xl border border-amber-300 bg-card px-4 py-2 text-left font-medium text-amber-900 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            ver === 'atencion' && 'bg-amber-50',
           )}
           onClick={() => alternar('atencion')}
         >

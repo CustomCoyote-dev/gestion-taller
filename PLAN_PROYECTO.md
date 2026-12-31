@@ -57,7 +57,8 @@
 - [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`d4dca88`, `026`) — **APROBADO**
 - [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`a20397b`, `027`) y candado del último administrador (`4827d5e`, `028`) — **APROBADO**
 - [x] **Bloque 3 (`2X` + `2X.1`–`2X.3`):** asistente de 3 pasos (`Cliente → Productos → Presupuesto`) con diseño en cada ubicación, botones en 3 niveles, interruptor `Urgente` legible (`1d26ada`), solo pedidos completos al taller (`029`), lista `Falta ponchado` priorizada (`030`) y fix para que Taller deje listo el diseño al subir archivo (`031`, `52f45bb`) — **APROBADO**
-- [x] **Bloque 4 (`2W`):** ponchado al crear el diseño (también Taller), filtro, orden y tags en MAYÚSCULAS con aviso al administrador (`032`); chips en `Pendiente por…` y sonido opcional en avisos — *pendiente de revisión*
+- [x] **Bloque 4 (`2W`):** ponchado al crear el diseño (también Taller), filtro, orden y tags en MAYÚSCULAS con aviso al administrador (`f35f655`, `032`); chips en `Pendiente por…` y sonido opcional en avisos — **APROBADO**
+- [x] **Pulido UX — Bloque A:** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario y rojo solo para lo grave (solo pantalla, sin migraciones; pendiente de revisión). El Bloque B queda por hacer
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`032`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -554,3 +555,26 @@
 * **Por validar:** 1. Taller puede subir la referencia al crear; sin ella, un diseño pendiente no diría qué ponchar. 2. Mientras un tag solo esté en diseños eliminados, volver a usarlo avisa como nuevo.
 * **Siguiente paso:** prueba en celular real y separar `taller-produccion` (`001`–`032`).
 * **Notas para planear lo que sigue:** `ENTREGA_2Y_A_2W.md` reúne lo hecho de `2Y` a `2W`, el estado de `taller-pruebas`, lo no probado y las preguntas por decidir.
+
+### Revisión del Bloque 4 (`2W`: `f35f655`, `032_tags_mayusculas.sql`) — APROBADO (sin correcciones bloqueantes)
+
+* **Migración `032_tags_mayusculas.sql`:** Seguridad y consistencia verificadas línea por línea. `normalizar_tags()` recorta, pasa a MAYÚSCULAS y deduplica preservando orden; `notificar_tags_nuevos()` codifica el tag en UTF-8 hex seguro para URLs y solo notifica a `admin` sin incluir cliente ni nombre de diseño; `cambiar_tag()` queda correctamente restringido a `admin`; `disenos_insert_operario` y `puede_subir_archivo()` permiten a Taller crear diseños y subir referencia únicamente para diseños aún inexistentes y en su propia carpeta (cero path-injection, y Taller mantiene 0 filas en las 9 tablas privadas).
+* **Mejoras de piso (`Pendiente por…` + `Sonido en avisos`):** Chips de 1 toque bien integrados y timbre por Web Audio API sin archivos externos.
+* **Las 2 decisiones planteadas quedan VALIDADAS Y APROBADAS** (referencia al crear como Taller y aviso si se reutiliza un tag solo presente en diseños eliminados).
+* **Cierre pre-producción completo:** los 4 bloques acordados (`2Y`, `2V`, `2X`, `2W`) + migraciones `001`–`032` están **APROBADOS**. Coincido 100% con Claude: **no agregar funciones nuevas antes de la prueba en celular real y separar `taller-produccion`**.
+
+### Entrega de Pulido UX — Bloque A (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Alcance:** solo pantallas, a partir de `AUDITORIA_UX_2026-12-31.md`. Sin migraciones ni cambios de permisos o reglas.
+* **Correcciones críticas:**
+  * Confirmar o aprobar un pedido en $0 pregunta antes, al crearlo y desde su ficha (Tienda y Administrador).
+  * `¿Ya están las piezas en el taller?` sale sin respuesta y es obligatoria: `Sí, todas`, `Una parte` o `Todavía no`; luego quién las pone. Sustituye los dos selectores y el `Completo en taller` supuesto. Un borrador anterior que nunca la contestó la vuelve a preguntar.
+  * La ficha del pedido se actualiza sola cada 30 s; abonos y bitácora, cada 60 s.
+* **Vocabulario:** `Por empezar`, `En curso`, `En pausa`, `Terminado` (producto), `Listo para entregar` (pedido), `Falta ponchado` / `archivo de láser` / `de corte`. Pestañas de Tienda: `Cotizaciones · Por completar · En taller · Para entregar`, en dos renglones a 360 px.
+* **Color:** rojo solo para `Urgente`, vencido, `En pausa`, `MODIFICADO`, errores y acciones destructivas; lo pendiente va en ámbar. Las listas ya no repiten etiquetas verdes.
+* **Captura:** lista de clientes abierta y avance solo si hay una sucursal; cliente a la vista con `Cambiar`; foto después del modelo; el lugar se toca en el dibujo, con `Otra ubicación…` para escribirlo; `Medidas`, `Instrucciones`, `Descripción` y `Nota de turno` se abren con un toque. Paso 3: presupuesto y abono, entrega y fecha, revisar. Barra fija con `Total`, `Solo cotización` y `Confirmar pedido`, que dice a dónde irá el pedido. Si falta un dato, la pantalla va al campo y lo marca. `Descartar` sustituye a `Abortar pedido`. `Agregar producto` usa lo mismo.
+* **Otras pantallas:** en la guía del taller, `Pendiente por…` y `Productos dañados` quedan siempre a la vista; las solicitudes de cambio no ocupan lugar si no hay; `Eliminar cliente` pasó al menú `⋯`; los campos usan letra de 16 px también en PC.
+* **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador, Tienda y Taller, 556 comprobaciones en total, incluido lo que se envía a guardar; Taller sin consultas prohibidas y sin errores de consola. **Se hizo con datos simulados, no contra `taller-pruebas`**, porque la base no cambió: no hubo datos temporales que borrar.
+* **Sin probar:** guardado contra la base real, celulares reales, la app instalada, el rol Encargado de taller y la lista de solicitudes de cambio con datos.
+* **Por validar:** 1. Si falta anticipo hay un solo botón, `Guardar en espera de anticipo`: la base no deja confirmar y los dos harían lo mismo. 2. La bitácora ya escrita se muestra con los nombres nuevos, pero la base sigue escribiendo los anteriores; el mensaje de error de la `029` tampoco cambia. 3. `Reverso` y `Lateral` del termo no están en su dibujo: se escriben en `Otra ubicación…`.
+* **Queda para el Bloque B:** ficha en 3 pestañas, tablero de 3 columnas en PC, plegar ubicaciones en la guía, `Ya llegaron`, vista directa en `Ver como Taller` y franja del Laboratorio.

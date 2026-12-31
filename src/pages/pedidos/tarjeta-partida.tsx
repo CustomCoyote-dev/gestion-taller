@@ -14,7 +14,7 @@ import type { PartidaDetalle, PedidoDetalle, UbicacionDetalle } from '@/hooks/us
 import { nombreProduccion } from '@/lib/archivos'
 import { enTaller } from '@/lib/cola'
 import { porCompletar } from '@/lib/completo'
-import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO, FALTA_ARCHIVO } from '@/lib/etiquetas'
 import { nombresAlDia, totalNombres } from '@/lib/nombres'
 import { marcaModelo, ubicacionNombres } from '@/lib/pedidos'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
@@ -54,7 +54,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
           )}
           {enTaller(pedido) && <InsigniaProduccion estado={p.estado_produccion} />}
           {/* Quien los mueve los tiene abajo, con sus controles. */}
-          {!terminado && (!mueveSemaforos || rol === 'tienda') && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />}
+          {!terminado && (!mueveSemaforos || rol === 'tienda') && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} servicio={p.servicio} />}
           {p.revision && (
             <Badge variant="outline" className={p.primera_pieza_verificada ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}>
               {p.revision === 'muestra' ? 'Muestra' : 'Primera pieza'}: {p.primera_pieza_verificada ? 'aprobada' : 'pendiente'}
@@ -65,7 +65,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
             {ETIQUETA_ORIGEN[p.origen_mercancia]}
           </p>
           {p.estado_piezas === 'recibido_parcial' && p.notas_recepcion && (
-            <p className="text-sm break-words whitespace-pre-line text-red-800">
+            <p className="text-sm break-words whitespace-pre-line text-amber-900">
               <span className="font-medium">Falta por llegar:</span> {p.notas_recepcion}
             </p>
           )}
@@ -102,7 +102,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
         </details>
       )}
       {lista.length > 0 && !dondeNombres && (
-        <p className="text-sm font-medium text-red-800">Falta decir dónde va el nombre. Captúralo en “Editar”.</p>
+        <p className="text-sm font-medium text-amber-900">Falta decir dónde va el nombre. Captúralo en “Editar”.</p>
       )}
       <div className="flex flex-wrap gap-2 empty:hidden">
         <EditarPartida pedido={pedido} partida={p} />
@@ -224,13 +224,13 @@ function Ubicacion({
           <p className="break-words">
             {diseno?.nombre_diseno ?? 'Diseño eliminado de la bóveda'}
             {vigente && ` · v${vigente.numero_version} vigente`}
-            {diseno && !vigente && <span className="font-medium text-red-800"> · Aún sin versión de producción</span>}
+            {diseno && !vigente && <span className="font-medium text-amber-900"> · {FALTA_ARCHIVO[partida.servicio]}</span>}
             {vigente && ligada && vigente.id !== ligada.id && (
               <span className="text-muted-foreground"> (el pedido se levantó con la v{ligada.numero_version})</span>
             )}
           </p>
         ) : (
-          llevaDiseno && <p className="font-medium text-red-800">{u.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño todavía'}</p>
+          llevaDiseno && <p className="font-medium text-amber-900">{u.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño todavía'}</p>
         )}
         {u.instrucciones_especificas && (
           <p className="break-words whitespace-pre-line text-muted-foreground">{u.instrucciones_especificas}</p>

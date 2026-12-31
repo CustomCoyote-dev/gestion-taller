@@ -1,6 +1,7 @@
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { subirFotoPartida } from '@/lib/archivos'
 import { filaEntrega } from '@/lib/entrega'
+import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { esperadosDe, listaNombres } from '@/lib/nombres'
 import {
@@ -52,6 +53,7 @@ export type PlanPedido = {
 export function filaPartida(p: PartidaBorrador, id: string, foto: string | null, disenos: DisenoConDetalle[]) {
   const piezas = totalPiezas(p)
   const estadoPiezas = estadoPiezasDe(p)
+  if (!p.origen) throw new ErrorUsuario('Elige quién pone las piezas')
   const conNombres = ubicacionNombres(p.ubicaciones)
   const nombres = conNombres
     ? listaNombres(

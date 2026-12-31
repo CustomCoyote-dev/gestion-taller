@@ -87,7 +87,7 @@ export function EditorPrecios({
   )
 
   return (
-    <section aria-label={`Precios de ${titulo}`} className="space-y-2 rounded-md border p-3">
+    <section aria-label={`Precios de ${titulo}`} className="space-y-2 rounded-lg bg-fondo p-3">
       <h3 className="font-medium break-words">
         {titulo} · {plural(c.piezas, 'pieza')}
       </h3>

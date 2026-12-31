@@ -1,19 +1,23 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Campo } from '@/components/campo'
+import { CamposOpcionales } from '@/components/campos-opcionales'
 import { CamposMedidas } from '@/components/campos-medidas'
 import { NumeroUbicacion } from '@/components/diagrama-producto'
 import { NombreColor } from '@/components/muestra-color'
 import { OpcionTitulo } from '@/components/opcion-titulo'
+import { Riel } from '@/components/riel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { ZonaError } from '@/components/zona-error'
 import { useDisenos } from '@/hooks/use-disenos'
 import { useProporcionDiseno } from '@/hooks/use-proporcion'
 import { ETIQUETA_UBICACION } from '@/lib/etiquetas'
 import {
   admiteEtiqueta,
+  CAMPO,
   coloresConPiezas,
   coloresDe,
   ubicacionesSugeridas,
@@ -153,21 +157,17 @@ export function SelectorTipoUbicacion({
   onCambiar: (tipo: TipoUbicacion) => void
 }) {
   return (
-    <div role="group" aria-label="Qué va aquí" className="flex gap-2">
-      {TIPOS.filter((tipo) => tipo !== 'etiqueta' || valor === tipo || admiteEtiqueta(producto)).map((tipo) => (
-        <Button
-          type="button"
-          key={tipo}
-          variant="outline"
-          aria-pressed={valor === tipo}
-          disabled={tipo === 'nombres' && hayNombres && valor !== 'nombres'}
-          className="h-11 min-w-0 flex-1 px-1 sm:flex-none sm:px-4"
-          onClick={() => valor !== tipo && onCambiar(tipo)}
-        >
-          {ETIQUETA_UBICACION[tipo]}
-        </Button>
-      ))}
-    </div>
+    <Riel
+      etiqueta="Qué va aquí"
+      className="sm:max-w-md"
+      opciones={TIPOS.filter((tipo) => tipo !== 'etiqueta' || valor === tipo || admiteEtiqueta(producto)).map((tipo) => ({
+        valor: tipo,
+        texto: ETIQUETA_UBICACION[tipo],
+        deshabilitada: tipo === 'nombres' && hayNombres && valor !== 'nombres',
+      }))}
+      elegida={valor}
+      onElegir={(tipo) => valor !== tipo && onCambiar(tipo)}
+    />
   )
 }
 
@@ -197,61 +197,84 @@ export function ColoresUbicacion({
     onCambiar({ colores: suyos.length === 0 || suyos.length === grupos.length ? null : suyos.flatMap((x) => x.ids) })
   }
   return (
-    <div role="group" aria-label={`En qué piezas va la ubicación ${numero}`} className="space-y-2">
-      <p className="text-sm font-medium">¿En qué piezas va?</p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={!elegidos}
-          className="h-11"
-          onClick={() => onCambiar({ colores: null })}
-        >
-          En todas
-        </Button>
-        {grupos.map((g) => (
+    <ZonaError campo={CAMPO.colores(u.id)}>
+      <div role="group" aria-label={`En qué piezas va la ubicación ${numero}`} className="space-y-2">
+        <p className="text-sm font-medium">¿En qué piezas va?</p>
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            key={g.color}
             variant="outline"
-            aria-pressed={lleva(g)}
-            className="h-auto min-h-11 max-w-full whitespace-normal"
-            onClick={() => alternar(g)}
+            aria-pressed={!elegidos}
+            className="h-11"
+            onClick={() => onCambiar({ colores: null })}
           >
-            <NombreColor color={g.color} />
-            <span className="tabular-nums">({g.piezas})</span>
+            En todas
           </Button>
-        ))}
+          {grupos.map((g) => (
+            <Button
+              type="button"
+              key={g.color}
+              variant="outline"
+              aria-pressed={lleva(g)}
+              className="h-auto min-h-11 max-w-full whitespace-normal"
+              onClick={() => alternar(g)}
+            >
+              <NombreColor color={g.color} />
+              <span className="tabular-nums">({g.piezas})</span>
+            </Button>
+          ))}
+        </div>
+        {coloresDe(cantidades, u)?.length === 0 && (
+          <p className="text-sm font-medium text-red-800">El color que tenía ya no está. Elige en cuáles va.</p>
+        )}
       </div>
-      {coloresDe(cantidades, u)?.length === 0 && (
-        <p className="text-sm font-medium text-red-800">El color que tenía ya no está. Elige en cuáles va.</p>
-      )}
-    </div>
+    </ZonaError>
   )
 }
 
 const INSTRUCCIONES: Record<TipoUbicacion, { etiqueta: string; ejemplo: string }> = {
-  diseno: { etiqueta: 'Instrucciones (opcional)', ejemplo: 'Ej. Centrado, a 10 cm del hombro' },
+  diseno: { etiqueta: 'Instrucciones', ejemplo: 'Ej. Centrado, a 10 cm del hombro' },
   nombres: { etiqueta: 'Tipo de letra y color de hilo', ejemplo: 'Ej. Letra de molde, hilo blanco' },
   etiqueta: { etiqueta: 'Cómo es la etiqueta y cómo se cose', ejemplo: 'Ej. Tejida negra, cosida por los cuatro lados con hilo negro' },
 }
 
+/** En un diseño casi nunca hacen falta: van como chips. En nombres y etiquetas, las instrucciones dicen cómo se hacen. */
 export function MedidasUbicacion({ ubicacion: u, onCambiar }: Props) {
   const disenos = useDisenos()
   const proporcion = useProporcionDiseno(disenos.data?.find((d) => d.id === u.disenoId))
+  const instrucciones = (
+    <Campo etiqueta={INSTRUCCIONES[u.tipo].etiqueta}>
+      {(a) => (
+        <Textarea
+          {...a}
+          placeholder={INSTRUCCIONES[u.tipo].ejemplo}
+          value={u.instrucciones}
+          onChange={(e) => onCambiar({ instrucciones: e.target.value })}
+        />
+      )}
+    </Campo>
+  )
   return (
     <>
-      <CamposMedidas ancho={u.ancho} alto={u.alto} unidad={u.unidad} proporcion={proporcion} onCambiar={onCambiar} />
-      <Campo etiqueta={INSTRUCCIONES[u.tipo].etiqueta}>
-        {(a) => (
-          <Textarea
-            {...a}
-            placeholder={INSTRUCCIONES[u.tipo].ejemplo}
-            value={u.instrucciones}
-            onChange={(e) => onCambiar({ instrucciones: e.target.value })}
-          />
-        )}
-      </Campo>
+      {u.tipo !== 'diseno' && instrucciones}
+      <CamposOpcionales
+        etiqueta="Agregar a esta ubicación"
+        opciones={[
+          {
+            clave: 'medidas',
+            texto: 'Medidas',
+            lleno: u.ancho !== '' || u.alto !== '',
+            campo: (
+              <ZonaError campo={CAMPO.medidas(u.id)}>
+                <CamposMedidas ancho={u.ancho} alto={u.alto} unidad={u.unidad} proporcion={proporcion} onCambiar={onCambiar} />
+              </ZonaError>
+            ),
+          },
+          ...(u.tipo === 'diseno'
+            ? [{ clave: 'instrucciones', texto: 'Instrucciones', lleno: u.instrucciones !== '', campo: instrucciones }]
+            : []),
+        ]}
+      />
     </>
   )
 }

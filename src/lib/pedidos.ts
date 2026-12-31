@@ -204,8 +204,9 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   foto: File | null
   /** Ruta de una foto del catálogo. Excluye a `foto`. */
   fotoCatalogo: string | null
-  origen: OrigenMercancia
-  /** `null`: se usa el sugerido. */
+  /** Quién pone las piezas. `null`: falta elegirlo. */
+  origen: OrigenMercancia | null
+  /** `null`: falta decir si ya están en el taller. Nunca se supone. */
   estadoPiezas: EstadoPiezas | null
   /** Solo la pide un admin. */
   revision: Revision | null
@@ -215,8 +216,8 @@ export type PartidaBorrador = CantidadesBorrador & NombresBorrador & {
   ubicaciones: UbicacionBorrador[]
 }
 
-/** Cambia con el orden de los pasos: un borrador de otra versión se convierte al leerlo. */
-export const VERSION_BORRADOR = 3
+/** Cambia con el orden de los pasos o lo que se pregunta: un borrador de otra versión se convierte al leerlo. */
+export const VERSION_BORRADOR = 4
 
 export type Borrador = {
   version: number
@@ -268,7 +269,7 @@ export function partidaNueva(): PartidaBorrador {
     modelo: '',
     foto: null,
     fotoCatalogo: null,
-    origen: 'inventario_propio',
+    origen: null,
     estadoPiezas: null,
     revision: null,
     faltante: '',
@@ -420,7 +421,7 @@ export type Cotizable = {
  */
 export function bordadoIncluido(
   tipo: string,
-  origen: OrigenMercancia,
+  origen: OrigenMercancia | null,
   ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string }[],
 ): string | undefined {
   if (tipo !== 'Gorra' || origen === 'trae_cliente') return undefined
@@ -449,7 +450,7 @@ export function cotizableDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): Co
 /** Lo que se cobra por pieza además de la prenda. */
 export function conceptosDe(
   tipo: string,
-  origen: OrigenMercancia,
+  origen: OrigenMercancia | null,
   ubicaciones: { id: string; tipo: TipoUbicacion; ubicacion: string; diseno?: string; colores: string[] | null }[],
   cantidades: { matriz_tallas_colores: MatrizTallasColores | null; cantidad_total_piezas: number },
 ): ConceptoUbicacion[] {
@@ -517,15 +518,20 @@ export function totalesDe(b: Borrador) {
   )
 }
 
-// --- Semáforos sugeridos -----------------------------------------------------------
-const PIEZAS_SUGERIDAS: Record<OrigenMercancia, EstadoPiezas> = {
-  inventario_propio: 'completo_en_taller',
-  compra_proveedor: 'por_pedir',
-  trae_cliente: 'esperando_cliente',
+// --- Semáforos ---------------------------------------------------------------------
+/** Mientras no se diga, faltan: ningún pedido pasa al taller por olvido. */
+export const estadoPiezasDe = (p: Pick<PartidaBorrador, 'estadoPiezas'>): EstadoPiezas => p.estadoPiezas ?? 'por_pedir'
+
+/** Las que no han llegado: las del cliente se esperan; las demás se piden. */
+export function piezasConOrigen(estado: EstadoPiezas | null, origen: OrigenMercancia | null): EstadoPiezas | null {
+  if (estado !== 'por_pedir' && estado !== 'pedido_en_camino' && estado !== 'esperando_cliente') return estado
+  if (origen === 'trae_cliente') return 'esperando_cliente'
+  return estado === 'esperando_cliente' ? 'por_pedir' : estado
 }
 
-export function estadoPiezasDe(p: PartidaBorrador): EstadoPiezas {
-  return p.estadoPiezas ?? PIEZAS_SUGERIDAS[p.origen]
+export function problemaPiezas(p: Pick<PartidaBorrador, 'estadoPiezas' | 'origen'>): string | null {
+  if (!p.estadoPiezas) return 'di si ya están las piezas en el taller'
+  return p.origen ? null : 'elige quién pone las piezas'
 }
 
 export function versionVigente(disenos: DisenoConDetalle[], disenoId: string) {
@@ -579,68 +585,122 @@ export function problemaMarca(tipo: string, marca: string | null): string | null
   return llevaMarca(tipo) && marca === null ? 'elige la marca de la gorra o escríbela. Si no tiene, elige “Sin marca”' : null
 }
 
+const SIN_COLOR = 'elige el color de cada renglón'
+
+/** Renglones con piezas a los que les falta el color. */
+const filasSinColor = (p: CantidadesBorrador) =>
+  p.modo === 'unica' ? [] : p.filas.filter((f) => piezasFila(f, p.modo) > 0 && !f.color.trim())
+
 export function problemaCantidades(p: CantidadesBorrador): string | null {
   const cantidades =
     p.modo === 'unica' ? [p.cantidadUnica] : p.filas.flatMap((f) => (p.modo === 'colores' ? [f.piezas] : Object.values(f.tallas)))
   if (!cantidades.every(esEntero)) return 'las cantidades deben ser números enteros'
   if (totalPiezas(p) === 0) return 'captura al menos una pieza'
-  if (p.modo !== 'unica' && p.filas.some((f) => piezasFila(f, p.modo) > 0 && !f.color.trim())) {
-    return 'elige el color de cada renglón'
-  }
+  if (filasSinColor(p).length > 0) return SIN_COLOR
   return null
 }
 
+const sinLugar = (u: UbicacionBorrador) => !u.ubicacion.trim()
+const conMedidaMala = (u: UbicacionBorrador) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0))
+
 export function problemaUbicaciones(ubicaciones: UbicacionBorrador[], cantidades: CantidadesBorrador): string | null {
   if (ubicaciones.length === 0) return 'agrega al menos una ubicación'
-  const sinLugar = ubicaciones.find((u) => !u.ubicacion.trim())
-  if (sinLugar) {
+  const falta = ubicaciones.find(sinLugar)
+  if (falta) {
     return {
       nombres: 'elige dónde van los nombres',
       etiqueta: 'elige dónde va la etiqueta',
       diseno: 'elige dónde va cada diseño',
-    }[sinLugar.tipo]
+    }[falta.tipo]
   }
-  if (ubicaciones.some((u) => [u.ancho, u.alto].some((m) => m !== '' && !(Number(m) > 0)))) {
-    return 'las medidas deben ser mayores que cero'
-  }
+  if (ubicaciones.some(conMedidaMala)) return 'las medidas deben ser mayores que cero'
   const sinColor = ubicaciones.find((u) => coloresDe(cantidades, u)?.length === 0)
   if (sinColor) return `elige en qué colores va “${sinColor.ubicacion.trim()}”`
   return null
 }
 
-export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean): string | null {
+/** Qué falta y en qué campo, para llevar a la persona hasta ahí. Vacío: no es de un campo. */
+export type Problema = { motivo: string; campo: string }
+
+/** Nombres de los campos que `ZonaError` puede marcar. Llevan el id: hay varios productos y ubicaciones. */
+export const CAMPO = {
+  cliente: 'cliente',
+  sucursales: 'sucursales',
+  fecha: 'fecha',
+  entrega: 'entrega',
+  anticipo: 'anticipo',
+  abono: 'abono',
+  descripcion: (partidaId: string) => `descripcion:${partidaId}`,
+  marca: (partidaId: string) => `marca:${partidaId}`,
+  cantidades: (partidaId: string) => `cantidades:${partidaId}`,
+  color: (filaId: string) => `color:${filaId}`,
+  piezas: (partidaId: string) => `piezas:${partidaId}`,
+  lugar: (ubicacionId: string) => `lugar:${ubicacionId}`,
+  colores: (ubicacionId: string) => `colores:${ubicacionId}`,
+  medidas: (ubicacionId: string) => `medidas:${ubicacionId}`,
+  nombres: (partidaId: string) => `nombres:${partidaId}`,
+  precios: (partidaId: string) => `precios:${partidaId}`,
+}
+
+/** En el orden en que se ven en pantalla. */
+function problemaPartida(p: PartidaBorrador): Problema | null {
+  const en = (campo: string, motivo: string | null) => (motivo ? { motivo, campo } : null)
+  const color = filasSinColor(p)[0]
+  const { ubicaciones: us } = p
+  const ubicacion = us.find(sinLugar) ?? us.find(conMedidaMala) ?? us.find((u) => coloresDe(p, u)?.length === 0)
+  const campoUbicacion = !ubicacion
+    ? ''
+    : us.some(sinLugar)
+      ? CAMPO.lugar(ubicacion.id)
+      : us.some(conMedidaMala)
+        ? CAMPO.medidas(ubicacion.id)
+        : CAMPO.colores(ubicacion.id)
+  const cantidades = problemaCantidades(p)
+  return (
+    en(CAMPO.marca(p.id), problemaMarca(p.tipo, p.marca)) ??
+    en(CAMPO.descripcion(p.id), p.tipo === 'Otro' && !p.descripcion.trim() ? 'describe qué producto es' : null) ??
+    en(cantidades === SIN_COLOR && color ? CAMPO.color(color.id) : CAMPO.cantidades(p.id), cantidades) ??
+    en(CAMPO.piezas(p.id), problemaPiezas(p)) ??
+    en(campoUbicacion, problemaUbicaciones(us, p)) ??
+    en(CAMPO.nombres(p.id), ubicacionNombres(us) ? problemaNombres(p, gruposDe(matrizDe(p)), totalPiezas(p)) : null)
+  )
+}
+
+export function validarPaso(paso: number, b: Borrador, haySucursalUnica: boolean): Problema | null {
   if (paso === 1) {
-    if (!b.cliente) return 'Elige un cliente para continuar'
-    if (!haySucursalUnica && (!b.sucursalOrigenId || !b.sucursalProduccionId)) return 'Elige las sucursales del pedido'
+    if (!b.cliente) return { motivo: 'Elige un cliente para continuar', campo: CAMPO.cliente }
+    if (!haySucursalUnica && (!b.sucursalOrigenId || !b.sucursalProduccionId)) {
+      return { motivo: 'Elige las sucursales del pedido', campo: CAMPO.sucursales }
+    }
   }
 
   if (paso === 2) {
-    if (b.partidas.length === 0) return 'Agrega al menos un producto'
+    if (b.partidas.length === 0) return { motivo: 'Agrega al menos un producto', campo: '' }
     for (const [i, p] of b.partidas.entries()) {
-      const cual = `Producto ${i + 1} (${p.tipo})`
-      if (p.tipo === 'Otro' && !p.descripcion.trim()) return `${cual}: describe qué producto es`
-      const problema =
-        problemaMarca(p.tipo, p.marca) ??
-        problemaCantidades(p) ??
-        problemaUbicaciones(p.ubicaciones, p) ??
-        (ubicacionNombres(p.ubicaciones) ? problemaNombres(p, gruposDe(matrizDe(p)), totalPiezas(p)) : null)
-      if (problema) return `${cual}: ${problema}`
+      const problema = problemaPartida(p)
+      if (problema) return { ...problema, motivo: `Producto ${i + 1} (${p.tipo}): ${problema.motivo}` }
     }
   }
 
   if (paso === 3) {
-    // Puede quedar pendiente: `finalizar` la exige al enviar a preparación.
-    if (b.fechaCompromiso && b.fechaCompromiso < hoy()) return 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior'
-    const entrega = problemaEntrega(b.entrega)
-    if (entrega) return entrega
     const mal = b.partidas.findIndex((p) => !preciosValidos(p.precios))
-    if (mal >= 0) return `Producto ${mal + 1}: revisa los precios`
+    if (mal >= 0) return { motivo: `Producto ${mal + 1}: revisa los precios`, campo: CAMPO.precios(b.partidas[mal].id) }
     const { total } = totalesDe(b)
-    if (total >= 1e10) return 'El total es demasiado grande. Revisa precios y cantidades'
-    if (!esMonto(b.anticipo) || aNumero(b.anticipo) > total) return 'El anticipo requerido no puede ser mayor que el total'
-    if (b.abono.activo && !(esMonto(b.abono.monto) && redondear(aNumero(b.abono.monto)) > 0)) {
-      return 'Escribe el monto del abono inicial, o desmarca la casilla'
+    if (total >= 1e10) {
+      return { motivo: 'El total es demasiado grande. Revisa precios y cantidades', campo: CAMPO.precios(b.partidas[0].id) }
     }
+    if (!esMonto(b.anticipo) || aNumero(b.anticipo) > total) {
+      return { motivo: 'El anticipo requerido no puede ser mayor que el total', campo: CAMPO.anticipo }
+    }
+    if (b.abono.activo && !(esMonto(b.abono.monto) && redondear(aNumero(b.abono.monto)) > 0)) {
+      return { motivo: 'Escribe el monto del abono inicial, o desmarca la casilla', campo: CAMPO.abono }
+    }
+    // Puede quedar pendiente: `finalizar` la pide al confirmar.
+    if (b.fechaCompromiso && b.fechaCompromiso < hoy()) {
+      return { motivo: 'La fecha de entrega ya pasó. Elige hoy o una fecha posterior', campo: CAMPO.fecha }
+    }
+    const entrega = problemaEntrega(b.entrega)
+    if (entrega) return { motivo: entrega, campo: CAMPO.entrega }
   }
   return null
 }

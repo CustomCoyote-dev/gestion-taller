@@ -3,18 +3,20 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { BarraCaptura } from '@/components/barra-captura'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { ErroresDeCaptura, ZonaError } from '@/components/zona-error'
 import { usePerfil } from '@/contexts/auth-context'
 import { useClientes } from '@/hooks/use-clientes'
 import { useDisenos, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { subirFotoPartida } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
-import { borradorNuevo, cotizableDe, importePartida, puedeCambiarProductos, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
+import { borradorNuevo, CAMPO, cotizableDe, importePartida, puedeCambiarProductos, puedeCobrar, validarPaso, type Borrador, type Problema } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { EditorPrecios } from '@/pages/pedidos/editor-precios'
 import { filaPartida, filasUbicacion, idsEnOrden } from '@/pages/pedidos/guardar-pedido'
@@ -47,7 +49,7 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
   })
   // Fijo: reintentar tras perder la conexión no lo agrega dos veces.
   const [id] = useState(() => crypto.randomUUID())
-  const [error, setError] = useState<string | null>(null)
+  const [problema, setProblema] = useState<Problema | null>(null)
   const b = { ...capturado, cliente }
   const p = b.partidas[0]
 
@@ -78,50 +80,56 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
   const props: PropsPaso = {
     b,
     cambiar: (cambios) => {
-      setError(null)
+      setProblema(null)
       setCapturado((actual) => ({ ...actual, ...cambios }))
     },
   }
 
   function enviar() {
-    const problema = validarPaso(2, b, true)
+    const encontrado = validarPaso(2, b, true)
     // Aquí hay un solo producto: su número sobra.
-    const texto = problema?.replace(/^Producto 1( \([^)]*\))?: /, '')
-    setError(texto ? texto[0].toUpperCase() + texto.slice(1) : null)
-    if (!problema) guardar.mutate()
+    const texto = encontrado?.motivo.replace(/^Producto 1( \([^)]*\))?: /, '')
+    setProblema(encontrado && texto ? { ...encontrado, motivo: texto[0].toUpperCase() + texto.slice(1) } : null)
+    if (!encontrado) guardar.mutate()
   }
 
   return (
     <div className="space-y-4">
       <EncabezadoDetalle volverA={`/pedidos/${pedido.id}`} textoVolver="Volver al pedido" titulo={`Agregar a ${pedido.folio}`} />
-      <fieldset disabled={guardar.isPending} className="min-w-0 space-y-4">
-        <PasoProductos {...props} unico />
-        {cobra ? (
-          <Card className="gap-4 p-4">
-            <h2 className="font-semibold">Precio</h2>
-            <EditorPrecios
-              titulo={p.tipo}
-              cotizable={cotizableDe(p, disenos)}
-              valor={p.precios}
-              onCambiar={(precios) => props.cambiar({ partidas: [{ ...p, precios }] })}
-            />
-          </Card>
-        ) : (
-          <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
-            El precio lo captura Tienda o un Administrador.
-          </p>
-        )}
-      </fieldset>
-      <MensajeError mensaje={error ?? (guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null)} />
-      <div className="flex flex-wrap justify-between gap-3 border-t pt-4">
-        <Button asChild variant="outline" className="h-12 px-6">
-          <Link to={`/pedidos/${pedido.id}`}>Cancelar</Link>
-        </Button>
-        <Button className="h-12 px-6" disabled={guardar.isPending} onClick={enviar}>
-          <Plus aria-hidden />
-          {guardar.isPending ? 'Guardando…' : 'Agregar producto'}
-        </Button>
-      </div>
+      <ErroresDeCaptura problema={problema}>
+        <fieldset disabled={guardar.isPending} className="min-w-0 space-y-4">
+          <PasoProductos {...props} unico />
+          {cobra ? (
+            <Card className="gap-4 p-4">
+              <h2 className="font-semibold">Precio</h2>
+              <ZonaError campo={CAMPO.precios(p.id)}>
+                <EditorPrecios
+                  titulo={p.tipo}
+                  cotizable={cotizableDe(p, disenos)}
+                  valor={p.precios}
+                  onCambiar={(precios) => props.cambiar({ partidas: [{ ...p, precios }] })}
+                />
+              </ZonaError>
+            </Card>
+          ) : (
+            <p className="rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
+              El precio lo captura Tienda o un Administrador.
+            </p>
+          )}
+        </fieldset>
+      </ErroresDeCaptura>
+      <BarraCaptura>
+        <MensajeError mensaje={guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null} />
+        <div className="flex gap-2">
+          <Button asChild variant="outline" className="h-12 px-4 sm:ml-auto sm:px-6">
+            <Link to={`/pedidos/${pedido.id}`}>Cancelar</Link>
+          </Button>
+          <Button className="h-12 flex-1 px-4 sm:flex-none sm:px-6" disabled={guardar.isPending} onClick={enviar}>
+            <Plus aria-hidden />
+            {guardar.isPending ? 'Guardando…' : 'Agregar producto'}
+          </Button>
+        </div>
+      </BarraCaptura>
     </div>
   )
 }

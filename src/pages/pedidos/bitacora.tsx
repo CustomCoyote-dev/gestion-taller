@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
 import { registrarEvento, useBitacora, useRefrescarPedido } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
-import { ETIQUETA_EVENTO } from '@/lib/etiquetas'
+import { conNombresActuales, ETIQUETA_EVENTO } from '@/lib/etiquetas'
 import { fechaHora } from '@/lib/texto'
 
 export function BitacoraPedido({ pedidoId }: { pedidoId: string }) {
@@ -80,7 +80,7 @@ export function BitacoraPedido({ pedidoId }: { pedidoId: string }) {
                   {fechaHora(e.creado_en)}
                 </time>
               </div>
-              {e.mensaje && <p className="break-words whitespace-pre-line">{e.mensaje}</p>}
+              {e.mensaje && <p className="break-words whitespace-pre-line">{conNombresActuales(e.mensaje)}</p>}
             </li>
           ))}
         </ol>
