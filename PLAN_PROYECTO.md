@@ -518,3 +518,11 @@
 * **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador y Tienda, 26 o 27 comprobaciones nuevas y las 56 de `2X.1` en cada combinación, con Taller a la vez y sin consultas prohibidas; datos temporales borrados.
 * **Sin probar:** celulares reales, la app instalada y los PDF.
 * **Por validar:** 1. La lista de nombres pendiente también detiene el pase. 2. Un `Listo` puesto a mano en Diseño por un administrador cuenta como completo. 3. Un pedido que ya tenía fecha la conserva y entra con ella al completarse.
+
+### Ajuste `2X.3`: lista “Falta ponchado” en la Bóveda (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Pedido por Nelson:** desde `2X.2` el taller no ve los pedidos sin ponchado, así que tampoco se enteraba de cuáles hay que hacer.
+* **Entregado (solo pantalla, sin migración):** en la Bóveda, un renglón `Falta ponchado: N diseños` abre la lista de los que no tienen archivo de producción vigente, del más antiguo al más nuevo. Lo ven todos los roles; Taller y Administrador suben ahí mismo la versión, y el diseño sale de la lista. Cada uno dice si es Bordado o Láser. Sin cliente, precios ni pedidos en la lista; al abrir un diseño sí se ve su cliente, como ya pasaba.
+* **Límite:** salen todos los diseños sin archivo, estén o no en un pedido aprobado. Marcar cuáles urgen pide una migración, porque Taller no puede leer los pedidos por completar.
+* **No es `2W`:** siguen pendientes ahí el ponchado al crear, los demás filtros y los tags.
+* **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador, Tienda y Taller, 10 u 11 comprobaciones en cada combinación, con subida real de archivo y Taller sin consultas prohibidas; datos y archivos temporales borrados. Sin probar en celulares reales.

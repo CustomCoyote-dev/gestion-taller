@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { ImagePlus, Palette, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { ChevronRight, CircleCheck, ImagePlus, Palette, Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { BarraFiltros } from '@/components/barra-filtros'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
-import { GaleriaDisenos } from '@/components/galeria-disenos'
+import { faltaPonchado, GaleriaDisenos } from '@/components/galeria-disenos'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { EncabezadoPagina, ListaError } from '@/components/lista-admin'
 import { MenuUsuario } from '@/components/menu-usuario'
@@ -19,7 +19,7 @@ import { clienteEnLinea, contactoCliente, nombreCliente } from '@/lib/clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { tagsUsados } from '@/lib/tags'
-import { sinAcentos } from '@/lib/texto'
+import { plural, sinAcentos } from '@/lib/texto'
 import { Carpetas, ordenarCarpetas, type Carpeta } from '@/pages/boveda/carpetas'
 import { DetalleDiseno } from '@/pages/boveda/detalle-diseno'
 import { DialogoTag } from '@/pages/boveda/dialogo-tag'
@@ -39,6 +39,7 @@ export default function PaginaBoveda() {
   const [parametros, setParametros] = useSearchParams()
   const clienteId = parametros.get('cliente') ?? ''
   const enCarpeta = clienteId !== ''
+  const enPonchado = !enCarpeta && parametros.get('ver') === 'ponchado'
   const [busqueda, setBusqueda] = useState('')
   const [editandoTag, setEditandoTag] = useState<string | null>(null)
   const [formulario, setFormulario] = useState<'nuevo' | DisenoConDetalle | null>(null)
@@ -63,9 +64,10 @@ export default function PaginaBoveda() {
   })
 
   // Al entrar o salir de una carpeta se empieza sin búsqueda.
-  const [lugarVisto, setLugarVisto] = useState(clienteId)
-  if (clienteId !== lugarVisto) {
-    setLugarVisto(clienteId)
+  const lugar = enPonchado ? 'ponchado' : clienteId
+  const [lugarVisto, setLugarVisto] = useState(lugar)
+  if (lugar !== lugarVisto) {
+    setLugarVisto(lugar)
     setBusqueda('')
   }
 
@@ -74,6 +76,9 @@ export default function PaginaBoveda() {
   const tags = tagsUsados(todos)
   const deCarpeta = todos.filter((d) => !enCarpeta || d.cliente_id === clienteId)
   const coincide = (d: DisenoConDetalle) => sinAcentos([d.nombre_diseno, ...d.tags].join(' ')).includes(buscado)
+
+  // El que lleva más tiempo esperando, primero.
+  const sinPonchado = todos.filter(faltaPonchado).sort((a, b) => a.creado_en.localeCompare(b.creado_en))
 
   // Siempre a la vista, aunque esté vacía: es donde se guardan los diseños propios.
   const taller = clientes.data?.find((c) => c.es_taller)
@@ -122,6 +127,26 @@ export default function PaginaBoveda() {
         ))}
       </div>
     )
+  } else if (enPonchado) {
+    const encontrados = sinPonchado.filter(coincide)
+    lista =
+      encontrados.length > 0 ? (
+        <GaleriaDisenos conServicio buscador={false} disenos={encontrados} onElegir={setDetalleId} />
+      ) : (
+        <PantallaMensaje
+          icono={buscado ? SearchX : CircleCheck}
+          titulo={buscado ? 'Nada coincide' : 'No falta ningún ponchado'}
+          acciones={
+            buscado && (
+              <Button variant="outline" className="h-12 px-6" onClick={() => setBusqueda('')}>
+                Quitar búsqueda
+              </Button>
+            )
+          }
+        >
+          {buscado ? 'Prueba con otro diseño o tag.' : 'Todos los diseños tienen su archivo de producción.'}
+        </PantallaMensaje>
+      )
   } else if (disenos.data.length === 0 || (cliente && deCarpeta.length === 0)) {
     lista = (
       <PantallaMensaje
@@ -161,6 +186,15 @@ export default function PaginaBoveda() {
   } else {
     lista = (
       <div className="space-y-6">
+        {!buscado && sinPonchado.length > 0 && (
+          <Link
+            to="/boveda?ver=ponchado"
+            className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-4 py-2 font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <span className="flex-1">Falta ponchado: {plural(sinPonchado.length, 'diseño')}</span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        )}
         {carpetas.length > 0 && <Carpetas carpetas={carpetas} />}
         {visibles.length > 0 && (
           <section className="space-y-3">
@@ -182,7 +216,9 @@ export default function PaginaBoveda() {
 
   return (
     <div className="space-y-3">
-      {enCarpeta ? (
+      {enPonchado ? (
+        <EncabezadoDetalle volverA="/boveda" textoVolver="Volver a la bóveda" titulo="Falta ponchado" accion={<MenuUsuario />} />
+      ) : enCarpeta ? (
         <EncabezadoDetalle
           volverA="/boveda"
           textoVolver="Volver a los clientes"
@@ -202,7 +238,7 @@ export default function PaginaBoveda() {
       ) : (
         <EncabezadoPagina titulo="Bóveda" accion={botonNuevo} />
       )}
-      <BarraFiltros textoBusqueda={enCarpeta ? 'Diseño o tag' : 'Cliente, diseño o tag'} busqueda={busqueda} onBusqueda={setBusqueda} />
+      <BarraFiltros textoBusqueda={enCarpeta || enPonchado ? 'Diseño o tag' : 'Cliente, diseño o tag'} busqueda={busqueda} onBusqueda={setBusqueda} />
       {lista}
 
       {formulario && (

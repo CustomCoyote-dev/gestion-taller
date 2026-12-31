@@ -5,6 +5,7 @@ import { useMostrarMas } from '@/components/mostrar-mas'
 import { Input } from '@/components/ui/input'
 import { clienteEnLinea } from '@/lib/clientes'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
@@ -16,6 +17,9 @@ export function imagenDe(d: DisenoConDetalle): string | null {
   return d.versiones_diseno.find((v) => v.es_vigente)?.vista_previa_path ?? d.imagen_referencia_path
 }
 
+/** Sin archivo de producción vigente, el pedido que lo use no pasa al taller. */
+export const faltaPonchado = (d: DisenoConDetalle) => !d.versiones_diseno.some((v) => v.es_vigente && v.archivo_produccion_path)
+
 /** Los diseños de un cliente, para reconocerlos por su imagen. */
 export function GaleriaDisenos({
   disenos,
@@ -23,6 +27,7 @@ export function GaleriaDisenos({
   buscador = true,
   deshabilitada = false,
   conCliente = false,
+  conServicio = false,
   onElegir,
 }: {
   disenos: DisenoConDetalle[]
@@ -32,6 +37,8 @@ export function GaleriaDisenos({
   deshabilitada?: boolean
   /** Cuando se mezclan diseños de varios. */
   conCliente?: boolean
+  /** Bordado o láser: dice qué archivo hay que hacer. */
+  conServicio?: boolean
   onElegir: (id: string) => void
 }) {
   const [busqueda, setBusqueda] = useState('')
@@ -72,6 +79,9 @@ export function GaleriaDisenos({
                 <span className="min-w-0 break-words">
                   {d.nombre_diseno}
                   {conCliente && <span className="block font-normal text-muted-foreground">{clienteEnLinea(d.clientes)}</span>}
+                  {conServicio && (
+                    <span className="block font-normal text-muted-foreground">{ETIQUETA_SERVICIO[d.tipo_servicio]}</span>
+                  )}
                 </span>
                 {activo && (
                   <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
