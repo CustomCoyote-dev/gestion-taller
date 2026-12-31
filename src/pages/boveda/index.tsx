@@ -13,8 +13,9 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente, useClientesDeBoveda } from '@/hooks/use-clientes'
+import { useClientesDeBoveda } from '@/hooks/use-clientes'
 import { useDisenos, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { clienteEnLinea, contactoCliente, nombreCliente } from '@/lib/clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { tagsUsados } from '@/lib/tags'
@@ -84,13 +85,13 @@ export default function PaginaBoveda() {
             const suyos = todos.filter((d) => d.cliente_id === clave)
             return {
               clave,
-              nombre: nombreCliente(suyos[0]?.clientes ?? taller!),
+              cliente: suyos[0]?.clientes ?? taller!,
               a: `/boveda?cliente=${clave}`,
               disenos: suyos,
               primero: clave === taller?.id,
             }
           })
-          .filter((c) => sinAcentos(c.nombre).includes(buscado)),
+          .filter((c) => sinAcentos(clienteEnLinea(c.cliente)).includes(buscado)),
       )
   // Fuera de una carpeta solo al buscar: quien busca puede no recordar de qué cliente era.
   const visibles = enCarpeta || buscado ? deCarpeta.filter(coincide).sort(porNombre) : []
@@ -186,6 +187,11 @@ export default function PaginaBoveda() {
           volverA="/boveda"
           textoVolver="Volver a los clientes"
           titulo={tituloCarpeta}
+          insignias={
+            contactoCliente(cliente) && (
+              <span className="w-full text-sm break-words text-muted-foreground">{contactoCliente(cliente)}</span>
+            )
+          }
           accion={
             <>
               {botonNuevo}

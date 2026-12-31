@@ -51,11 +51,12 @@
 - [x] **Simplificación Definitiva — Bloque C (Captura corta + agregar/quitar productos):** Reducir a lo indispensable visible + `Más detalles`, y permitir agregar/quitar productos en pedidos no iniciados (`cdddfb4`, `023`) — **APROBADO**
 - [x] **Simplificación Definitiva — Bloque D (Menos palabras / Calma editorial):** 5 estados humanos (`Cotización`, `Preparando`, `En trabajo`, `Listo`, `Entregado`), interruptor simple `Urgente`, quitar `Orden en la cola` y `¿Quién aprobó?` manual, ocultar `Requiere factura` hasta Fase 3, y Bóveda simplificada (`9294a09`) — **APROBADO**
 - [x] **Ajuste 2U (Lectura `.EMB`/`.DST` con archivos reales):** Colores automáticos desde `.EMB` (`threads` + `sequence list`), vista previa PNG y respaldo real en `.DST` (`80faba2`) — **APROBADO**
-- [x] **Diagramas estilo tech-pack** (`1e021b0`) — *pendiente de revisión*
-- [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`024`) — *pendiente de revisión*
-- [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`025`) — *pendiente de revisión*
-- [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`026`) — *pendiente de revisión*
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`026`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Diagramas estilo tech-pack** (`1e021b0`) — **APROBADO**
+- [x] **Ajuste 2Y (3 roles, Modo Taller y campana):** Admin, Tienda y Taller; `Empezar` sin contar piezas; `Pendiente por…`; códigos Madeira desde el taller; campana de avisos (`4188f6b`, `024`, `crear-usuario` v3) — **APROBADO**
+- [x] **Ajuste 2Z (comentarios de Nelson al probar la app):** foto automática por marca y modelo, pasos sin menús anidados, primera pieza o muestra a petición y mismas pestañas de taller (`d358703`, `025`) — **APROBADO**
+- [x] **Ajuste 2Z.1 (estado del diseño automático):** sin elegirlo a mano, `Nuevo diseño` dentro de la bóveda y botón `El cliente aún no lo envía` (`d4dca88`, `026`) — **APROBADO**
+- [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`027`) — *pendiente de revisión*
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`027`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -427,3 +428,32 @@
   1. Marcar `El cliente aún no lo envía` es opcional: sin diseño y sin marcarlo también se puede seguir.
   2. Un diseño con versión vigente pero sin archivo de producción cuenta como `Pendiente de revisión`.
   3. En el detalle del pedido, Administrador conserva la lista para corregir el estado a mano.
+
+### Revisión de Diagramas tech-pack y Ajustes 2Y, 2Z y 2Z.1 (`1e021b0`, `4188f6b`, `d358703`, `d4dca88`, `024`–`026`) — APROBADOS (sin correcciones bloqueantes)
+
+* **Diagramas tech-pack (`1e021b0`):** Aprobado. Buen ajuste en la espalda del chaleco y verificación de los 9 productos y ambos PDFs.
+* **Ajuste 2Y (`024_modo_taller_y_campana.sql` + `crear-usuario` v3):** Seguridad verificada línea por línea. `ruta_de_version()` impide path-injection al subir versiones como `operario` ("Taller"); `versiones_insert_operario` y `marcar_version_vigente()` mantienen aislado el historial a `disenos_para_operario()` sin dar `UPDATE` directo; `notificaciones` restringe escritura a `SECURITY DEFINER`, valida `enlace ~ '^/[^/]'` contra open-redirects y nunca copia bitácora ni expone clientes/precios; `completar_codigo_madeira()` bloquea la versión con `FOR UPDATE`, valida 4 dígitos exactos, color/orden vigentes y deja rastro en bitácora; `exigir_pedido_sin_empezar()` corrige el bloqueo de `023` en partidas pausadas sin avance.
+* **Ajuste 2Z (`025_modelo_y_revision.sql`):** Aprobado. `seguir_foto_catalogo()` respeta fotos propias; `guardar_modelo()` conserva concurrencia optimista y candados; `proteger_revision()` y `pedir_revision()` restringen la solicitud de primera pieza o muestra únicamente a `admin` (notificando al taller solo si el pedido ya está en piso).
+* **Ajuste 2Z.1 (`026_estado_del_diseno_automatico.sql`):** Aprobado. `diseno_por_enviar` se limpia automáticamente por trigger al asignar diseño; `arte_de_partida()` y `recalcular_arte_partida()` mantienen el estado sincronizado respetando `en_ponchador`. *(Nota menor no bloqueante: agregar `NOTIFY pgrst, 'reload schema';` si se edita una migración futura; en `taller-pruebas` ya quedó activo).*
+* **Todas las decisiones planteadas quedan VALIDADAS Y APROBADAS** (9 de 2Y, 3 de 2Z y 3 de 2Z.1).
+* **Pendiente antes de producción (`taller-produccion`, migraciones `001`–`026`):** según el plan acordado, siguen **Bloque 2 (`2V`: baja limpia de usuarios + Empresa primero con contacto opcional)**, **Bloque 3 (`2X`: Asistente Diseños → Productos + jerarquía de botones)** y **Bloque 4 (`2W`: Bóveda con ponchado al crear, filtros y tags en MAYÚSCULAS con aviso al Admin)**, más pruebas en celular real y creación de una cuenta real con `crear-usuario` v3. *(Post-lanzamiento inmediato: Catálogo jerárquico de fotos + Portal de Digitalizadores).*
+
+### Entrega del Bloque 2 (`2V`): baja limpia de usuarios y Empresa primero (Claude, 2026-12-30) — PENDIENTE DE REVISIÓN
+
+* **Migración `027_empresa_primero.sql`,** aplicada directo en `taller-pruebas` (sin `supabase db push`). `nombre_contacto` ya acepta `NULL` y el `CHECK` `clientes_empresa_o_contacto` exige al menos un nombre con texto. No cambió ningún cliente existente.
+* **Funciones de BD revisadas:** solo `clientes_de_boveda()` cambia, para ordenar por el nombre visible. `clientes_de_mis_partidas()` entrega las dos columnas por separado y no necesita ajuste. Ningún trigger ni texto de bitácora usa esos nombres.
+* **Usuarios:** `Dar de baja`, con confirmación, reemplaza a `Desactivar`. La persona sale de la lista y queda en `Mostrar dados de baja (n)`, al final, con `Reactivar`. No se borra nada de `auth.users` ni de `perfiles_usuarios`. Si se intenta crear una cuenta con el correo de alguien dado de baja, la app lo explica.
+* **Clientes:** el formulario pide `Empresa` y luego `Nombre de contacto (opcional)`; basta con uno. También en el alta rápida de Nuevo Pedido.
+* **Nombre visible:** `src/lib/clientes.ts` (nombre, contacto, orden y búsqueda) y el componente `NombreCliente`. Se usan en Clientes, buscador, resumen, Pedidos, detalle, Historial, Bóveda, Taller, entregas, WhatsApp y los dos PDF. El orden no distingue acentos.
+* **Verificado:**
+  * `npm run build` sin errores de TypeScript.
+  * 24 pruebas de base en transacción revertida, antes y después de aplicar. Taller lee 0 filas de las 9 tablas privadas.
+  * Chromium a 360 y 1280 px con Administrador, Tienda y Taller: alta solo con empresa, pedido completo, Bóveda, Historial, guía y los dos PDF, sin `null` ni guiones sueltos. 0 consultas prohibidas y sin errores de consola.
+  * Baja de un usuario temporal: con la sesión que ya tenía abierta lee 0 filas en 12 tablas, no abre archivos, las funciones lo rechazan y no puede reactivarse solo. Al recargar o volver a entrar ve `Tu cuenta no está activa`.
+  * Datos y usuarios temporales borrados; los conteos de la base quedaron iguales.
+* **Sin probar:** celulares reales y la app instalada.
+* **Decisiones por validar:**
+  1. No se agregó `ban_duration` ni se tocó `cambiar-acceso`: `activo = false` ya corta datos, archivos y funciones. La cuenta todavía puede autenticarse, pero solo ve el aviso.
+  2. Que quede siempre un administrador depende de que nadie pueda darse de baja a sí mismo en la pantalla. La base no lo impide: dos administradores que se den de baja uno al otro en el mismo instante, o una llamada directa a la API, sí podrían dejar cero. Un trigger lo cerraría.
+  3. El saludo de WhatsApp y `Quién recibe` usan el contacto si existe; si no, la empresa.
+  4. En listas desplegables y otros textos de un renglón se lee `Empresa · Contacto`, para distinguir dos contactos de la misma empresa.

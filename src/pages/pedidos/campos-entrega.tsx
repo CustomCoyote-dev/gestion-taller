@@ -18,7 +18,7 @@ export function CamposEntrega({
   onCambiar,
 }: {
   valor: EntregaBorrador
-  cliente: Partial<Pick<Cliente, 'nombre_contacto' | 'telefono' | 'direccion_entrega'>> | null
+  cliente: Partial<Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'direccion_entrega'>> | null
   sucursalSugerida: string | null
   onCambiar: (cambios: Partial<EntregaBorrador>) => void
 }) {

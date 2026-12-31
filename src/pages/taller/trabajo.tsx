@@ -4,12 +4,12 @@ import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MenuUsuario } from '@/components/menu-usuario'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Participantes } from '@/components/participantes'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
 import { useClientesDelTaller, useTrabajo, type PedidoDelTaller, type Trabajo } from '@/hooks/use-taller'
 import { enTaller, todoTerminado } from '@/lib/cola'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
@@ -90,11 +90,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
           cumplido={t.estado_produccion === 'terminado'}
           className="text-base"
         />
-        {esOperario && (
-          <p className="break-words">
-            {cliente ? nombreCliente(cliente) : clientes.isPending ? 'Cargando cliente…' : 'Cliente no disponible'}
-          </p>
-        )}
+        {esOperario && (clientes.isPending ? <p>Cargando cliente…</p> : <NombreCliente cliente={cliente} />)}
       </div>
 
       {otros.length > 0 && <OtrosProductos pedido={pedido} otros={otros} terminado={t.estado_produccion === 'terminado'} />}

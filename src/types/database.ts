@@ -113,7 +113,8 @@ export type PerfilUsuario = {
 
 export type Cliente = {
   id: string
-  nombre_contacto: string
+  /** Uno de los dos nombres siempre tiene texto. Para mostrarlos: `lib/clientes`. */
+  nombre_contacto: string | null
   nombre_empresa: string | null
   telefono: string | null
   correo: string | null
@@ -417,7 +418,7 @@ export type Database = {
         'id' | 'nombre_completo' | 'rol',
         [Relacion<'perfiles_usuarios_sucursal_id_fkey', 'sucursal_id', 'sucursales'>]
       >
-      clientes: Tabla<Cliente, 'nombre_contacto'>
+      clientes: Tabla<Cliente, never>
       clientes_fiscales: Tabla<
         ClienteFiscal,
         'cliente_id',
@@ -636,7 +637,7 @@ export type Database = {
       /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
       clientes_de_boveda: {
         Args: never
-        Returns: { id: string; nombre_contacto: string; nombre_empresa: string | null; es_taller: boolean }[]
+        Returns: { id: string; nombre_contacto: string | null; nombre_empresa: string | null; es_taller: boolean }[]
       }
       /** Nombre y empresa de los pedidos asignados al operario. */
       clientes_de_mis_partidas: {
@@ -644,7 +645,7 @@ export type Database = {
         Returns: {
           pedido_id: string
           cliente_id: string
-          nombre_contacto: string
+          nombre_contacto: string | null
           nombre_empresa: string | null
         }[]
       }

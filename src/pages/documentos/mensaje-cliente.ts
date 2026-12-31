@@ -17,7 +17,7 @@ export function mensajeCliente(d: DatosCliente): string {
   const m = d.montos
 
   const bloques = [
-    [`Hola, ${d.cliente.nombre}:`],
+    [`Hola, ${d.cliente.contacto ?? d.cliente.nombre}:`],
     [
       `Te compartimos la hoja de especificaciones y presupuesto de tu pedido ${d.folio}.`,
       ...(d.cancelado ? ['Este pedido está cancelado.'] : []),

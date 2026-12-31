@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Campo } from '@/components/campo'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { OpcionTitulo } from '@/components/opcion-titulo'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -17,20 +18,20 @@ import {
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
-import { coincideCliente, nombreCliente, useClientes } from '@/hooks/use-clientes'
+import { useClientes } from '@/hooks/use-clientes'
 import { useSucursales } from '@/hooks/use-sucursales'
+import { coincideCliente, porNombreCliente } from '@/lib/clientes'
 import { entregaNueva } from '@/lib/entrega'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import type { Cliente } from '@/types/database'
 
-const porNombre = (a: Cliente, b: Cliente) => nombreCliente(a).localeCompare(nombreCliente(b), 'es', { numeric: true })
 const ORDENES = {
-  az: { texto: 'Nombre, de la A a la Z', comparar: porNombre },
-  za: { texto: 'Nombre, de la Z a la A', comparar: (a: Cliente, b: Cliente) => porNombre(b, a) },
+  az: { texto: 'Nombre, de la A a la Z', comparar: porNombreCliente },
+  za: { texto: 'Nombre, de la Z a la A', comparar: (a: Cliente, b: Cliente) => porNombreCliente(b, a) },
   nuevos: {
     texto: 'Registrados más recientes',
-    comparar: (a: Cliente, b: Cliente) => b.creado_en.localeCompare(a.creado_en) || porNombre(a, b),
+    comparar: (a: Cliente, b: Cliente) => b.creado_en.localeCompare(a.creado_en) || porNombreCliente(a, b),
   },
 }
 type Orden = keyof typeof ORDENES
@@ -72,7 +73,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
             <UserRoundCheck className="size-6 shrink-0 text-primary" aria-hidden />
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">Cliente del pedido</p>
-              <p className="font-medium break-words">{nombreCliente(b.cliente)}</p>
+              <NombreCliente cliente={b.cliente} />
               {b.cliente.telefono && <p className="text-sm text-muted-foreground">{b.cliente.telefono}</p>}
             </div>
           </div>
@@ -86,7 +87,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
             <div className="flex min-w-0 flex-1">
               <Input
                 type="search"
-                aria-label="Buscar cliente por nombre, empresa o teléfono"
+                aria-label="Buscar cliente por empresa, contacto o teléfono"
                 autoComplete="off"
                 placeholder="Buscar cliente"
                 className="h-12 min-w-0 flex-1 rounded-r-none bg-card focus-visible:z-10"
@@ -162,7 +163,7 @@ export function PasoCliente({ b, cambiar }: PropsPaso) {
                           className="min-h-14 w-full px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
                           onClick={() => elegir(c)}
                         >
-                          <span className="block font-medium break-words">{nombreCliente(c)}</span>
+                          <NombreCliente cliente={c} />
                           {c.telefono && <span className="text-sm text-muted-foreground">{c.telefono}</span>}
                         </button>
                       </li>

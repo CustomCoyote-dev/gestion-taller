@@ -1,8 +1,8 @@
 import QRCode from 'qrcode'
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
-import { nombreCliente } from '@/hooks/use-clientes'
 import { nombreParticipante, PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
 import { nombreProduccion } from '@/lib/archivos'
+import { contactoCliente, nombreCliente } from '@/lib/clientes'
 import { origenQr } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
@@ -143,7 +143,8 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
       fecha: s.revisado_en ? fechaHora(s.revisado_en) : '',
       texto: s.descripcion_cambio,
     })),
-    cliente: pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible',
+    cliente: nombreCliente(pedido.clientes),
+    contacto: contactoCliente(pedido.clientes),
     fechaCompromiso: pedido.fecha_compromiso ? fecha(pedido.fecha_compromiso) : 'POR DEFINIR',
     urgente: esUrgente(pedido),
     impresoEn: fechaHora(new Date().toISOString()),

@@ -11,6 +11,7 @@ import { FechaEntrega } from '@/components/fecha-entrega'
 import { InsigniaEstado, InsigniaUrgente } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,7 +32,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { enTaller } from '@/lib/cola'
@@ -178,9 +178,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       />
 
       <Card className="gap-1.5 p-4">
-        <p className="text-lg font-medium break-words">
-          {pedido.clientes ? nombreCliente(pedido.clientes) : 'Cliente no disponible'}
-        </p>
+        <NombreCliente cliente={pedido.clientes} className="text-lg" />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <FechaEntrega pedido={pedido} />
           {pedido.clientes?.telefono && (

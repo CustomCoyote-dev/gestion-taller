@@ -37,7 +37,7 @@ export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCli
             <Dato nombre="Cliente">
               <Text style={e.negrita}>{c.nombre}</Text>
             </Dato>
-            {c.empresa && <Dato nombre="Empresa">{c.empresa}</Dato>}
+            {c.contacto && <Dato nombre="Contacto">{c.contacto}</Dato>}
             {c.telefono && <Dato nombre="Teléfono">{c.telefono}</Dato>}
             {c.correo && <Dato nombre="Correo">{c.correo}</Dato>}
           </View>

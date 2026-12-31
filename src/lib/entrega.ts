@@ -1,3 +1,4 @@
+import { personaCliente } from '@/lib/clientes'
 import { textoONulo } from '@/lib/texto'
 import type { Cliente, PedidoEntrega, Sucursal, TipoEntrega } from '@/types/database'
 
@@ -30,11 +31,11 @@ export function entregaDe(e: PedidoEntrega | null): EntregaBorrador {
 /** Al elegir envío se propone lo que ya se sabe del cliente, sin borrar lo escrito. */
 export function datosDeEnvio(
   e: EntregaBorrador,
-  cliente: Partial<Pick<Cliente, 'nombre_contacto' | 'telefono' | 'direccion_entrega'>> | null,
+  cliente: Partial<Pick<Cliente, 'nombre_contacto' | 'nombre_empresa' | 'telefono' | 'direccion_entrega'>> | null,
 ): Partial<EntregaBorrador> {
   return {
     tipo: 'envio',
-    recibe: e.recibe || (cliente?.nombre_contacto ?? ''),
+    recibe: e.recibe || personaCliente(cliente),
     telefono: e.telefono || (cliente?.telefono ?? ''),
     direccion: e.direccion || (cliente?.direccion_entrega ?? ''),
   }

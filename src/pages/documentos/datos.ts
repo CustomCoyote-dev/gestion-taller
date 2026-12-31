@@ -87,6 +87,8 @@ export type DatosProduccion = SinDatosSensibles & {
   /** Texto de las solicitudes que aceptó el taller y no se han capturado en el producto, de la primera a la última. */
   cambiosAceptados: { id: string; fecha: string; texto: string }[]
   cliente: string
+  /** `null`: no tiene, o ya es el nombre del cliente. */
+  contacto: string | null
   fechaCompromiso: string
   urgente: boolean
   impresoEn: string
@@ -120,8 +122,9 @@ export type DatosCliente = {
   fechaCompromiso: string
   entrega: { titulo: string; texto: string }
   cliente: {
+    /** La empresa; si no tiene, la persona. */
     nombre: string
-    empresa: string | null
+    contacto: string | null
     telefono: string | null
     correo: string | null
   }

@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Pencil, Power, SearchX, UserPlus, Users } from 'lucide-react'
+import { KeyRound, Pencil, SearchX, UserPlus, UserRoundCheck, UserRoundX, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { BarraFiltros, opcionesDe, type Filtro } from '@/components/barra-filtros'
-import { ConfirmarDesactivar } from '@/components/confirmar-desactivar'
-import { EstadoActivo } from '@/components/estado-activo'
+import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
@@ -20,12 +19,12 @@ import { FormularioAcceso } from '@/pages/admin/formulario-acceso'
 import { FormularioUsuario } from '@/pages/admin/formulario-usuario'
 import type { PerfilUsuario } from '@/types/database'
 
-const FILTROS: Filtro<'rol' | 'estado'>[] = [
+const FILTROS: Filtro<'rol'>[] = [
   { clave: 'rol', etiqueta: 'Rol', opciones: opcionesDe(Object.fromEntries(ROLES_ASIGNABLES.map((r) => [r, ETIQUETA_ROL[r]]))) },
-  { clave: 'estado', etiqueta: 'Estado', opciones: opcionesDe({ activo: 'Activos', inactivo: 'Inactivos' }) },
 ]
-const SIN_FILTROS = { rol: '', estado: '' }
+const SIN_FILTROS = { rol: '' }
 
+/** Solo los activos. Dar de baja no borra la cuenta: su nombre sigue en pedidos e historial. */
 export default function PaginaUsuarios() {
   const yo = usePerfil()
   const queryClient = useQueryClient()
@@ -34,7 +33,8 @@ export default function PaginaUsuarios() {
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [formulario, setFormulario] = useState<'nuevo' | PerfilUsuario | null>(null)
   const [acceso, setAcceso] = useState<PerfilUsuario | null>(null)
-  const [porDesactivar, setPorDesactivar] = useState<PerfilUsuario | null>(null)
+  const [porDarDeBaja, setPorDarDeBaja] = useState<PerfilUsuario | null>(null)
+  const [verBajas, setVerBajas] = useState(false)
 
   const usuarios = useQuery({
     queryKey: ['usuarios'],
@@ -69,21 +69,24 @@ export default function PaginaUsuarios() {
       if (error) throw error
     },
     onSuccess: (_, { usuario, activo }) => {
-      toast.success(`${usuario.nombre_completo} quedó ${activo ? 'activo' : 'inactivo'}`)
+      toast.success(activo ? `${usuario.nombre_completo} ya puede entrar de nuevo` : `Se dio de baja a ${usuario.nombre_completo}`)
       return queryClient.invalidateQueries({ queryKey: ['usuarios'] })
     },
     onError: (error) => toast.error(mensajeError(error)),
   })
 
+  const estaGuardando = (u: PerfilUsuario) => cambiarActivo.isPending && cambiarActivo.variables.usuario.id === u.id
   const nombreSucursal = new Map(sucursales.todas.map((s) => [s.id, s.nombre]))
   const variasSucursales = sucursales.activas.length > 1
   const buscado = sinAcentos(busqueda.trim())
-  const visibles = (usuarios.data ?? []).filter(
+  const encontrados = (usuarios.data ?? []).filter(
     (u) =>
       sinAcentos(`${u.nombre_completo} ${correos.data?.[u.id] ?? ''}`).includes(buscado) &&
-      (filtros.rol === '' || u.rol === filtros.rol || (filtros.rol === 'operario' && u.rol === 'encargado_taller')) &&
-      (filtros.estado === '' || u.activo === (filtros.estado === 'activo')),
+      (filtros.rol === '' || u.rol === filtros.rol || (filtros.rol === 'operario' && u.rol === 'encargado_taller')),
   )
+  const visibles = encontrados.filter((u) => u.activo)
+  const bajas = encontrados.filter((u) => !u.activo)
+  const totalBajas = (usuarios.data ?? []).filter((u) => !u.activo).length
 
   const botonNuevo = (
     <Button className="h-11" onClick={() => setFormulario('nuevo')}>
@@ -131,7 +134,7 @@ export default function PaginaUsuarios() {
       <ul className="space-y-3">
         {visibles.map((u) => {
           const soyYo = u.id === yo.id
-          const guardando = cambiarActivo.isPending && cambiarActivo.variables.usuario.id === u.id
+          const guardando = estaGuardando(u)
           return (
             <li key={u.id}>
               <Card className="flex-row flex-wrap items-center justify-between gap-4 p-4">
@@ -145,7 +148,6 @@ export default function PaginaUsuarios() {
                   </p>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <Badge variant="secondary">{ETIQUETA_ROL[u.rol]}</Badge>
-                    <EstadoActivo activo={u.activo} textos={['Activo', 'Inactivo']} />
                     {u.estacion_principal !== 'ninguna' && <span>Estación: {ETIQUETA_ESTACION[u.estacion_principal]}</span>}
                     {variasSucursales && (
                       <span>Sucursal: {(u.sucursal_id && nombreSucursal.get(u.sucursal_id)) || 'Sin asignar'}</span>
@@ -169,12 +171,12 @@ export default function PaginaUsuarios() {
                   {!soyYo && (
                     <Button
                       variant="outline"
-                      className="h-11"
+                      className="h-11 text-destructive"
                       disabled={guardando}
-                      onClick={() => (u.activo ? setPorDesactivar(u) : cambiarActivo.mutate({ usuario: u, activo: true }))}
+                      onClick={() => setPorDarDeBaja(u)}
                     >
-                      <Power aria-hidden />
-                      {u.activo ? 'Desactivar' : 'Activar'}
+                      <UserRoundX aria-hidden />
+                      Dar de baja
                     </Button>
                   )}
                 </div>
@@ -199,20 +201,63 @@ export default function PaginaUsuarios() {
       />
       {lista}
 
+      {totalBajas > 0 && (
+        <section aria-label="Usuarios dados de baja" className="space-y-3 pt-2">
+          <Button
+            variant="ghost"
+            className="h-11 text-muted-foreground"
+            aria-expanded={verBajas}
+            onClick={() => setVerBajas(!verBajas)}
+          >
+            {verBajas ? 'Ocultar dados de baja' : `Mostrar dados de baja (${totalBajas})`}
+          </Button>
+          {verBajas && bajas.length === 0 && (
+            <p className="px-4 text-sm text-muted-foreground">Ninguno coincide con la búsqueda o los filtros.</p>
+          )}
+          {verBajas && bajas.length > 0 && (
+            <ul className="divide-y rounded-xl border bg-card">
+              {bajas.map((u) => (
+                <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <p className="font-medium break-words">{u.nombre_completo}</p>
+                    <p className="text-sm break-all text-muted-foreground">
+                      {[ETIQUETA_ROL[u.rol], correos.data?.[u.id]].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    disabled={estaGuardando(u)}
+                    onClick={() => cambiarActivo.mutate({ usuario: u, activo: true })}
+                  >
+                    <UserRoundCheck aria-hidden />
+                    Reactivar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {formulario && (
         <FormularioUsuario
           usuario={formulario === 'nuevo' ? null : formulario}
+          correosDeBaja={(usuarios.data ?? []).flatMap((u) => (u.activo ? [] : (correos.data?.[u.id] ?? [])))}
           onCerrar={() => setFormulario(null)}
         />
       )}
       {acceso && (
         <FormularioAcceso usuario={acceso} correo={correos.data?.[acceso.id] ?? ''} onCerrar={() => setAcceso(null)} />
       )}
-      <ConfirmarDesactivar
-        nombre={porDesactivar?.nombre_completo ?? null}
-        descripcion="Dejará de ver cualquier información del sistema de inmediato. Su historial se conserva y puedes activarlo de nuevo cuando quieras."
-        onCerrar={() => setPorDesactivar(null)}
-        onConfirmar={() => porDesactivar && cambiarActivo.mutate({ usuario: porDesactivar, activo: false })}
+      <ConfirmarAccion
+        abierto={porDarDeBaja !== null}
+        titulo={`¿Dar de baja a ${porDarDeBaja?.nombre_completo ?? ''}?`}
+        descripcion="Ya no podrá usar la app y saldrá de esta lista. Su nombre se conserva en los pedidos y el historial, y puedes reactivar su cuenta después."
+        textoConfirmar="Dar de baja"
+        textoVolver="Cancelar"
+        onCerrar={() => setPorDarDeBaja(null)}
+        onConfirmar={() => porDarDeBaja && cambiarActivo.mutate({ usuario: porDarDeBaja, activo: false })}
       />
     </div>
   )

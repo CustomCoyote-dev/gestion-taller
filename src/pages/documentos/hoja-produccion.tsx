@@ -26,7 +26,10 @@ export function HojaProduccion({ datos: d, apretada, onPaginas }: { datos: Datos
               <Text style={e.gris}>Hoja de producción · {TALLER.nombre}</Text>
             </View>
             <Text style={[e.negrita, { fontSize: 44, lineHeight: 1 }]}>{d.folio}</Text>
-            <Text style={[e.negrita, { fontSize: 14 }]}>{d.cliente}</Text>
+            <View>
+              <Text style={[e.negrita, { fontSize: 14 }]}>{d.cliente}</Text>
+              {d.contacto && <Text>{d.contacto}</Text>}
+            </View>
             <View style={[e.fila, { gap: 8, alignItems: 'stretch' }]}>
               <View style={{ backgroundColor: '#000000', color: '#ffffff', paddingVertical: 6, paddingHorizontal: 10 }}>
                 <Text style={{ fontSize: 9 }}>FECHA DE ENTREGA</Text>

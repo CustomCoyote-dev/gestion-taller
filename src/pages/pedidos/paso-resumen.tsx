@@ -2,12 +2,12 @@ import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
 import { Casilla } from '@/components/casilla'
 import { SemaforoDual } from '@/components/insignias-pedido'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
 import { useDisenos } from '@/hooks/use-disenos'
 import { ETIQUETA_METODO_PAGO, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
@@ -47,7 +47,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
     <>
       <Card className="gap-3 p-4">
         <h2 className="font-semibold">Resumen</h2>
-        <p className="break-words">{b.cliente && nombreCliente(b.cliente)}</p>
+        {b.cliente && <NombreCliente cliente={b.cliente} />}
         <ul className="divide-y">
           {b.partidas.map((p) => (
             <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 py-3">

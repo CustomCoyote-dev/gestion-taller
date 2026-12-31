@@ -18,7 +18,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente, useClientes } from '@/hooks/use-clientes'
+import { useClientes } from '@/hooks/use-clientes'
+import { clienteEnLinea } from '@/lib/clientes'
 import { useDisenos, useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
 import { AVISO_SOLO_TALLER, subirReferencia } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
@@ -125,7 +126,7 @@ export function FormularioDiseno({
                 {!clienteId && <OpcionTitulo>{clientes.data ? 'Elige un cliente' : 'Cargando clientes…'}</OpcionTitulo>}
                 {clientes.data?.map((c) => (
                   <NativeSelectOption key={c.id} value={c.id}>
-                    {nombreCliente(c)}
+                    {clienteEnLinea(c)}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

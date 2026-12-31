@@ -16,7 +16,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
-import { mensajeError } from '@/lib/errores'
+import { nombreCliente } from '@/lib/clientes'
+import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { textoONulo } from '@/lib/texto'
 import type { Cliente } from '@/types/database'
@@ -42,9 +43,10 @@ export function FormularioCliente({
 
   const guardar = useMutation({
     mutationFn: async () => {
+      if (!empresa.trim() && !contacto.trim()) throw new ErrorUsuario('Escribe la empresa o el nombre de contacto')
       const datos = {
-        nombre_contacto: contacto.trim(),
         nombre_empresa: textoONulo(empresa),
+        nombre_contacto: textoONulo(contacto),
         telefono: textoONulo(telefono),
         correo: textoONulo(correo),
         notas_generales: textoONulo(notas),
@@ -58,7 +60,7 @@ export function FormularioCliente({
       return data
     },
     onSuccess: async (guardado) => {
-      toast.success(cliente ? 'Cambios guardados' : `Se registró a ${contacto.trim()}`)
+      toast.success(cliente ? 'Cambios guardados' : `Se registró a ${nombreCliente(guardado)}`)
       if (!cliente) onCreado?.(guardado)
       onCerrar()
       // Los diseños muestran el nombre del cliente.
@@ -79,27 +81,18 @@ export function FormularioCliente({
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{cliente ? 'Editar cliente' : 'Nuevo cliente'}</DialogTitle>
-          <DialogDescription>Solo el nombre de contacto es obligatorio.</DialogDescription>
+          <DialogDescription>Basta con la empresa. Si es una persona, basta con su nombre.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={enviar} className="space-y-4">
-          <Campo etiqueta="Nombre de contacto">
-            {(a) => (
-              <Input
-                {...a}
-                required
-                pattern=".*\S.*"
-                title="Escribe el nombre de contacto"
-                autoComplete="off"
-                className="h-11"
-                value={contacto}
-                onChange={(e) => setContacto(e.target.value)}
-              />
-            )}
-          </Campo>
           <Campo etiqueta="Empresa">
             {(a) => (
               <Input {...a} autoComplete="off" className="h-11" value={empresa} onChange={(e) => setEmpresa(e.target.value)} />
+            )}
+          </Campo>
+          <Campo etiqueta="Nombre de contacto (opcional)" ayuda="Si no tiene empresa, escribe aquí el nombre de la persona.">
+            {(a) => (
+              <Input {...a} autoComplete="off" className="h-11" value={contacto} onChange={(e) => setContacto(e.target.value)} />
             )}
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">

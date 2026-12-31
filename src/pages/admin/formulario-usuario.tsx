@@ -23,7 +23,16 @@ import { supabase } from '@/lib/supabase'
 import type { EstacionPrincipal, PerfilUsuario, Rol } from '@/types/database'
 
 /** Alta (`usuario` null, vía Edge Function) y edición (UPDATE con RLS). */
-export function FormularioUsuario({ usuario, onCerrar }: { usuario: PerfilUsuario | null; onCerrar: () => void }) {
+export function FormularioUsuario({
+  usuario,
+  correosDeBaja,
+  onCerrar,
+}: {
+  usuario: PerfilUsuario | null
+  /** Siguen ocupados, pero sus cuentas no se ven en la lista. */
+  correosDeBaja: string[]
+  onCerrar: () => void
+}) {
   const yo = usePerfil()
   const queryClient = useQueryClient()
   const sucursales = useSucursales()
@@ -65,6 +74,9 @@ export function FormularioUsuario({ usuario, onCerrar }: { usuario: PerfilUsuari
           .single()
         if (error) throw new Error(mensajeError(error))
       } else {
+        if (correosDeBaja.includes(correo.trim().toLowerCase())) {
+          throw new Error('Ese correo es de un usuario dado de baja. Búscalo en “Mostrar dados de baja” y reactívalo')
+        }
         const { error } = await supabase.functions.invoke('crear-usuario', {
           body: { ...perfil, email: correo.trim(), password: contrasena },
         })

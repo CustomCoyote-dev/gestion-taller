@@ -1,5 +1,6 @@
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
 import type { EntregaConSucursal } from '@/lib/entrega'
+import { contactoCliente, nombreCliente } from '@/lib/clientes'
 import { ErrorUsuario } from '@/lib/errores'
 import { nombresFaltantes, totalNombres } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
@@ -106,8 +107,8 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
         : 'Por definir',
     entrega: entregaImpresa(pedido.pedidos_entrega, c?.direccion_entrega ?? null),
     cliente: {
-      nombre: c?.nombre_contacto ?? 'Cliente no disponible',
-      empresa: c?.nombre_empresa ?? null,
+      nombre: nombreCliente(c),
+      contacto: contactoCliente(c),
       telefono: c?.telefono ?? null,
       correo: c?.correo ?? null,
     },

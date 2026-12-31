@@ -8,7 +8,7 @@ import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Pestanas } from '@/components/pestanas'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
+import { clienteEnLinea } from '@/lib/clientes'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { useRecordado } from '@/hooks/use-recordado'
@@ -84,7 +84,7 @@ export function PedidosGestion() {
     sinAcentos(
       [
         p.folio,
-        p.clientes ? nombreCliente(p.clientes) : '',
+        p.clientes ? clienteEnLinea(p.clientes) : '',
         ...p.participantes_pedido.map(nombreParticipante),
         ...p.partidas_pedido.map((x) => ETIQUETA_SERVICIO[x.servicio]),
       ].join(' '),

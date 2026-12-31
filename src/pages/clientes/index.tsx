@@ -7,12 +7,14 @@ import { BarraFiltros } from '@/components/barra-filtros'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { usePerfil } from '@/contexts/auth-context'
-import { coincideCliente, nombreCliente, useClientes } from '@/hooks/use-clientes'
+import { useClientes } from '@/hooks/use-clientes'
+import { clienteEnLinea, coincideCliente, nombreCliente } from '@/lib/clientes'
 import { mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { FormularioCliente } from '@/pages/clientes/formulario-cliente'
@@ -39,7 +41,7 @@ export default function PaginaClientes() {
       if (error) throw error
     },
     onSuccess: (_, cliente) => {
-      toast.success(`Se eliminó a ${cliente.nombre_contacto}`)
+      toast.success(`Se eliminó a ${nombreCliente(cliente)}`)
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ['clientes'] }),
         queryClient.invalidateQueries({ queryKey: ['disenos'] }),
@@ -82,7 +84,7 @@ export default function PaginaClientes() {
           </Button>
         }
       >
-        Prueba con otro nombre, empresa o teléfono.
+        Prueba con otra empresa, contacto o teléfono.
       </PantallaMensaje>
     )
   } else {
@@ -93,10 +95,7 @@ export default function PaginaClientes() {
             <li key={c.id}>
               <Card className="flex-row flex-wrap items-start justify-between gap-4 p-4">
                 <div className="min-w-0 flex-1 basis-64 space-y-2">
-                  <div>
-                    <p className="font-medium break-words">{c.nombre_contacto}</p>
-                    {c.nombre_empresa && <p className="text-sm break-words text-muted-foreground">{c.nombre_empresa}</p>}
-                  </div>
+                  <NombreCliente cliente={c} />
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     {c.telefono && (
                       <a href={`tel:${c.telefono}`} className="inline-flex items-center gap-1.5 hover:underline">
@@ -159,14 +158,14 @@ export default function PaginaClientes() {
   return (
     <div className="space-y-3">
       <EncabezadoPagina titulo="Clientes" accion={botonNuevo} />
-      <BarraFiltros textoBusqueda="Nombre o teléfono" busqueda={busqueda} onBusqueda={setBusqueda} />
+      <BarraFiltros textoBusqueda="Empresa, contacto o teléfono" busqueda={busqueda} onBusqueda={setBusqueda} />
       {lista}
 
       {formulario && (
         <FormularioCliente cliente={formulario === 'nuevo' ? null : formulario} onCerrar={() => setFormulario(null)} />
       )}
       <ConfirmarEliminar
-        nombre={porEliminar && nombreCliente(porEliminar)}
+        nombre={porEliminar && clienteEnLinea(porEliminar)}
         descripcion="Dejará de aparecer en las listas y sus diseños se ocultarán de la bóveda. La información no se borra de la base de datos."
         onCerrar={() => setPorEliminar(null)}
         onConfirmar={() => porEliminar && eliminar.mutate(porEliminar)}

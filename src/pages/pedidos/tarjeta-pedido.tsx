@@ -1,8 +1,8 @@
 import { ChevronRight, Package } from 'lucide-react'
 import { Link } from 'react-router'
 import { FechaCompromiso, InsigniaEstado, InsigniaUrgente, InsigniasPendientes } from '@/components/insignias-pedido'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { Badge } from '@/components/ui/badge'
-import { nombreCliente } from '@/hooks/use-clientes'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
 import { anticipoEnEspera } from '@/lib/pedidos'
 import { sinPrisa } from '@/lib/retraso'
@@ -31,7 +31,7 @@ export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
               <Badge variant="destructive">PENDIENTE</Badge>
             )}
           </div>
-          <p className="font-medium break-words">{p.clientes ? nombreCliente(p.clientes) : 'Cliente no disponible'}</p>
+          <NombreCliente cliente={p.clientes} />
           <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
           {/* Antes de aprobarse, lo pendiente es el anticipo; ya terminado, no falta nada. */}
           {EN_PROCESO.includes(p.estado_general) && <InsigniasPendientes partidas={p.partidas_pedido} />}

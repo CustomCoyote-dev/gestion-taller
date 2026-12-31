@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { usePerfil } from '@/contexts/auth-context'
 import { PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
+import type { NombresCliente } from '@/lib/clientes'
 import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
-import type { AvanceTaller, ClaveAvance, Cliente, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
+import type { AvanceTaller, ClaveAvance, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
 
 // PRIVACIDAD: lo que usa el operario nunca consulta clientes, clientes_fiscales,
 // pedidos_financiero, partidas_precios ni pagos_pedido, sea cual sea el rol.
@@ -146,10 +147,8 @@ export function useTrabajo(id: string) {
   })
 }
 
-type ClienteTrabajo = Pick<Cliente, 'nombre_contacto' | 'nombre_empresa'>
-
 /** Nombre y empresa por pedido, únicamente con la RPC: el operario no lee la tabla de clientes. */
-export async function clientesDelTaller(signal: AbortSignal): Promise<Record<string, ClienteTrabajo>> {
+export async function clientesDelTaller(signal: AbortSignal): Promise<Record<string, NombresCliente>> {
   const filas = await traerTodo((desde, hasta) =>
     supabase.rpc('clientes_de_mis_partidas').order('pedido_id').range(desde, hasta).abortSignal(signal),
   )

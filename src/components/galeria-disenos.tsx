@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Miniatura } from '@/components/miniatura'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { Input } from '@/components/ui/input'
-import { nombreCliente } from '@/hooks/use-clientes'
+import { clienteEnLinea } from '@/lib/clientes'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -71,7 +71,7 @@ export function GaleriaDisenos({
                 <Miniatura ruta={imagenDe(d)} alt="" className="aspect-square w-full border-0" />
                 <span className="min-w-0 break-words">
                   {d.nombre_diseno}
-                  {conCliente && <span className="block font-normal text-muted-foreground">{nombreCliente(d.clientes)}</span>}
+                  {conCliente && <span className="block font-normal text-muted-foreground">{clienteEnLinea(d.clientes)}</span>}
                 </span>
                 {activo && (
                   <span className="absolute top-3 right-3 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">

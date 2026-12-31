@@ -3,14 +3,16 @@ import { Link } from 'react-router'
 import { imagenDe } from '@/components/galeria-disenos'
 import { Miniatura } from '@/components/miniatura'
 import { useMostrarMas } from '@/components/mostrar-mas'
+import { NombreCliente } from '@/components/nombre-cliente'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
+import { porNombreCliente, type NombresCliente } from '@/lib/clientes'
 import { plural } from '@/lib/texto'
 
-export type Carpeta = { clave: string; nombre: string; a: string; disenos: DisenoConDetalle[]; primero?: boolean }
+export type Carpeta = { clave: string; cliente: NombresCliente; a: string; disenos: DisenoConDetalle[]; primero?: boolean }
 
 /** El taller primero; las demás, por nombre. */
 export const ordenarCarpetas = (carpetas: Carpeta[]) =>
-  carpetas.sort((a, b) => Number(!!b.primero) - Number(!!a.primero) || a.nombre.localeCompare(b.nombre, 'es'))
+  carpetas.sort((a, b) => Number(!!b.primero) - Number(!!a.primero) || porNombreCliente(a.cliente, b.cliente))
 
 /** Una por cliente, con la imagen de su diseño más nuevo. */
 export function Carpetas({ carpetas }: { carpetas: Carpeta[] }) {
@@ -30,7 +32,7 @@ export function Carpetas({ carpetas }: { carpetas: Carpeta[] }) {
                 <span className="flex items-start gap-2">
                   <Folder className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0">
-                    <span className="block font-medium break-words">{c.nombre}</span>
+                    <NombreCliente cliente={c.cliente} />
                     <span className="block text-muted-foreground">{plural(c.disenos.length, 'diseño')}</span>
                   </span>
                 </span>

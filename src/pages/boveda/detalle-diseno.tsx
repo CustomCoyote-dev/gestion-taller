@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
+import { clienteEnLinea } from '@/lib/clientes'
 import { useEliminarVersion, useMarcarVigente, useVersiones, type DisenoConDetalle, type VersionConAutor } from '@/hooks/use-disenos'
 import { extensionDe } from '@/lib/archivos'
 import { ETIQUETA_PONCHADOR, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
@@ -77,7 +77,7 @@ export function DetalleDiseno({
         <DialogHeader>
           <DialogTitle className="pr-6 leading-tight break-words">{diseno.nombre_diseno}</DialogTitle>
           <DialogDescription className="break-words">
-            {nombreCliente(diseno.clientes)} · {ETIQUETA_SERVICIO[diseno.tipo_servicio]}
+            {clienteEnLinea(diseno.clientes)} · {ETIQUETA_SERVICIO[diseno.tipo_servicio]}
           </DialogDescription>
           {diseno.tags.length > 0 && (
             <ul aria-label="Tags" className="flex flex-wrap gap-2">

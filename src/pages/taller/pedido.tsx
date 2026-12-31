@@ -5,12 +5,12 @@ import { IconoServicio } from '@/components/icono-servicio'
 import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MenuUsuario } from '@/components/menu-usuario'
+import { NombreCliente } from '@/components/nombre-cliente'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Participantes } from '@/components/participantes'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
-import { nombreCliente } from '@/hooks/use-clientes'
 import { useClientesDelTaller, usePedidoTaller, type PedidoDelTaller } from '@/hooks/use-taller'
 import { enTaller } from '@/lib/cola'
 import { marcaModelo } from '@/lib/pedidos'
@@ -76,7 +76,7 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
       {p.tiene_cambios_pendientes && <AvisoModificado />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <FechaCompromiso pendiente iso={p.fecha_compromiso} cumplido={terminado} className="text-base" />
-        {cliente && <p className="break-words">{nombreCliente(cliente)}</p>}
+        {cliente && <NombreCliente cliente={cliente} />}
       </div>
 
       <Participantes pedidoId={p.id} participantes={p.participantes_pedido} terminado={terminado} />

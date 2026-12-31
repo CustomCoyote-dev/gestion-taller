@@ -76,7 +76,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * **Regla de creación:** La creación de nuevos usuarios desde el panel Admin se realiza mediante la **Supabase Edge Function** `crear-usuario` (usando `service_role` y validando que el solicitante tenga rol `admin`), para no cerrar la sesión del administrador.
 
 ### 3.3 `clientes` (Datos comerciales y entrega)
-* `id`, `nombre_contacto` (TEXT NOT NULL), `nombre_empresa` (TEXT), `telefono` (TEXT), `correo` (TEXT)
+* `id`, `nombre_empresa` (TEXT), `nombre_contacto` (TEXT) — al menos uno con texto; se muestra primero la empresa, `telefono` (TEXT), `correo` (TEXT)
 * `direccion_entrega` (TEXT), `notas_generales` (TEXT)
 * `requiere_factura` (BOOLEAN DEFAULT false — oculto en la app hasta la Fase 3)
 * `credito_autorizado` (BOOLEAN DEFAULT false — configurable solo por `admin` para exentar anticipo obligatorio en Release Gate)
