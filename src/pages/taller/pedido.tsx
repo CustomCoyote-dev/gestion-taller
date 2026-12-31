@@ -40,7 +40,7 @@ export default function PaginaPedidoTaller() {
           </Button>
         }
       >
-        Puede ser una cotización sin aprobar, o haberse cancelado.
+        Puede que todavía le falte algo, o que se haya cancelado.
       </PantallaMensaje>
     )
   }

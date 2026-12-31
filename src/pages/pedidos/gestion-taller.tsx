@@ -8,7 +8,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { avanzarPedido, cambiarPrioridad } from '@/hooks/use-gestion'
 import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { useMotivoPausa } from '@/hooks/use-taller'
-import { siguienteEstado, todoTerminado } from '@/lib/cola'
+import { enTaller, siguienteEstado, todoTerminado } from '@/lib/cola'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { esUrgente } from '@/lib/pedidos'
@@ -35,7 +35,7 @@ export function GestionTaller({ pedido }: { pedido: PedidoDetalle }) {
   })
 
   return (
-    <section aria-label="Trabajo del taller" className="space-y-3">
+    <section aria-label={enTaller(pedido) ? 'Trabajo del taller' : 'Prioridad'} className="space-y-3">
       {pedido.partidas_pedido
         .filter((p) => p.estado_produccion === 'pausado_con_problema')
         .map((p) => (
@@ -62,7 +62,7 @@ export function GestionTaller({ pedido }: { pedido: PedidoDetalle }) {
         </>
       )}
 
-      <Participantes pedidoId={pedido.id} participantes={pedido.participantes_pedido} terminado={terminado} />
+      {enTaller(pedido) && <Participantes pedidoId={pedido.id} participantes={pedido.participantes_pedido} terminado={terminado} />}
       {!terminado && (
         <div className="rounded-xl bg-card">
           <Casilla

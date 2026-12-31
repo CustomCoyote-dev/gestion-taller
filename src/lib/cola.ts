@@ -2,9 +2,8 @@ import { diaEntrega, esUrgente } from '@/lib/pedidos'
 import { diasDesde, sinPrisa } from '@/lib/retraso'
 import type { EstadoGeneral, PartidaPedido, Pedido } from '@/types/database'
 
-/** Estados con trabajo pendiente en el taller, en el orden en que avanzan. */
+/** Estados con trabajo pendiente en el taller, en el orden en que avanzan. Igual que `pedido_en_taller` en la base. */
 export const ESTADOS_OPERATIVOS = [
-  'en_preparacion',
   'listo_para_producir',
   'en_produccion',
   'control_calidad',

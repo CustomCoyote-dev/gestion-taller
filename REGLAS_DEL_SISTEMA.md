@@ -233,7 +233,8 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | En la app | En la base (`estado_general`) | Cómo se llega |
 | :--- | :--- | :--- |
 | **Cotización** | `cotizacion` | Al guardar el pedido. |
-| **Preparando** | `en_preparacion`, `listo_para_producir` | Al aprobar (regla 1). Lo que falta lo dicen los semáforos. |
+| **Por completar** | `en_preparacion` | Al aprobar (regla 1), si le falta algo. Lo completa Tienda; el taller no lo ve. |
+| **Por empezar** | `listo_para_producir` | Solo, al estar completo y con fecha de entrega (regla 2). Desde aquí es del taller. |
 | **En trabajo** | `en_produccion`, `control_calidad` | Solo: cuando alguien del taller empieza o cuenta piezas. |
 | **Listo** | `listo_entrega` | Solo: al terminar el último producto, si no hay cambios por revisar. |
 | **Entregado** | `entregado` | Con `Marcar entregado` (RPC `entregar_pedido`), que avisa si hay saldo pendiente. |
@@ -251,7 +252,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 1. **Compuerta de liberación (*Release Gate*):** Un pedido no puede pasar de `cotizacion` a `en_preparacion` sin registrar `aprobacion_cliente = true` (y anticipo pagado ≥ `anticipo_requerido`, salvo que `clientes.credito_autorizado = true`).
 2. **Promoción automática por Semáforo Dual:**
    * Una partida está lista para taller **únicamente** cuando `estado_arte = 'listo'` **Y** `estado_piezas = 'completo_en_taller'`.
-   * Cuando al menos una partida cumple ambos semáforos en verde y el pedido está en `en_preparacion`, el pedido se promueve automáticamente a `listo_para_producir` (la gente sigue viendo *Preparando*).
+   * **Al taller solo pasan pedidos completos (`029`):** `en_preparacion` pasa solo a `listo_para_producir` cuando el anticipo está cubierto (o hay crédito), **todos** los productos tienen diseño con su archivo, al menos una parte de las piezas y su lista de nombres, y ya hay fecha de entrega. La fecha se pone al final: la base la rechaza si falta algo más. Si a un pedido sin empezar le vuelve a faltar algo, regresa a `en_preparacion`. Lo ya empezado no se mueve.
 3. **Sub-órdenes por estación:** Si un pedido combina **chamarras bordadas** y **termos con láser**, el pedido se ve completo en el taller, con todos sus productos. El pedido general solo puede pasar a `listo_entrega` cuando **todas** sus partidas activas están en `terminado`.
 4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación de un administrador (o de un `encargado_taller` anterior) (incrementando `version_orden`).
 5. **Versionado único en Bóveda:** Al subir un nuevo `.EMB` o vector y marcarlo como `es_vigente = true`, la función SQL desmarca automáticamente la versión anterior, conservándola en historial sin borrarla.
@@ -301,7 +302,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
 * **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (rojo: sigue pendiente) y *Error* (mensaje claro en español).
 * **Pantallas principales:**
   1. **`Pedidos` (única sección, según el rol):**
-     * *Tienda:* `Por cobrar / aprobar`, `En taller`, `Para entregar`.
+     * *Tienda:* `Por cobrar / aprobar`, `Por completar`, `En taller`, `Para entregar`.
      * *Encargado (cuentas anteriores):* las mismas pestañas que Taller, más Calendario y el botón `Necesitan atención`.
      * *Admin:* cambia entre la vista de Tienda y la de Taller, que usa las mismas pestañas que ve Taller, más el botón `Necesitan atención`.
      * *Taller:* `Pendientes` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.

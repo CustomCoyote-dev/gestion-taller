@@ -12,6 +12,7 @@ import { useDisenos } from '@/hooks/use-disenos'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { useSucursales } from '@/hooks/use-sucursales'
 import { borrarBorrador, guardarBorrador, leerBorrador } from '@/lib/borrador-guardado'
+import { faltasDeBorrador } from '@/lib/completo'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { anticipoFaltanteDe, borradorNuevo, puedeCobrar, validarPaso, type Borrador } from '@/lib/pedidos'
 import { ejecutarPlan, prepararPedido, type PlanPedido } from '@/pages/pedidos/guardar-pedido'
@@ -74,6 +75,9 @@ export default function PaginaNuevoPedido() {
   const titulo = useRef<HTMLHeadingElement>(null)
 
   const capturando = b.cliente !== null
+  const faltas = faltasDeBorrador(b, disenos.data ?? [], puedeCobrar(yo.rol))
+  // Incompleto no se agenda: la fecha que se haya elegido antes no cuenta.
+  const porGuardar = faltas.length > 0 ? { ...b, fechaCompromiso: '' } : b
   // Lo demás se recupera al volver.
   const sePierde = plan !== null || b.partidas.some((p) => p.foto !== null)
   useEffect(() => {
@@ -92,7 +96,7 @@ export default function PaginaNuevoPedido() {
         if (!b.cliente) throw new ErrorUsuario('Elige un cliente para continuar')
         if (!disenos.data) throw new ErrorUsuario('Todavía no carga la bóveda de diseños. Inténtalo de nuevo')
         actual = await prepararPedido(
-          { ...b, cliente: b.cliente },
+          { ...porGuardar, cliente: b.cliente },
           { yo, disenos: disenos.data, sucursalUnicaId: sucursales.porDefecto?.id ?? null, aprobar },
         )
       }
@@ -119,7 +123,7 @@ export default function PaginaNuevoPedido() {
 
   function primerError(hasta: number) {
     for (let paso = 1; paso <= hasta; paso++) {
-      const motivo = validarPaso(paso, b, sucursales.activas.length <= 1)
+      const motivo = validarPaso(paso, porGuardar, sucursales.activas.length <= 1)
       if (motivo) return { paso, motivo }
     }
     return null
@@ -140,7 +144,7 @@ export default function PaginaNuevoPedido() {
       return
     }
     setError(null)
-    if (aprobar && !b.fechaCompromiso && !sinFecha) {
+    if (aprobar && faltas.length === 0 && !b.fechaCompromiso && !sinFecha) {
       setAvisoFecha(true)
       return
     }
@@ -253,7 +257,11 @@ export default function PaginaNuevoPedido() {
                   </Button>
                   <Button className="h-12 px-6" disabled={bloqueado} onClick={() => finalizar(true)}>
                     <ClipboardCheck aria-hidden />
-                    {guardar.isPending && guardar.variables ? 'Guardando…' : 'Aprobar y preparar'}
+                    {guardar.isPending && guardar.variables
+                      ? 'Guardando…'
+                      : faltas.length > 0
+                        ? 'Aprobar, por completar'
+                        : 'Aprobar y pasar al taller'}
                   </Button>
                 </>
               )}
@@ -265,7 +273,7 @@ export default function PaginaNuevoPedido() {
       <ConfirmarAccion
         abierto={avisoFecha}
         titulo="No elegiste la fecha de entrega"
-        descripcion="Puedes guardar el pedido así y ponerle la fecha después, cuando la confirmes con el taller. Mientras tanto se verá “Falta la fecha de entrega”."
+        descripcion="Puedes guardarlo así: queda “Por completar” y el taller no lo ve hasta que le pongas la fecha."
         textoConfirmar="Guardar sin fecha"
         textoVolver="Elegir fecha"
         destructiva={false}

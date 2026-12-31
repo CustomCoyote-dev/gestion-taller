@@ -15,30 +15,18 @@ export async function cambiarPrioridad(id: string, prioridad: Prioridad) {
 
 type Semaforos = Pick<PartidaPedido, 'estado_arte' | 'estado_piezas' | 'cantidad_piezas_recibidas' | 'notas_recepcion'>
 
-/** Guarda los semáforos y devuelve el estado del pedido: la base puede haberlo promovido. */
+/** Guarda los semáforos. Con eso el pedido puede quedar completo: la base lo pasa al taller y lo anota. */
 export async function actualizarSemaforos(
   pedido: Pick<Pedido, 'id' | 'estado_general'>,
   partidaId: string,
   cambios: Semaforos,
-  usuarioId: string,
-): Promise<{ estado: EstadoGeneral; promovido: boolean }> {
+): Promise<{ promovido: boolean }> {
   // Se lee justo antes: la pantalla puede tener un estado viejo.
   const antes = await estadoDe(pedido.id)
   const { error } = await supabase.from('partidas_pedido').update(cambios).eq('id', partidaId).select('id').single()
   if (error) throw error
   const estado = await estadoDe(pedido.id)
-  const promovido = antes === 'en_preparacion' && estado === 'listo_para_producir'
-  if (promovido) {
-    await registrarEvento({
-      pedido_id: pedido.id,
-      usuario_id: usuarioId,
-      tipo_evento: 'cambio_estado',
-      mensaje: `Diseño y piezas en verde: el taller ya puede empezar.`,
-      datos_anteriores: { estado_general: antes },
-      datos_nuevos: { estado_general: estado, partida_id: partidaId },
-    })
-  }
-  return { estado, promovido }
+  return { promovido: antes === 'en_preparacion' && estado === 'listo_para_producir' }
 }
 
 async function estadoDe(pedidoId: string): Promise<EstadoGeneral> {

@@ -35,6 +35,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { enTaller } from '@/lib/cola'
+import { faltasDe, porCompletar } from '@/lib/completo'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCambiarProductos, puedeCobrar } from '@/lib/pedidos'
@@ -91,6 +92,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   const congelado = yo.rol === 'tienda' && congeladoParaTienda(estado)
   const gestiona = (esAdmin || yo.rol === 'encargado_taller') && enTaller(pedido)
   const falta = anticipoEnEspera(pedido)
+  const faltas = faltasDe(pedido)
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
 
   const cancelar = useMutation({
@@ -181,7 +183,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       <Card className="gap-1.5 p-4">
         <NombreCliente cliente={pedido.clientes} className="text-lg" />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <FechaEntrega pedido={pedido} />
+          <FechaEntrega pedido={pedido} completo={faltas.length === 0} />
           {pedido.clientes?.telefono && (
             <a
               href={`tel:${pedido.clientes.telefono}`}
@@ -219,6 +221,15 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         </p>
       )}
 
+      {porCompletar(pedido) && (
+        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>El taller todavía no ve este pedido.</strong>{' '}
+          {faltas.length > 0
+            ? `Falta: ${faltas.join(', ')}. ${pedido.fecha_compromiso ? 'Al completarlo pasa al taller con la fecha que ya tiene.' : 'Al completarlo podrás ponerle fecha de entrega.'}`
+            : 'Ya solo falta la fecha de entrega: al ponerla pasa al taller.'}
+        </p>
+      )}
+
       <div role="group" aria-label="Acciones del pedido" className="flex flex-wrap gap-2">
         {estado === 'listo_entrega' && <EntregaCliente pedido={pedido} />}
         {falta > 0 && puedeCobrar(yo.rol) ? (
@@ -246,7 +257,7 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
       )}
 
       <SolicitudesCambio pedido={pedido} />
-      {gestiona && <GestionTaller pedido={pedido} />}
+      {(gestiona || (esAdmin && porCompletar(pedido))) && <GestionTaller pedido={pedido} />}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -311,15 +322,16 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const refrescar = useRefrescarPedido()
   const f = pedido.pedidos_financiero
   const falta = anticipoEnEspera(pedido)
+  const faltas = faltasDe(pedido)
   const [fecha, setFecha] = useState(pedido.fecha_compromiso ? diaLocal(pedido.fecha_compromiso) : '')
 
   const aprobar = useMutation({
     mutationFn: async () => {
-      if (fecha && fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
+      if (faltas.length === 0 && fecha && fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
       const final = await cambiarEstado(pedido, {
         estado_general: 'en_preparacion',
         aprobacion_cliente: true,
-        fecha_compromiso: fecha ? fechaCompromisoIso(fecha) : null,
+        ...(faltas.length === 0 && { fecha_compromiso: fecha ? fechaCompromisoIso(fecha) : null }),
         aprobado_por_nombre: yo.nombre_completo,
         fecha_aprobacion: new Date().toISOString(),
       })
@@ -355,16 +367,25 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
             aprobar.mutate()
           }}
         >
-          <Campo etiqueta="Fecha de entrega">
-            {(a) => (
-              <Input {...a} type="date" min={hoy()} className="h-11" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-            )}
-          </Campo>
-          {!fecha && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              No has elegido la fecha de entrega. Puedes aprobar así: el pedido quedará marcado “Falta la fecha de entrega” hasta que
-              la pongas.
-            </p>
+          {faltas.length === 0 ? (
+            <>
+              <Campo etiqueta="Fecha de entrega">
+                {(a) => (
+                  <Input {...a} type="date" min={hoy()} className="h-11" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+                )}
+              </Campo>
+              {!fecha && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  Sin fecha, el pedido queda “Por completar” y el taller no lo ve hasta que la pongas.
+                </p>
+              )}
+            </>
+          ) : (
+            falta === 0 && (
+              <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                Quedará “Por completar”: el taller no lo verá todavía. Falta: {faltas.join(', ')}. La fecha de entrega se pone al final.
+              </p>
+            )
           )}
           {falta > 0 && (
             <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
@@ -385,7 +406,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
               Volver
             </Button>
             <Button type="submit" className="h-11" disabled={aprobar.isPending || falta > 0}>
-              {aprobar.isPending ? 'Guardando…' : fecha ? 'Aprobar y preparar' : 'Aprobar sin fecha'}
+              {aprobar.isPending ? 'Guardando…' : faltas.length === 0 && fecha ? 'Aprobar y pasar al taller' : 'Aprobar'}
             </Button>
           </DialogFooter>
         </form>

@@ -23,7 +23,7 @@ const ROJO = 'border-red-300 bg-red-50 text-red-800'
 // El rojo se reserva para lo pendiente, urgente o con problema: un estado del pedido nunca lo usa.
 const COLOR_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: GRIS,
-  en_preparacion: AZUL,
+  en_preparacion: AMARILLO,
   listo_para_producir: AZUL,
   en_produccion: AZUL,
   control_calidad: AZUL,

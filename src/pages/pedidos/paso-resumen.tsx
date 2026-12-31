@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
 import { useDisenos } from '@/hooks/use-disenos'
+import { faltasDeBorrador } from '@/lib/completo'
 import { ETIQUETA_METODO_PAGO, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
   aNumero,
@@ -39,6 +40,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
   const cobra = puedeCobrar(usePerfil().rol)
   const disenos = useDisenos().data ?? []
   const { subtotal, iva, total } = totalesDe(b)
+  const faltas = faltasDeBorrador(b, disenos, cobra)
   const falta = cobra ? anticipoFaltanteDe(b) : 0
   const abono = b.abono.activo ? redondear(aNumero(b.abono.monto)) : 0
   const cambiarAbono = (cambios: Partial<typeof b.abono>) => cambiar({ abono: { ...b.abono, ...cambios } })
@@ -79,18 +81,25 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
 
       <Card className="gap-4 p-4">
         <h2 className="font-semibold">Entrega</h2>
-        <Campo etiqueta="Fecha de entrega" ayuda="Si todavía no la sabes, déjala vacía y ponla después en el pedido.">
-          {(a) => (
-            <Input
-              {...a}
-              type="date"
-              min={hoy()}
-              className="h-11 sm:max-w-xs"
-              value={b.fechaCompromiso}
-              onChange={(e) => cambiar({ fechaCompromiso: e.target.value })}
-            />
-          )}
-        </Campo>
+        {faltas.length === 0 ? (
+          <Campo etiqueta="Fecha de entrega" ayuda="Con la fecha, el pedido pasa al taller. Sin ella queda “Por completar”.">
+            {(a) => (
+              <Input
+                {...a}
+                type="date"
+                min={hoy()}
+                className="h-11 sm:max-w-xs"
+                value={b.fechaCompromiso}
+                onChange={(e) => cambiar({ fechaCompromiso: e.target.value })}
+              />
+            )}
+          </Campo>
+        ) : (
+          <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <strong>Falta: {faltas.join(', ')}.</strong> Puedes guardar el pedido, pero el taller no lo verá todavía. La fecha de
+            entrega se pone cuando esté completo.
+          </p>
+        )}
         <Casilla
           interruptor
           etiqueta="Urgente"
@@ -174,7 +183,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
           {falta > 0 && (
             <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
               Faltan {pesos(falta)} del anticipo. Puedes guardar el pedido así: queda <strong>en espera de anticipo</strong>. Cuando
-              el cliente lo confirme, registra el pago y ponle fecha de entrega.
+              el cliente lo confirme, registra el pago.
             </p>
           )}
         </Card>

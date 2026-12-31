@@ -13,6 +13,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import type { PartidaDetalle, PedidoDetalle, UbicacionDetalle } from '@/hooks/use-pedidos'
 import { nombreProduccion } from '@/lib/archivos'
 import { enTaller } from '@/lib/cola'
+import { porCompletar } from '@/lib/completo'
 import { ETIQUETA_ORIGEN, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { nombresAlDia, totalNombres } from '@/lib/nombres'
 import { marcaModelo, ubicacionNombres } from '@/lib/pedidos'
@@ -34,6 +35,8 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
   const precios = p.partidas_precios
   const { rol } = usePerfil()
   const gestiona = (rol === 'admin' || rol === 'encargado_taller') && enTaller(pedido)
+  // Las piezas llegan al mostrador: mientras el pedido se completa, tienda las marca.
+  const mueveSemaforos = gestiona || (rol !== 'operario' && porCompletar(pedido))
   const terminado = p.estado_produccion === 'terminado'
   return (
     <Card className="gap-4 p-4">
@@ -51,7 +54,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
           )}
           {enTaller(pedido) && <InsigniaProduccion estado={p.estado_produccion} />}
           {/* Quien los mueve los tiene abajo, con sus controles. */}
-          {!terminado && !gestiona && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />}
+          {!terminado && (!mueveSemaforos || rol === 'tienda') && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} />}
           {p.revision && (
             <Badge variant="outline" className={p.primera_pieza_verificada ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}>
               {p.revision === 'muestra' ? 'Muestra' : 'Primera pieza'}: {p.primera_pieza_verificada ? 'aprobada' : 'pendiente'}
@@ -85,7 +88,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
         </div>
       </div>
 
-      {gestiona && !terminado && <Semaforos pedido={pedido} partida={p} />}
+      {mueveSemaforos && !terminado && <Semaforos pedido={pedido} partida={p} />}
       {rol === 'admin' && !terminado && pedido.estado_general !== 'entregado' && pedido.estado_general !== 'cancelado' && (
         <PedirRevision pedido={pedido} partida={p} />
       )}

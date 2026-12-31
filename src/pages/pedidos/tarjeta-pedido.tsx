@@ -4,15 +4,17 @@ import { FechaCompromiso, InsigniaEstado, InsigniaUrgente, InsigniasPendientes }
 import { NombreCliente } from '@/components/nombre-cliente'
 import { Badge } from '@/components/ui/badge'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
+import { faltasDe, porCompletar } from '@/lib/completo'
 import { anticipoEnEspera } from '@/lib/pedidos'
 import { sinPrisa } from '@/lib/retraso'
 import { pesos, plural } from '@/lib/texto'
 import type { EstadoGeneral } from '@/types/database'
 
-const EN_PROCESO: EstadoGeneral[] = ['en_preparacion', 'listo_para_producir', 'en_produccion']
+const EN_PROCESO: EstadoGeneral[] = ['listo_para_producir', 'en_produccion']
 
 /** Para el mostrador: estado, cliente y dinero. */
 export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
+  const faltas = faltasDe(p)
   const piezas = p.partidas_pedido.reduce((suma, x) => suma + x.cantidad_total_piezas, 0)
   const productos = [...new Set(p.partidas_pedido.map((x) => x.tipo_producto))].join(', ')
   return (
@@ -32,7 +34,13 @@ export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
             )}
           </div>
           <NombreCliente cliente={p.clientes} />
-          <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />
+          {/* Incompleto no está agendado, aunque ya tuviera fecha. */}
+          {!porCompletar(p) && <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />}
+          {porCompletar(p) && (
+            <p className="text-sm font-medium break-words text-red-800">
+              Falta: {faltas.length > 0 ? faltas.join(', ') : 'fecha de entrega'}
+            </p>
+          )}
           {/* Antes de aprobarse, lo pendiente es el anticipo; ya terminado, no falta nada. */}
           {EN_PROCESO.includes(p.estado_general) && <InsigniasPendientes partidas={p.partidas_pedido} />}
           <p className="flex items-start gap-1.5 text-sm text-muted-foreground">

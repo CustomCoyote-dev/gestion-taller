@@ -14,6 +14,7 @@ import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { useRecordado } from '@/hooks/use-recordado'
 import { porTramos } from '@/lib/agenda'
 import { compararCola, enTaller, GRUPOS_TALLER, grupoTaller, necesitaAtencion } from '@/lib/cola'
+import { porCompletar } from '@/lib/completo'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { plural, sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,7 @@ const listo = (p: PedidoResumen) => p.estado_general === 'listo_entrega'
 const VER = {
   // Tienda: por lo que toca hacer con el cliente.
   cobrar: { texto: 'Por cobrar / aprobar', pasa: (p) => p.estado_general === 'cotizacion' },
+  completar: { texto: 'Por completar', pasa: porCompletar },
   en_taller: { texto: 'En taller', pasa: (p) => enTaller(p) && !listo(p) },
   entregar: { texto: 'Para entregar', pasa: listo },
   // Taller: las mismas pestañas que ve Taller, cada pedido en una sola.
@@ -45,12 +47,13 @@ type Ver = keyof typeof VER
 const VISTAS = ['tienda', 'taller'] as const
 type Vista = (typeof VISTAS)[number]
 const PESTANAS: Record<Vista, readonly Ver[]> = {
-  tienda: ['cobrar', 'en_taller', 'entregar'],
+  tienda: ['cobrar', 'completar', 'en_taller', 'entregar'],
   taller: ['pendientes', 'en_curso', 'terminados'],
 }
 
 const VACIO: Partial<Record<Ver, string>> = {
   cobrar: 'No hay cotizaciones por cobrar ni aprobar',
+  completar: 'No hay pedidos por completar',
   en_taller: 'No hay pedidos en el taller',
   entregar: 'No hay pedidos por entregar',
   atencion: 'Nada necesita tu atención',
@@ -73,7 +76,7 @@ export function PedidosGestion() {
     'historial',
     ...(rol === 'tienda' ? [] : (['calendario'] as const)),
     ...(vista === 'taller' ? (['atencion'] as const) : []),
-    ...(rol === 'encargado_taller' ? (['cotizaciones'] as const) : []),
+    ...(rol === 'encargado_taller' ? (['cotizaciones', 'completar'] as const) : []),
   ]
   const ver = permitidos.includes(recordado) ? recordado : pestanas[0]
   const [busqueda, setBusqueda] = useState('')
@@ -92,10 +95,11 @@ export function PedidosGestion() {
   )
   const de = (v: Ver) => encontrados.filter(VER[v].pasa)
   // Lo que está en el taller, por fecha; cotizaciones e historial, del más reciente al más antiguo.
-  const porReciente = ver === 'cobrar' || ver === 'cotizaciones' || ver === 'historial'
+  const porReciente = ver === 'cobrar' || ver === 'completar' || ver === 'cotizaciones' || ver === 'historial'
   const visibles = porReciente ? de(ver) : de(ver).sort(compararCola)
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
   const cotizaciones = rol === 'encargado_taller' && ver === pestanas[0] ? de('cotizaciones').length : 0
+  const incompletos = rol === 'encargado_taller' && ver === pestanas[0] ? de('completar').length : 0
   const atencion = vista === 'taller' && (pestanas.includes(ver) || ver === 'atencion') ? de('atencion').length : 0
 
   const comoTaller = ver === 'calendario' || ver === 'atencion' || PESTANAS.taller.includes(ver)
@@ -128,7 +132,7 @@ export function PedidosGestion() {
   } else if (pedidos.data.length === 0) {
     lista = (
       <PantallaMensaje icono={ClipboardList} titulo="Todavía no hay pedidos" acciones={botonNuevo}>
-        Levanta el primero: el asistente te guía en 4 pasos.
+        Levanta el primero: el asistente te guía en 3 pasos.
       </PantallaMensaje>
     )
   } else if (ver === 'calendario') {
@@ -255,15 +259,24 @@ export function PedidosGestion() {
           {ver === 'atencion' ? <span className="text-sm">Ver todos</span> : <ChevronRight className="size-5 shrink-0" aria-hidden />}
         </button>
       )}
-      {cotizaciones > 0 && (
-        <button
-          type="button"
-          className="flex min-h-12 w-full items-center gap-2 rounded-xl border bg-card px-4 py-2 text-left font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          onClick={() => setVer('cotizaciones')}
-        >
-          <span className="flex-1">{plural(cotizaciones, 'cotización', 'cotizaciones')} sin aprobar</span>
-          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
+      {(
+        [
+          ['cotizaciones', cotizaciones, `${plural(cotizaciones, 'cotización', 'cotizaciones')} sin aprobar`],
+          ['completar', incompletos, `${plural(incompletos, 'pedido')} por completar`],
+        ] as const
+      ).map(
+        ([clave, cuantos, texto]) =>
+          cuantos > 0 && (
+            <button
+              key={clave}
+              type="button"
+              className="flex min-h-12 w-full items-center gap-2 rounded-xl border bg-card px-4 py-2 text-left font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              onClick={() => setVer(clave)}
+            >
+              <span className="flex-1">{texto}</span>
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+          ),
       )}
       {lista}
       {creandoCliente && <FormularioCliente cliente={null} onCerrar={() => setCreandoCliente(false)} />}

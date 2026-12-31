@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
+import { porCompletar } from '@/lib/completo'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy } from '@/lib/pedidos'
 import { sinPrisa } from '@/lib/retraso'
@@ -16,14 +17,22 @@ import { supabase } from '@/lib/supabase'
 import type { Pedido } from '@/types/database'
 
 /** La fecha del pedido y, ahí mismo, cómo anotarla o cambiarla. */
-export function FechaEntrega({ pedido: p }: { pedido: Pick<Pedido, 'id' | 'folio' | 'fecha_compromiso' | 'estado_general'> }) {
+export function FechaEntrega({
+  pedido: p,
+  completo,
+}: {
+  pedido: Pick<Pedido, 'id' | 'folio' | 'fecha_compromiso' | 'estado_general'>
+  /** Solo se agenda lo que ya tiene todo lo demás. */
+  completo: boolean
+}) {
   const { rol } = usePerfil()
   const refrescar = useRefrescarPedido()
   const [dia, setDia] = useState<string | null>(null)
   const falta = p.fecha_compromiso === null
   const cerrado = p.estado_general === 'entregado' || p.estado_general === 'cancelado'
   // Tienda anota la que falta aunque ya esté en producción; para cambiarla solicita el cambio.
-  const editable = !cerrado && (falta || rol !== 'tienda' || !congeladoParaTienda(p.estado_general))
+  const agendable = completo || (p.estado_general !== 'cotizacion' && !porCompletar(p))
+  const editable = !cerrado && agendable && (falta || rol !== 'tienda' || !congeladoParaTienda(p.estado_general))
 
   const guardar = useMutation({
     mutationFn: async (nuevo: string) => {
@@ -37,7 +46,7 @@ export function FechaEntrega({ pedido: p }: { pedido: Pick<Pedido, 'id' | 'folio
       if (error) throw error
     },
     onSuccess: async () => {
-      toast.success(`Se guardó la fecha de entrega de ${p.folio}`)
+      toast.success(porCompletar(p) ? `${p.folio} está completo y pasó al taller` : `Se guardó la fecha de entrega de ${p.folio}`)
       await refrescar(p.id)
       setDia(null)
     },

@@ -63,11 +63,11 @@ export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {
   aprobado: 'Aprobado',
 }
 
-/** Cinco pasos para todos, y Cancelado. La base distingue más; el detalle de lo que falta lo dicen los semáforos. */
+/** Hasta “Por completar”, el pedido es de tienda; desde “Por empezar”, del taller. */
 export const ETIQUETA_ESTADO: Record<EstadoGeneral, string> = {
   cotizacion: 'Cotización',
-  en_preparacion: 'Preparando',
-  listo_para_producir: 'Preparando',
+  en_preparacion: 'Por completar',
+  listo_para_producir: 'Por empezar',
   en_produccion: 'En trabajo',
   control_calidad: 'En trabajo',
   listo_entrega: 'Listo',

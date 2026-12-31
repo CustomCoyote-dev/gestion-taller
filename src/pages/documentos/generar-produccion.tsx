@@ -123,6 +123,7 @@ async function leer(pedidoId: string): Promise<Fila> {
 
 const ALTO: Partial<Record<EstadoGeneral, string>> = {
   cotizacion: 'COTIZACIÓN SIN APROBAR — NO PRODUCIR',
+  en_preparacion: 'PEDIDO POR COMPLETAR — NO PRODUCIR',
   cancelado: 'PEDIDO CANCELADO — NO PRODUCIR',
   entregado: 'PEDIDO YA ENTREGADO — NO PRODUCIR',
 }

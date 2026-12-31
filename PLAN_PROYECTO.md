@@ -504,3 +504,17 @@
 * **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador y Tienda, 56 comprobaciones en cada una de las 4 combinaciones, revisando lo guardado en la base; Taller sin consultas prohibidas; datos temporales borrados.
 * **Interruptor `Urgente` (`casilla.tsx`):** pedido por Nelson; en pantallas con poco contraste no se sabía si estaba encendido. Apagado: fondo blanco, contorno y círculo oscuros, `Urgente: No`. Encendido: relleno azul, círculo blanco con palomita, recuadro marcado y `Urgente: Sí`. Las casillas normales no cambian. Probado el componente solo: toque, teclado, 360 y 1280 px, y simulando poco contraste.
 * **Sin probar:** celulares reales y la app instalada.
+
+### Ajuste `2X.2`: al taller solo llegan pedidos completos (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Pedido por Nelson:** un pedido aprobado sin fecha, piezas o diseño pasaba al taller al guardarlo. Aprobado no es completo. **Cambia lo acordado en `2R`** (entrar al taller sin fecha).
+* **Decidido por Nelson:** sin ponchado no pasa; basta una parte de las piezas; la fecha se pone al final, ya con anticipo, diseño y piezas.
+* **Migración `029_solo_completos_al_taller.sql`** (aplicada en `taller-pruebas` con `db query`, autorizada por Nelson; ensayada antes con reversa):
+  * `faltas_pedido()` dice qué falta. `trg_pedidos_completo` decide el estado: `en_preparacion` (`Por completar`) o `listo_para_producir` (`Por empezar`). Sustituye la promoción anterior, que pasaba con un solo producto en verde.
+  * Se revisa al cambiar diseño, piezas, nombres, productos, abonos, anticipo, crédito o fecha. Si vuelve a faltar algo y nadie ha empezado, regresa. Queda en la bitácora.
+  * El operario no ve ni empieza lo incompleto (`pedido_en_taller`, `mis_partidas_operario`). Un administrador tampoco puede empezarlo ni saltarse el paso.
+  * Regresaron a `Por completar`: `PED-0046`, que no tenía fecha. `PED-0043`, `0044`, `0045` y `0047` ya estaban en `en_preparacion`; ahora el taller deja de verlos.
+* **Pantallas:** pestaña `Por completar` en la vista de Tienda, con lo que falta en cada pedido; aviso en el pedido; la fecha solo aparece cuando lo demás está completo; botones `Aprobar, por completar` y `Aprobar y pasar al taller`. Tienda puede marcar qué piezas llegaron mientras el pedido se completa. La Hoja de Producción de uno incompleto dice `NO PRODUCIR`.
+* **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador y Tienda, 26 o 27 comprobaciones nuevas y las 56 de `2X.1` en cada combinación, con Taller a la vez y sin consultas prohibidas; datos temporales borrados.
+* **Sin probar:** celulares reales, la app instalada y los PDF.
+* **Por validar:** 1. La lista de nombres pendiente también detiene el pase. 2. Un `Listo` puesto a mano en Diseño por un administrador cuenta como completo. 3. Un pedido que ya tenía fecha la conserva y entra con ella al completarse.

@@ -17,9 +17,9 @@ import type { EstadoArte, EstadoPiezas } from '@/types/database'
 
 type CambiosSemaforo = { arte?: EstadoArte; piezas?: EstadoPiezas; notas?: string }
 
-/** Diseño, piezas y nota de recepción de un producto. Solo admin y encargado, con el pedido en el taller. */
+/** Diseño, piezas y nota de recepción de un producto. Tienda solo dice qué piezas llegaron. */
 export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; partida: PartidaDetalle }) {
-  const yo = usePerfil()
+  const esTienda = usePerfil().rol === 'tienda'
   const refrescar = useRefrescarPedido()
   // Solo lo que se tocó: lo demás sigue al día con lo que cambien otros.
   const [cambios, setCambios] = useState<CambiosSemaforo>({})
@@ -43,14 +43,13 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
           cantidad_piezas_recibidas: piezas === 'completo_en_taller' ? p.cantidad_total_piezas : 0,
           notas_recepcion: textoONulo(notas),
         },
-        yo.id,
       )
     },
     onSuccess: async ({ promovido }) => {
       toast.success(
         promovido
-          ? `Diseño y piezas en verde: el taller ya puede empezar ${pedido.folio}`
-          : `Semáforos actualizados en ${pedido.folio}`,
+          ? `${pedido.folio} está completo y pasó al taller`
+          : `Guardado en ${pedido.folio}`,
       )
       // Primero llega lo guardado: así el valor anterior no parpadea.
       await refrescar(pedido.id)
@@ -70,17 +69,19 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
     >
       <fieldset disabled={guardar.isPending} className="min-w-0 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Campo etiqueta="Diseño">
-            {(a) => (
-              <NativeSelect {...a} className="h-11" value={arte} onChange={(e) => cambiar({ arte: e.target.value as EstadoArte })}>
-                {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
-                  <NativeSelectOption key={valor} value={valor}>
-                    {texto}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            )}
-          </Campo>
+          {!esTienda && (
+            <Campo etiqueta="Diseño">
+              {(a) => (
+                <NativeSelect {...a} className="h-11" value={arte} onChange={(e) => cambiar({ arte: e.target.value as EstadoArte })}>
+                  {Object.entries(ETIQUETA_ARTE).map(([valor, texto]) => (
+                    <NativeSelectOption key={valor} value={valor}>
+                      {texto}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </Campo>
+          )}
           <Campo etiqueta="Piezas">
             {(a) => (
               <NativeSelect
