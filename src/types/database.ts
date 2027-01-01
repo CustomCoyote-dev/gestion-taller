@@ -384,6 +384,8 @@ export type FotoCatalogo = {
   /** Con las dos, la foto se pone sola al elegirlas en un pedido. */
   marca: string | null
   modelo: string | null
+  /** Opcional: un modelo puede tener una foto por color. */
+  color: string | null
   foto_path: string
   subido_por: string | null
   creado_en: string

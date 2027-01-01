@@ -23,7 +23,7 @@ import { subirFotoCatalogo } from '@/lib/archivos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { llevaMarca, marcaModelo, TIPOS_PRODUCTO } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
-import { textoONulo } from '@/lib/texto'
+import { enMayusculas, textoONulo } from '@/lib/texto'
 import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import type { FotoCatalogo } from '@/types/database'
 
@@ -35,14 +35,15 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
   const [tipo, setTipo] = useState(foto?.tipo_producto ?? '')
   const [marca, setMarca] = useState(foto?.marca ?? null)
   const [modelo, setModelo] = useState(foto?.modelo ?? '')
-  const sugerido = [tipo, marcaModelo({ marca, modelo })].filter(Boolean).join(' ')
+  const [color, setColor] = useState(foto?.color ?? '')
+  const sugerido = [tipo, marcaModelo({ marca, modelo }), enMayusculas(color)].filter(Boolean).join(' ')
   const nombreFinal = nombre.trim() || sugerido
 
   const guardar = useMutation({
     mutationFn: async () => {
       if (!foto && !archivo) throw new ErrorUsuario('Falta la foto: tómala o elígela de tu galería')
       const id = foto?.id ?? crypto.randomUUID()
-      const datos = { nombre: nombreFinal, tipo_producto: tipo, marca: textoONulo(marca ?? ''), modelo: textoONulo(modelo) }
+      const datos = { nombre: nombreFinal, tipo_producto: tipo, marca: textoONulo(marca ?? ''), modelo: textoONulo(modelo), color: textoONulo(enMayusculas(color)) }
       // Cada foto estrena ruta: los pedidos que usan la anterior no cambian.
       const ruta = archivo && (await subirFotoCatalogo(id, archivo))
       const { error } = await (foto
@@ -71,7 +72,7 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
       <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{foto ? 'Editar foto' : 'Agregar foto'}</DialogTitle>
-          <DialogDescription className="sr-only">Foto, tipo de producto, marca, modelo y nombre</DialogDescription>
+          <DialogDescription className="sr-only">Foto, tipo de producto, marca, modelo, color y nombre</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -118,6 +119,20 @@ export function FormularioFoto({ foto, onCerrar }: { foto: FotoCatalogo | null; 
                   className="h-11"
                   value={modelo}
                   onChange={(e) => setModelo(e.target.value)}
+                />
+              )}
+            </Campo>
+            <Campo etiqueta="Color (opcional)" ayuda="Con una foto por color, al elegir este modelo en un pedido salen sus colores reales.">
+              {(a) => (
+                <Input
+                  {...a}
+                  autoComplete="off"
+                  // El mismo tope que el color de un pedido.
+                  maxLength={40}
+                  placeholder="Ej. 01 BLACK"
+                  className="h-11 uppercase placeholder:normal-case"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
                 />
               )}
             </Campo>

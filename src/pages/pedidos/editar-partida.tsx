@@ -42,7 +42,6 @@ import {
 } from '@/pages/pedidos/campos-ubicacion'
 import { EditorCantidades } from '@/pages/pedidos/paso-productos'
 import { SeccionNombres } from '@/pages/pedidos/seccion-nombres'
-import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import { SelectorModelo } from '@/pages/pedidos/selector-modelo'
 import { SolicitudesPorCapturar } from '@/pages/pedidos/solicitudes-por-capturar'
 
@@ -85,7 +84,6 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
   // La ubicación que se coloca al tocar el dibujo.
   const [activa, setActiva] = useState<string | null>(null)
 
-  const conMarca = llevaMarca(partida.tipo_producto)
   const total = totalPiezas(edicion)
   const cambiaTotal = total > 0 && total !== partida.cantidad_total_piezas
   const conNombres = ubicacionNombres(edicion.ubicaciones)
@@ -155,10 +153,13 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
           }}
         >
           <fieldset disabled={guardar.isPending} className="min-w-0 space-y-6">
-            {conMarca && <SelectorMarca valor={edicion.marca} onCambiar={(marca) => cambiar({ marca })} />}
-            <SelectorModelo tipo={partida.tipo_producto} marca={edicion.marca} valor={edicion.modelo} onCambiar={(modelo) => cambiar({ modelo })} />
+            <div className="space-y-4">
+              <SelectorModelo tipo={partida.tipo_producto} marca={edicion.marca} modelo={edicion.modelo} onCambiar={cambiar} />
+            </div>
             <EditorCantidades
               tipo={partida.tipo_producto}
+              marca={edicion.marca}
+              modelo={edicion.modelo}
               valor={edicion}
               onCambiar={(c) => cambiar({ ...c, nombres: seguirColor(edicion.nombres, edicion.filas, c.filas) })}
             />

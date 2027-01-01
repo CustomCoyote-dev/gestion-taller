@@ -12,13 +12,20 @@ import { Textarea } from '@/components/ui/textarea'
 import { ZonaError } from '@/components/zona-error'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
-import { fotoDeCatalogo, modelosDeCatalogo } from '@/lib/catalogo'
+import {
+  coloresDeModelo,
+  datosDeModelo,
+  fotoDeCatalogo,
+  fotosDeModelo,
+  modelosDeCatalogo,
+  prendaDe,
+  type ModeloCatalogo,
+} from '@/lib/catalogo'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
   CAMPO,
   duplicarPartida,
   filaNueva,
-  llevaMarca,
   marcaDe,
   nombresConCantidades,
   partidaNueva,
@@ -34,11 +41,10 @@ import { FotoProducto } from '@/pages/pedidos/foto-producto'
 import type { PropsPaso } from '@/pages/pedidos/nuevo'
 import { PreguntaPiezas } from '@/pages/pedidos/pregunta-piezas'
 import { SelectorColor } from '@/pages/pedidos/selector-color'
-import { SelectorMarca } from '@/pages/pedidos/selector-marca'
 import { SelectorModelo } from '@/pages/pedidos/selector-modelo'
 import { SelectorRevision } from '@/pages/pedidos/selector-revision'
 import { UbicacionesProducto } from '@/pages/pedidos/ubicaciones-producto'
-import type { Servicio } from '@/types/database'
+import type { FotoCatalogo, Servicio } from '@/types/database'
 
 const ETIQUETA_MODO: Record<PartidaBorrador['modo'], string> = {
   tallas: 'Por tallas y colores',
@@ -149,15 +155,23 @@ function EditorPartida({
   )
 
   /** Con otra marca o modelo, la foto del catálogo es la que les toca. La que se tomó aquí se queda. */
-  function cambiarModelo(cambios: Partial<Pick<PartidaBorrador, 'tipo' | 'marca' | 'modelo' | 'servicio' | 'modo'>>) {
+  function cambiarModelo(cambios: Partial<Pick<PartidaBorrador, 'tipo' | 'marca' | 'modelo' | 'servicio' | 'modo'>>, elegido?: ModeloCatalogo) {
     const nueva = { ...p, ...cambios }
     // Un modelo de la lista es de su marca: con otra ya no aplica. El escrito a mano se conserva.
     const deLista = modelosDeCatalogo(fotos, p.tipo, p.marca).includes(p.modelo)
     if (cambios.modelo === undefined && deLista && !modelosDeCatalogo(fotos, nueva.tipo, nueva.marca).includes(p.modelo)) nueva.modelo = ''
-    const suya = (x: PartidaBorrador) => fotoDeCatalogo(fotos, { tipo: x.tipo, ...marcaDe(x) })
     // Una elegida a mano, sin marca ni modelo en el catálogo, sigue sirviendo mientras no haya otra mejor.
-    const aMano = nueva.tipo === p.tipo && p.fotoCatalogo !== suya(p) ? p.fotoCatalogo : null
-    onCambiar({ ...cambios, modelo: nueva.modelo, ...(!p.foto && { fotoCatalogo: suya(nueva) ?? aMano }) })
+    const deAntes = fotosDeModelo(fotos, prendaDe(p)).some((f) => f.foto_path === p.fotoCatalogo)
+    const aMano = nueva.tipo === p.tipo && !deAntes ? p.fotoCatalogo : null
+    const suya = elegido && !elegido.modelo ? elegido.portada.foto_path : fotoDeCatalogo(fotos, prendaDe(nueva), nueva)
+    onCambiar({ ...cambios, modelo: nueva.modelo, ...(!p.foto && { fotoCatalogo: suya ?? aMano }) })
+  }
+
+  /** La foto sigue al primer color, si el modelo tiene la de ese color. */
+  function cambiarCantidades(c: Partial<CantidadesBorrador>) {
+    const antes = fotoDeCatalogo(fotos, prendaDe(p), p)
+    const suya = fotoDeCatalogo(fotos, prendaDe(p), { ...p, ...c })
+    onCambiar({ ...c, nombres: nombresConCantidades(p, c), ...(!p.foto && suya !== antes && { fotoCatalogo: suya }) })
   }
 
   function cambiarTipo(tipo: string) {
@@ -213,15 +227,10 @@ function EditorPartida({
               </NativeSelect>
             )}
           </Campo>
-          {llevaMarca(p.tipo) && (
-            <ZonaError campo={CAMPO.marca(p.id)}>
-              <SelectorMarca valor={p.marca} onCambiar={(marca) => cambiarModelo({ marca })} />
-            </ZonaError>
-          )}
-          <SelectorModelo tipo={p.tipo} marca={p.marca} valor={p.modelo} onCambiar={(modelo) => cambiarModelo({ modelo })} />
+          <SelectorModelo tipo={p.tipo} marca={p.marca} modelo={p.modelo} campoMarca={CAMPO.marca(p.id)} onCambiar={cambiarModelo} />
         </div>
         <div className="min-w-0">
-          <FotoProducto partida={p} onCambiar={onCambiar} />
+          <FotoProducto partida={p} onCambiar={onCambiar} onElegirModelo={(m) => cambiarModelo(datosDeModelo(m), m)} />
         </div>
       </div>
       {/* De “Otro” no se sabe nada: ahí la descripción es lo indispensable. */}
@@ -247,7 +256,7 @@ function EditorPartida({
       </div>
 
       <ZonaError campo={CAMPO.cantidades(p.id)}>
-        <EditorCantidades tipo={p.tipo} valor={p} onCambiar={(c) => onCambiar({ ...c, nombres: nombresConCantidades(p, c) })} />
+        <EditorCantidades tipo={p.tipo} marca={p.marca} modelo={p.modelo} valor={p} onCambiar={cambiarCantidades} />
       </ZonaError>
 
       <PreguntaPiezas partida={p} onCambiar={onCambiar} />
@@ -266,14 +275,20 @@ function EditorPartida({
 /** Por tallas y colores, solo por color, o cantidad única. */
 export function EditorCantidades({
   tipo,
+  marca,
+  modelo,
   valor: p,
   onCambiar,
 }: {
   tipo: string
+  /** Con el modelo, dicen qué colores existen de verdad. */
+  marca: string | null
+  modelo: string
   valor: CantidadesBorrador
   onCambiar: (cambios: Partial<CantidadesBorrador>) => void
 }) {
   const modos = modosDe(tipo, p.modo)
+  const reales = coloresDeModelo(useCatalogoFotos().data ?? [], { tipo, ...marcaDe({ tipo, marca, modelo }) })
   return (
     <fieldset className="min-w-0 space-y-3">
       <legend className="mb-2 text-sm font-medium">Cantidades</legend>
@@ -299,7 +314,7 @@ export function EditorCantidades({
           )}
         </Campo>
       ) : (
-        <RenglonesColor filas={p.filas} conTallas={p.modo === 'tallas'} onCambiar={(filas) => onCambiar({ filas })} />
+        <RenglonesColor filas={p.filas} reales={reales} conTallas={p.modo === 'tallas'} onCambiar={(filas) => onCambiar({ filas })} />
       )}
       <p className="font-medium" aria-live="polite">
         Total: {plural(totalPiezas(p), 'pieza')}
@@ -310,10 +325,13 @@ export function EditorCantidades({
 
 function RenglonesColor({
   filas,
+  reales,
   conTallas,
   onCambiar,
 }: {
   filas: FilaColor[]
+  /** Los colores del modelo en el catálogo. */
+  reales: FotoCatalogo[]
   conTallas: boolean
   onCambiar: (filas: FilaColor[]) => void
 }) {
@@ -326,7 +344,7 @@ function RenglonesColor({
         <ZonaError key={f.id} campo={CAMPO.color(f.id)}>
           <div role="group" aria-label={`Color ${i + 1}`} className="space-y-3 rounded-lg bg-fondo p-3">
             <div className="flex items-start gap-2">
-              <SelectorColor valor={f.color} numero={i + 1} onCambiar={(color) => cambiarFila(f.id, { color })} />
+              <SelectorColor valor={f.color} numero={i + 1} reales={reales} onCambiar={(color) => cambiarFila(f.id, { color })} />
               {filas.length > 1 && (
                 <Button
                   type="button"

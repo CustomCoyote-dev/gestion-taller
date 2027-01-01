@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { crearUrlFirmada } from '@/lib/archivos'
+import { crearUrlFirmada, crearUrlMiniatura } from '@/lib/archivos'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 
 /** La URL dura 15 min; se renueva a los 10 para no entregar una por vencer. */
@@ -9,7 +9,7 @@ const FRESCA_MS = 10 * 60 * 1000
 function consultaUrl(ruta: string, nombreDescarga?: string) {
   return queryOptions({
     queryKey: ['url-firmada', ruta, nombreDescarga ?? null],
-    queryFn: () => crearUrlFirmada(ruta, nombreDescarga),
+    queryFn: () => (nombreDescarga === undefined ? crearUrlMiniatura(ruta) : crearUrlFirmada(ruta, nombreDescarga)),
     staleTime: FRESCA_MS,
     networkMode: 'always',
     retry: 1,

@@ -61,7 +61,8 @@
 - [x] **Pulido UX — Bloque A (`bec9118`) + Eliminar cancelados sin abonos (`ad9c897`, `033`):** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario (`En curso`), rojo solo para lo grave y borrado lógico seguro por Tienda en pedidos cancelados sin pagos — **APROBADO**
 - [x] **Pulido UX — Bloque B (`60dca42`, 100% frontend):** ficha en 3 pestañas, `Ya llegaron todas`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC, `Duplicar` producto y franja/enlace del Laboratorio — **APROBADO**
 - [x] **Ajuste: lista de nombres pendiente (100% frontend; pendiente de revisión):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar`
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`033`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Catálogo visual por modelo y colores reales (`034`; pendiente de revisión):** 1 tarjeta por modelo, colores reales con foto en los pedidos y 348 fotos de Basic Cap en `taller-pruebas`
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`034`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -636,3 +637,23 @@
 * **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador, Tienda y Encargado: 176 comprobaciones nuevas, más las suites de los Bloques A y B (1,128) sin fallas. **Con datos simulados, no contra `taller-pruebas`:** no hubo datos temporales que borrar.
 * **Sin probar:** guardado contra la base real, celulares reales y los PDF con el texto nuevo.
 * **Por validar:** con precio por nombre y lista pendiente, el presupuesto cobra un nombre por cada pieza. Al capturar la lista el total baja a los nombres reales, así que el cliente puede ver primero un total más alto y el anticipo ya pedido no se recalcula.
+
+### Revisión de Ajuste corto: lista de nombres pendiente (`731a276`, 100% frontend) — APROBADO (sin correcciones bloqueantes)
+
+* **Código (`capturar-nombres.tsx`, `seccion-nombres.tsx`, `nombres.ts`, `faltantes.tsx`):** Aprobado. Excelente guardado atómico vía `editar_producto` con concurrencia optimista, `onInteractOutside` bloqueado para no perder nombres capturados, `Enter` deshabilitado para no enviar listas a medias, y texto limpio `"Falta la lista de nombres"` cuando aún no hay ninguno.
+* **Decisiones validadas y aprobadas:** (1) conservar el estimado por pieza con lista pendiente (al capturar la lista real el total se ajusta solo; sin bloqueo para producción) y (2) aprobar la excepción de conservar `nombres_esperados` en pedidos anteriores.
+* **Listo para prueba en celular real y paso a `taller-produccion` (`001`–`033`) + Laboratorio (`taller-pruebas`).**
+
+### Entrega de Catálogo visual por modelo y colores reales (Claude, 2027-01-01) — PENDIENTE DE REVISIÓN
+
+* **Migración `034_color_en_catalogo.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`): columna opcional `catalogo_fotos.color` y portada consistente en `foto_de_catalogo()`: sin color, si no negra, si no la primera por color. Sin cambios de permisos ni de RLS.
+  * **También cambia `seguir_foto_catalogo()`:** antes solo reconocía la portada. Con fotos por color, al pasar un producto a un modelo sin fotos se habría quedado la foto del modelo anterior.
+* **`/catalogo-fotos`:** una tarjeta por modelo con su número de colores, píldoras de tipo y marca con contador, y búsqueda por modelo, marca o color. Si lo que coincide es un color, la tarjeta enseña ese. Al abrir un modelo, la foto grande se queda a la vista mientras se recorren sus colores. `Editar` y `Eliminar` van en `⋯`.
+* **`Color` opcional** en `Agregar foto` y `Subir varias`. En `Subir varias` se agregó también `Modelo`: si se escribe, el nombre de cada archivo se toma como color.
+* **Pedidos (`Nuevo pedido`, `Agregar producto` y `Editar`):** `Ver modelos` / `Cambiar modelo` llena marca, modelo y foto. El campo `Modelo` queda siempre visible para escribirlo a mano y sustituye a la lista desplegable. Con fotos por color salen solo los colores reales y `Otro color…`; sin ellas, la paleta de 24. La foto sigue al primer color; la tomada a mano no se toca.
+* **Pedidos de antes:** un color como `NEGRO` se conserva, con la nota de que no está en las fotos del modelo.
+* **Miniaturas:** las que aparecen juntas piden su URL en una sola consulta, en toda la app. Abrir un modelo de 92 colores ya no hace 92 consultas.
+* **348 fotos de Basic Cap en `taller-pruebas`:** 12 modelos, de 8 a 47 KB cada una (7.7 MB en total). Se reemplazaron las 12 anteriores y se borraron sus archivos: 348 archivos, 0 huérfanos, y las listas de colores son idénticas a las carpetas.
+* **Verificado:** build sin errores; `034` con 37 comprobaciones en transacción revertida, antes y después de aplicarla, con Taller leyendo 0 filas de las 9 tablas privadas; Chromium a 360 y 1280 px con Administrador, Tienda y Taller, 336 comprobaciones nuevas y 176 de la suite de nombres, sin fallas.
+* **Con datos simulados:** en Chromium se usaron las 348 filas y fotos reales, pero la sesión y los guardados fueron simulados. Falta probar en la app con una cuenta real y en celular.
+* **Por validar:** en un pedido ya guardado, cambiar solo el color no cambia la foto, y cambiar el modelo pone la portada del nuevo, no la del color elegido. La foto puede quedar de un color distinto al pedido.

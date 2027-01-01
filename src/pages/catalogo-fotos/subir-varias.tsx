@@ -21,23 +21,40 @@ import { ACEPTA, subirFotoCatalogo, validarArchivo } from '@/lib/archivos'
 import { mensajeError } from '@/lib/errores'
 import { TIPOS_PRODUCTO } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
-import { plural, sinAcentos } from '@/lib/texto'
+import { enMayusculas, plural, sinAcentos } from '@/lib/texto'
 
-type FotoLote = { id: string; archivo: File; error?: string }
+/** El mismo tope que el color de un pedido. */
+const MAX_COLOR = 40
 
-/** "kamel_5003-negra.jpg" con la marca "KAMEL" → modelo "5003 negra", nombre "KAMEL 5003 negra". */
-function datosDeArchivo(archivo: File, escrita: string): { nombre: string; marca: string | null; modelo: string | null } {
+/** `color: null`: el que diga el archivo. */
+type FotoLote = { id: string; archivo: File; color: string | null; error?: string }
+
+type Datos = { nombre: string; marca: string | null; modelo: string | null; color: string | null }
+
+/**
+ * "kamel_5003-negra.jpg" con la marca "KAMEL" → modelo "5003 negra", nombre "KAMEL 5003 negra".
+ * Con el modelo ya escrito, lo que dice el archivo es el color: "01_BLACK.jpg" → "01 BLACK".
+ */
+function datosDeArchivo({ archivo, color }: FotoLote, marcaEscrita: string, modeloEscrito: string): Datos {
   const limpio = archivo.name
     .normalize('NFC')
     .replace(/\.[^.]+$/, '')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const marca = escrita.trim()
+  const marca = marcaEscrita.trim()
+  const modeloComun = modeloEscrito.trim()
   // Si el archivo ya empieza con la marca, no se repite.
   const yaLaTrae = marca !== '' && `${sinAcentos(limpio)} `.startsWith(`${sinAcentos(marca)} `)
-  const modelo = (yaLaTrae ? limpio.slice(marca.length) : limpio).trim().slice(0, 60).trim()
-  return { nombre: [marca, modelo].filter(Boolean).join(' ') || 'Foto sin nombre', marca: marca || null, modelo: modelo || null }
+  const propio = (yaLaTrae ? limpio.slice(marca.length) : limpio).trim()
+  const modelo = modeloComun || propio.slice(0, 60).trim()
+  const colorFinal = enMayusculas(color ?? (modeloComun ? propio : '')).slice(0, MAX_COLOR).trim()
+  return {
+    nombre: [marca, modelo, colorFinal].filter(Boolean).join(' ') || 'Foto sin nombre',
+    marca: marca || null,
+    modelo: modelo || null,
+    color: colorFinal || null,
+  }
 }
 
 /** Una carpeta completa de una vez. El nombre sale de cada archivo y se puede editar después. */
@@ -47,6 +64,7 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
   const campo = useRef<HTMLInputElement>(null)
   const [tipo, setTipo] = useState<string>('Gorra')
   const [prefijo, setPrefijo] = useState('')
+  const [modelo, setModelo] = useState('')
   const [fotos, setFotos] = useState<FotoLote[]>([])
   const [rechazadas, setRechazadas] = useState<string[]>([])
   const [van, setVan] = useState(0)
@@ -58,7 +76,7 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
       // Al elegir toda la carpeta pueden venir otros archivos: se dice cuáles se omiten.
       if (validarArchivo(archivo, yo.rol, 'foto')) malas.push(archivo.name)
       else if (![...fotos, ...buenas].some((f) => f.archivo.name === archivo.name && f.archivo.size === archivo.size)) {
-        buenas.push({ id: crypto.randomUUID(), archivo })
+        buenas.push({ id: crypto.randomUUID(), archivo, color: null })
       }
     }
     setRechazadas(malas)
@@ -77,7 +95,7 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
             .from('catalogo_fotos')
             .insert({
               id: foto.id,
-              ...datosDeArchivo(foto.archivo, prefijo),
+              ...datosDeArchivo(foto, prefijo, modelo),
               tipo_producto: tipo,
               foto_path: ruta,
               subido_por: yo.id,
@@ -108,7 +126,9 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
       <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Subir varias fotos</DialogTitle>
-          <DialogDescription>El nombre de cada archivo se usa como modelo, por ejemplo “5003.jpg”. Después puedes corregirlo.</DialogDescription>
+          <DialogDescription>{modelo.trim()
+              ? 'El nombre de cada archivo se usa como color, por ejemplo “01_BLACK.jpg”. Puedes corregirlo en la lista.'
+              : 'El nombre de cada archivo se usa como modelo, por ejemplo “5003.jpg”. Si todas son de un mismo modelo, escríbelo abajo.'}</DialogDescription>
         </DialogHeader>
         <form
           className="min-w-0 space-y-4"
@@ -140,6 +160,19 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
                     className="h-11"
                     value={prefijo}
                     onChange={(e) => setPrefijo(e.target.value)}
+                  />
+                )}
+              </Campo>
+              <Campo etiqueta="Modelo (opcional)" ayuda="Solo si todas son del mismo.">
+                {(a) => (
+                  <Input
+                    {...a}
+                    autoComplete="off"
+                    maxLength={60}
+                    placeholder="Ej. 5003"
+                    className="h-11"
+                    value={modelo}
+                    onChange={(e) => setModelo(e.target.value)}
                   />
                 )}
               </Campo>
@@ -181,24 +214,38 @@ export function SubirVarias({ onCerrar }: { onCerrar: () => void }) {
           ) : (
             fotos.length > 0 && (
               <ul aria-label="Fotos elegidas" className="max-h-72 divide-y overflow-y-auto rounded-md border">
-                {fotos.map((f) => (
-                  <li key={f.id} className="flex items-center gap-3 p-2">
-                    <FotoLocal foto={f.archivo} className="size-12 shrink-0" />
-                    <span className="min-w-0 flex-1 text-sm break-words">
-                      {datosDeArchivo(f.archivo, prefijo).nombre}
-                      {f.error && <span className="block text-red-700">{f.error}</span>}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="size-11"
-                      aria-label={`Quitar ${f.archivo.name}`}
-                      onClick={() => setFotos(fotos.filter((x) => x.id !== f.id))}
-                    >
-                      <X aria-hidden />
-                    </Button>
-                  </li>
-                ))}
+                {fotos.map((f) => {
+                  const datos = datosDeArchivo(f, prefijo, modelo)
+                  return (
+                    <li key={f.id} className="flex items-center gap-3 p-2">
+                      <FotoLocal foto={f.archivo} className="size-12 shrink-0" />
+                      <div className="min-w-0 flex-1 space-y-1 text-sm break-words sm:flex sm:items-center sm:gap-3 sm:space-y-0">
+                        <span className="block min-w-0 sm:flex-1">
+                          {datos.nombre}
+                          {f.error && <span className="block text-red-700">{f.error}</span>}
+                        </span>
+                        <Input
+                          aria-label={`Color de ${f.archivo.name} (opcional)`}
+                          placeholder="Color (opcional)"
+                          autoComplete="off"
+                          maxLength={MAX_COLOR}
+                          className="h-11 uppercase placeholder:normal-case sm:w-48"
+                          value={f.color ?? datos.color ?? ''}
+                          onChange={(e) => setFotos(fotos.map((x) => (x.id === f.id ? { ...x, color: e.target.value } : x)))}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="size-11"
+                        aria-label={`Quitar ${f.archivo.name}`}
+                        onClick={() => setFotos(fotos.filter((x) => x.id !== f.id))}
+                      >
+                        <X aria-hidden />
+                      </Button>
+                    </li>
+                  )
+                })}
               </ul>
             )
           )}

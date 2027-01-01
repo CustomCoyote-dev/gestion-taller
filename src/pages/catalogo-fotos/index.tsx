@@ -1,30 +1,29 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BookImage, ImagePlus, Images, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { BookImage, Ellipsis, ImagePlus, Images, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { BarraFiltros } from '@/components/barra-filtros'
+import { TarjetasModelo, useFiltrosCatalogo } from '@/components/catalogo-visual'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
-import { Miniatura } from '@/components/miniatura'
-import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCatalogoFotos } from '@/hooks/use-catalogo-fotos'
+import { agruparPorModelo } from '@/lib/catalogo'
 import { mensajeError } from '@/lib/errores'
-import { marcaModelo } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
-import { sinAcentos } from '@/lib/texto'
 import { FormularioFoto } from '@/pages/catalogo-fotos/formulario-foto'
 import { SubirVarias } from '@/pages/catalogo-fotos/subir-varias'
+import { VistaModelo } from '@/pages/catalogo-fotos/vista-modelo'
 import type { FotoCatalogo } from '@/types/database'
 
 export default function PaginaCatalogoFotos() {
   const esAdmin = usePerfil().rol === 'admin'
   const queryClient = useQueryClient()
   const catalogo = useCatalogoFotos()
-  const [busqueda, setBusqueda] = useState('')
+  const [viendo, setViendo] = useState<{ clave: string; foto: string } | null>(null)
   const [formulario, setFormulario] = useState<'nueva' | FotoCatalogo | null>(null)
   const [enLote, setEnLote] = useState(false)
   const [porEliminar, setPorEliminar] = useState<FotoCatalogo | null>(null)
@@ -47,9 +46,36 @@ export default function PaginaCatalogoFotos() {
     onError: (error) => toast.error(mensajeError(error)),
   })
 
-  const buscado = sinAcentos(busqueda.trim())
-  const visibles = (catalogo.data ?? []).filter((f) => sinAcentos(`${f.nombre} ${f.tipo_producto} ${marcaModelo(f)}`).includes(buscado))
-  const { mostrados, boton: botonMas } = useMostrarMas(visibles)
+  const modelos = agruparPorModelo(catalogo.data ?? [])
+  const filtros = useFiltrosCatalogo(modelos)
+  const abierto = viendo && modelos.find((m) => m.clave === viendo.clave)
+
+  const menu = (f: FotoCatalogo) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="size-11 shrink-0" aria-label={`Acciones de ${f.nombre}`}>
+          <Ellipsis className="size-5" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem className="min-h-12 text-base" onSelect={() => setFormulario(f)}>
+          <Pencil aria-hidden />
+          Editar foto
+        </DropdownMenuItem>
+        {esAdmin && (
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-12 text-base"
+            disabled={eliminar.isPending && eliminar.variables.id === f.id}
+            onSelect={() => setPorEliminar(f)}
+          >
+            <Trash2 aria-hidden />
+            Eliminar foto
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 
   const botones = (
     <>
@@ -78,59 +104,21 @@ export default function PaginaCatalogoFotos() {
         Guarda aquí tus productos para reutilizar su foto en los pedidos.
       </PantallaMensaje>
     )
-  } else if (visibles.length === 0) {
-    lista = (
-      <PantallaMensaje
-        icono={SearchX}
-        titulo="Ninguna foto coincide"
-        acciones={
-          <Button variant="outline" className="h-12 px-6" onClick={() => setBusqueda('')}>
-            Quitar búsqueda
-          </Button>
-        }
-      />
-    )
   } else {
     lista = (
       <>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {mostrados.map((f) => (
-            <li key={f.id} className="min-w-0">
-              <Card className="h-full gap-3 p-3">
-                <Miniatura ruta={f.foto_path} alt={`Foto de ${f.nombre}`} className="aspect-square w-full" />
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-medium break-words">{f.nombre}</h2>
-                  <p className="text-sm break-words text-muted-foreground">
-                    {[f.tipo_producto, marcaModelo(f)].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="h-11 min-w-0 flex-1"
-                    aria-label={`Editar ${f.nombre}`}
-                    onClick={() => setFormulario(f)}
-                  >
-                    <Pencil aria-hidden />
-                    Editar
-                  </Button>
-                  {esAdmin && (
-                    <Button
-                      variant="ghost"
-                      className="size-11 text-destructive"
-                      aria-label={`Eliminar ${f.nombre}`}
-                      disabled={eliminar.isPending && eliminar.variables.id === f.id}
-                      onClick={() => setPorEliminar(f)}
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
-        {botonMas}
+        <div className="space-y-2">
+          {filtros.tipos}
+          {filtros.marcas}
+        </div>
+        <TarjetasModelo
+          encontrados={filtros.encontrados}
+          className="xl:grid-cols-4"
+          onElegir={(m, foto) => setViendo({ clave: m.clave, foto: foto.id })}
+          onLimpiar={filtros.limpiar}
+          // Con varias fotos, se abre el modelo y el menú es de la que se está viendo.
+          menu={(m) => m.fotos.length === 1 && menu(m.portada)}
+        />
       </>
     )
   }
@@ -138,8 +126,9 @@ export default function PaginaCatalogoFotos() {
   return (
     <div className="space-y-3">
       <EncabezadoPagina titulo="Catálogo" accion={botones} />
-      <BarraFiltros textoBusqueda="Nombre o producto" busqueda={busqueda} onBusqueda={setBusqueda} />
+      <BarraFiltros textoBusqueda="Modelo, marca o color" busqueda={filtros.busqueda} onBusqueda={filtros.setBusqueda} />
       {lista}
+      {abierto && <VistaModelo key={abierto.clave} modelo={abierto} inicial={viendo.foto} menu={menu} onCerrar={() => setViendo(null)} />}
       {formulario && (
         <FormularioFoto foto={formulario === 'nueva' ? null : formulario} onCerrar={() => setFormulario(null)} />
       )}

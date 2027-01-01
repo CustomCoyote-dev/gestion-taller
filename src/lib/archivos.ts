@@ -222,3 +222,37 @@ export async function crearUrlFirmada(
   if (error) throw error
   return data.signedUrl
 }
+
+const POR_LOTE = 100
+type EnEspera = { ruta: string; resolver: (url: string) => void; rechazar: (error: unknown) => void }
+let enEspera: EnEspera[] = []
+
+/** Las miniaturas que aparecen juntas piden su URL en una sola consulta: un modelo puede tener 92 colores. */
+export function crearUrlMiniatura(ruta: string): Promise<string> {
+  return new Promise((resolver, rechazar) => {
+    enEspera.push({ ruta, resolver, rechazar })
+    if (enEspera.length > 1) return
+    setTimeout(() => {
+      const todas = enEspera
+      enEspera = []
+      for (let i = 0; i < todas.length; i += POR_LOTE) void firmarLote(todas.slice(i, i + POR_LOTE))
+    }, 0)
+  })
+}
+
+async function firmarLote(lote: EnEspera[]) {
+  try {
+    const { data, error } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrls([...new Set(lote.map((x) => x.ruta))], VIGENCIA_URL_SEGUNDOS)
+    if (error) throw error
+    const urls = new Map(data.map((d) => [d.path, d.signedUrl]))
+    for (const { ruta, resolver, rechazar } of lote) {
+      const url = urls.get(ruta)
+      if (url) resolver(url)
+      else rechazar(new ErrorUsuario('No se pudo cargar la imagen'))
+    }
+  } catch (error) {
+    for (const x of lote) x.rechazar(error)
+  }
+}
