@@ -40,9 +40,10 @@ export type PedidoResumen = Pedido & {
   pedidos_financiero: Pick<PedidoFinanciero, 'total' | 'saldo_pendiente' | 'anticipo_requerido' | 'anticipo_pagado'> | null
 }
 
-export function usePedidos() {
+export function usePedidos(activa = true) {
   return useQuery({
     queryKey: ['pedidos'],
+    enabled: activa,
     // Suele quedarse abierta en el taller y en el mostrador.
     refetchInterval: 60_000,
     queryFn: ({ signal }) =>
@@ -69,7 +70,7 @@ export function usePedidos() {
 
 type VersionArchivos = Pick<
   VersionDiseno,
-  'id' | 'numero_version' | 'archivo_produccion_path' | 'archivo_produccion_nombre' | 'vista_previa_path'
+  'id' | 'numero_version' | 'archivo_produccion_path' | 'archivo_produccion_nombre' | 'vista_previa_path' | 'estado_ponchador'
 >
 
 export type UbicacionDetalle = UbicacionPartida & {
@@ -104,7 +105,7 @@ export type PedidoDetalle = Pedido & {
   participantes_pedido: Participante[]
 }
 
-const ARCHIVOS = 'id, numero_version, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path' as const
+const ARCHIVOS = 'id, numero_version, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path, estado_ponchador' as const
 
 export function usePedido(id: string) {
   return useQuery({

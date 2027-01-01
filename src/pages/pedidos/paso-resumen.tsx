@@ -1,11 +1,11 @@
 import { Campo } from '@/components/campo'
+import { CampoFechaCarga } from '@/components/campo-fecha-carga'
 import { CampoNumero } from '@/components/campo-numero'
 import { CamposOpcionales } from '@/components/campos-opcionales'
 import { Casilla } from '@/components/casilla'
 import { SemaforoDual } from '@/components/insignias-pedido'
 import { NombreCliente } from '@/components/nombre-cliente'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { ZonaError } from '@/components/zona-error'
@@ -20,7 +20,6 @@ import {
   estadoArteDe,
   estadoPiezasDe,
   esUrgente,
-  hoy,
   marcaDe,
   marcaModelo,
   puedeCobrar,
@@ -130,18 +129,11 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
         <h2 className="font-semibold">Entrega y fecha</h2>
         {faltas.length === 0 ? (
           <ZonaError campo={CAMPO.fecha}>
-            <Campo etiqueta="Fecha de entrega" ayuda="Con la fecha, el pedido pasa al taller. Sin ella queda “Por completar”.">
-              {(a) => (
-                <Input
-                  {...a}
-                  type="date"
-                  min={hoy()}
-                  className="h-11 sm:max-w-xs"
-                  value={b.fechaCompromiso}
-                  onChange={(e) => cambiar({ fechaCompromiso: e.target.value })}
-                />
-              )}
-            </Campo>
+            <CampoFechaCarga
+              ayuda="Con la fecha, el pedido pasa al taller. Sin ella, el taller la fija y te avisa."
+              valor={b.fechaCompromiso}
+              onCambiar={(fechaCompromiso) => cambiar({ fechaCompromiso })}
+            />
           </ZonaError>
         ) : (
           <p className="text-sm text-muted-foreground">La fecha de entrega se pone cuando el pedido esté completo.</p>

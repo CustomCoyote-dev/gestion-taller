@@ -59,7 +59,8 @@ export const ETIQUETA_PONCHADOR: Record<EstadoPonchador, string> = {
   no_aplica: 'No aplica',
   por_enviar: 'Por enviar',
   enviado: 'Enviado',
-  recibido_por_revisar: 'Recibido, por revisar',
+  recibido_por_revisar: 'Falta probar',
+  esperando_cliente: 'Esperando al cliente',
   aprobado: 'Aprobado',
 }
 

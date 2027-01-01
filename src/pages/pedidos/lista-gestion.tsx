@@ -2,6 +2,7 @@ import { CalendarDays, ChevronRight, ClipboardList, Columns3, History, Plus, Sea
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BarraFiltros } from '@/components/barra-filtros'
+import { EsperandoFecha } from '@/components/esperando-fecha'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -78,7 +79,7 @@ export function PedidosGestion() {
   const permitidos: readonly Ver[] = [
     ...pestanas,
     'historial',
-    ...(rol === 'tienda' ? [] : (['calendario'] as const)),
+    'calendario',
     ...(vista === 'taller' ? (['atencion'] as const) : []),
     ...(rol === 'encargado_taller' ? (['cotizaciones', 'completar'] as const) : []),
   ]
@@ -256,15 +257,14 @@ export function PedidosGestion() {
           Volver al tablero
         </Button>
       )}
+      {rol !== 'tienda' && <EsperandoFecha franja={vista === 'taller' && pestanas.includes(ver)} />}
       <BarraFiltros
         textoBusqueda="Folio o cliente"
         busqueda={busqueda}
         onBusqueda={setBusqueda}
         accion={
           <>
-            {rol !== 'tienda' && (
-              <BotonVer icono={CalendarDays} texto="Calendario" activo={ver === 'calendario'} onClick={() => alternar('calendario')} />
-            )}
+            <BotonVer icono={CalendarDays} texto="Calendario" activo={ver === 'calendario'} onClick={() => alternar('calendario')} />
             <BotonVer icono={History} texto="Historial" activo={ver === 'historial'} onClick={() => alternar('historial')} />
           </>
         }

@@ -27,6 +27,7 @@ import {
   type PartidaBorrador,
   type UbicacionBorrador,
 } from '@/lib/pedidos'
+import { faseArchivo } from '@/lib/ponchado'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import {
   BotonAgregarUbicacion,
@@ -99,7 +100,8 @@ function EstadoDiseno({ partida: p, disenos }: { partida: PartidaBorrador; disen
     ...new Set(
       conDiseno.map((u): FaltaDiseno => {
         if (!u.disenoId) return u.porEnviar ? 'logo' : 'elegir'
-        return versionVigente(disenos, u.disenoId)?.archivo_produccion_path ? 'nada' : 'archivo'
+        const fase = faseArchivo(versionVigente(disenos, u.disenoId))
+        return fase === 'listo' ? 'nada' : fase === 'sin_archivo' ? 'archivo' : 'prueba'
       }),
     ),
   ]
@@ -114,8 +116,8 @@ function EstadoDiseno({ partida: p, disenos }: { partida: PartidaBorrador; disen
       {pendientes.length > 0 && (
         <p className="text-sm text-muted-foreground">
           Puedes seguir.{' '}
-          {pendientes.every((f) => f === 'archivo')
-            ? 'Al subir su archivo a la bóveda, queda listo solo.'
+          {pendientes.every((f) => f === 'archivo' || f === 'prueba')
+            ? 'Cuando su archivo esté listo en la bóveda, el pedido se actualiza solo.'
             : 'El diseño se puede agregar después desde el pedido.'}
         </p>
       )}

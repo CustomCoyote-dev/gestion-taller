@@ -15,6 +15,7 @@ type VersionResumen = Pick<
   | 'archivo_produccion_path'
   | 'archivo_produccion_nombre'
   | 'vista_previa_path'
+  | 'estado_ponchador'
   | 'ancho_valor'
   | 'alto_valor'
 >
@@ -27,7 +28,7 @@ export type DisenoConDetalle = DisenoBoveda & {
 export type VersionConAutor = VersionDiseno & { perfiles_usuarios: { nombre_completo: string } | null }
 
 const VERSIONES =
-  'versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path, ancho_valor, alto_valor)' as const
+  'versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, es_vigente, archivo_produccion_path, archivo_produccion_nombre, vista_previa_path, estado_ponchador, ancho_valor, alto_valor)' as const
 const DETALLE = `*, clientes!inner(id, nombre_contacto, nombre_empresa, es_taller), ${VERSIONES}` as const
 
 /**
@@ -152,6 +153,32 @@ export function useMarcarVigente() {
       return refrescar()
     },
     onError: (error) => toast.error(mensajeError(error)),
+  })
+}
+
+/** Taller aprueba lo que probó; Tienda, lo que se le preguntó al cliente. La base revisa a quién le toca. */
+export function useAprobarPrueba() {
+  const refrescar = useRefrescarBoveda()
+  return useMutation({
+    mutationFn: async (versionId: string) => {
+      const { error } = await supabase.rpc('aprobar_prueba_ponchado', { p_version_id: versionId })
+      if (error) throw error
+    },
+    onSuccess: () => toast.success('Prueba aprobada. El diseño quedó listo'),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: refrescar,
+  })
+}
+
+export function usePedirAprobacion() {
+  const refrescar = useRefrescarBoveda()
+  return useMutation({
+    mutationFn: async ({ versionId, nota }: { versionId: string; nota: string }) => {
+      const { error } = await supabase.rpc('pedir_aprobacion_prueba', { p_version_id: versionId, p_nota: nota })
+      if (error) throw error
+    },
+    onSuccess: () => toast.success('Se avisó a tienda para que el cliente apruebe'),
+    onSettled: refrescar,
   })
 }
 

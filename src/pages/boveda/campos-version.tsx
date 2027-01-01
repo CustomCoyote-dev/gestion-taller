@@ -3,6 +3,7 @@ import { Campo } from '@/components/campo'
 import { CampoArchivo } from '@/components/campo-archivo'
 import { CamposMedidas } from '@/components/campos-medidas'
 import { Casilla } from '@/components/casilla'
+import { Riel } from '@/components/riel'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
@@ -13,6 +14,7 @@ import { extensionDe, subirProduccion, subirVistaPrevia } from '@/lib/archivos'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_PONCHADOR } from '@/lib/etiquetas'
 import { leerBordado, type DatosBordado } from '@/lib/leer-bordado'
+import { PRUEBA } from '@/lib/ponchado'
 import { supabase } from '@/lib/supabase'
 import { enMayusculas, plural, textoONulo } from '@/lib/texto'
 import { aSecuencia, EditorHilos, hilosDelArchivo, problemaHilos, sinHilosDelArchivo, type FilaHilo } from '@/pages/boveda/editor-hilos'
@@ -67,7 +69,9 @@ export function CamposVersion({
   const [alto, setAlto] = useState('')
   const [unidad, setUnidad] = useState<UnidadMedida>('mm')
   const [hilos, setHilos] = useState<FilaHilo[]>([])
+  /** Solo mientras no hay archivo: lo está haciendo el ponchador. */
   const [ponchador, setPonchador] = useState<EstadoPonchador>('no_aplica')
+  const [faltaProbar, setFaltaProbar] = useState(false)
   const [vectorValidado, setVectorValidado] = useState(false)
   const [parametros, setParametros] = useState<Record<string, string>>({})
   const [notas, setNotas] = useState('')
@@ -80,7 +84,7 @@ export function CamposVersion({
   const proporcion = useProporcionArchivo(vistaPrevia) ?? proporcionDiseno
 
   // Mientras el ponchador trabaja todavía no existe el archivo de producción.
-  const esperaPonchador = esBordado && (ponchador === 'por_enviar' || ponchador === 'enviado')
+  const esperaPonchador = esBordado && !produccion && (ponchador === 'por_enviar' || ponchador === 'enviado')
 
   useImperativeHandle(ref, () => ({ revisar, guardar }))
 
@@ -108,8 +112,7 @@ export function CamposVersion({
           alto_valor: numeroONulo(alto),
           unidad_medida: ancho || alto ? unidad : null,
           secuencia_hilos: aSecuencia(hilos),
-          estado_ponchador: ponchador,
-          fecha_envio_ponchador: ponchador === 'enviado' ? new Date().toISOString() : null,
+          fecha_envio_ponchador: esperaPonchador && ponchador === 'enviado' ? new Date().toISOString() : null,
         }
       : {
           vector_validado: vectorValidado,
@@ -129,6 +132,7 @@ export function CamposVersion({
         notas_tecnicas: textoONulo(notas),
         subido_por: yo.id,
         ...especificos,
+        estado_ponchador: produccion ? (faltaProbar ? 'recibido_por_revisar' : 'aprobado') : ponchador,
       })
       .select('id')
       .single()
@@ -191,6 +195,26 @@ export function CamposVersion({
         onElegir={(archivo) => void elegirProduccion(archivo)}
       />
       {lectura && <AvisoLectura lectura={lectura} />}
+      {produccion && (
+        <div className="space-y-2">
+          <Riel
+            etiqueta="¿Ya se puede usar?"
+            opciones={[
+              { valor: 'listo', texto: PRUEBA[servicio].listo },
+              { valor: 'probar', texto: PRUEBA[servicio].falta },
+            ]}
+            elegida={faltaProbar ? 'probar' : 'listo'}
+            onElegir={(valor) => setFaltaProbar(valor === 'probar')}
+          />
+          {faltaProbar && (
+            <p className="text-sm text-muted-foreground">
+              {vigente
+                ? 'Queda en “Por probar”. Los pedidos que lo usen esperan hasta que se apruebe la prueba.'
+                : 'Solo aparece en “Por probar” si es la versión vigente.'}
+            </p>
+          )}
+        </div>
+      )}
       <CampoArchivo
         uso="vista_previa"
         etiqueta="Vista previa (opcional)"
@@ -231,7 +255,7 @@ export function CamposVersion({
           />
           <EditorHilos filas={hilos} onCambiar={setHilos} />
           {/* Taller sube el archivo ya hecho; el trato con el ponchador es de administración. */}
-          {yo.rol !== 'operario' && !primera && (
+          {yo.rol !== 'operario' && !primera && !produccion && (
             <Campo
               etiqueta="Estado con el ponchador"
               ayuda={esperaPonchador ? 'Puedes guardar sin archivo de producción mientras el ponchador lo entrega.' : undefined}
@@ -243,9 +267,9 @@ export function CamposVersion({
                   value={ponchador}
                   onChange={(e) => setPonchador(e.target.value as EstadoPonchador)}
                 >
-                  {Object.entries(ETIQUETA_PONCHADOR).map(([valor, texto]) => (
+                  {(['no_aplica', 'por_enviar', 'enviado'] as const).map((valor) => (
                     <NativeSelectOption key={valor} value={valor}>
-                      {texto}
+                      {ETIQUETA_PONCHADOR[valor]}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>

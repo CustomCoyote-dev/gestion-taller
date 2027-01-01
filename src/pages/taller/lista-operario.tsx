@@ -1,6 +1,7 @@
 import { CircleCheckBig, ClipboardList, Scissors, SearchX, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BarraFiltros } from '@/components/barra-filtros'
+import { EsperandoFecha } from '@/components/esperando-fecha'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
@@ -81,6 +82,7 @@ export function PedidosOperario() {
   return (
     <div className="space-y-3">
       <EncabezadoPagina titulo="Pedidos" />
+      <EsperandoFecha />
       {!ancha && (
         <Pestanas
           etiqueta="Qué pedidos ver"

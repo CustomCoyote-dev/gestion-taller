@@ -2,6 +2,7 @@ import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { entregaNueva, problemaEntrega, type EntregaBorrador } from '@/lib/entrega'
 import { esperadosDe, filasUsadas, filaSiguiente, gruposDe, problemaNombres, seguirColor, type NombresBorrador } from '@/lib/nombres'
 import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
+import { archivoListo, faseArchivo, type FaseArchivo } from '@/lib/ponchado'
 import { TALLAS, UNITALLA, type Talla } from '@/lib/tallas'
 import { enMayusculas } from '@/lib/texto'
 import type {
@@ -19,6 +20,7 @@ import type {
   PartidaPedido,
   TipoUbicacion,
   UnidadMedida,
+  VersionDiseno,
 } from '@/types/database'
 
 export const TIPOS_PRODUCTO = [
@@ -576,10 +578,19 @@ export function versionVigente(disenos: DisenoConDetalle[], disenoId: string) {
   return disenos.find((d) => d.id === disenoId)?.versiones_diseno.find((v) => v.es_vigente)
 }
 
+const NOTA_FASE: Record<FaseArchivo, string> = {
+  sin_archivo: ' (sin archivo de producción)',
+  por_probar: ' (falta probarla)',
+  esperando_cliente: ' (falta que el cliente la apruebe)',
+  listo: '',
+}
+
 /** Qué se va a producir con el diseño elegido. */
-export function textoVigente(vigente: { numero_version: number; archivo_produccion_path: string | null } | undefined): string {
+export function textoVigente(
+  vigente: Pick<VersionDiseno, 'numero_version' | 'archivo_produccion_path' | 'estado_ponchador'> | undefined,
+): string {
   return vigente
-    ? `Versión vigente: v${vigente.numero_version}${vigente.archivo_produccion_path ? '' : ' (sin archivo de producción)'}`
+    ? `Versión vigente: v${vigente.numero_version}${NOTA_FASE[faseArchivo(vigente)]}`
     : 'Este diseño aún no tiene versión vigente. Cuando el taller la suba, aparecerá en el pedido.'
 }
 
@@ -588,7 +599,7 @@ export function estadoArteDe(p: PartidaBorrador, disenos: DisenoConDetalle[]): E
   // Los nombres y las etiquetas no llevan archivo.
   const conDiseno = p.ubicaciones.filter((u) => u.tipo === 'diseno')
   if (conDiseno.some((u) => !u.disenoId)) return 'pendiente'
-  return conDiseno.every((u) => versionVigente(disenos, u.disenoId)?.archivo_produccion_path) ? 'listo' : 'por_revisar'
+  return conDiseno.every((u) => archivoListo(versionVigente(disenos, u.disenoId))) ? 'listo' : 'por_revisar'
 }
 
 // --- Fechas -------------------------------------------------------------------------

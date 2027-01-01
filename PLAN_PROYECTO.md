@@ -60,9 +60,10 @@
 - [x] **Bloque 4 (`2W`):** ponchado al crear el diseño (también Taller), filtro, orden y tags en MAYÚSCULAS con aviso al administrador (`f35f655`, `032`); chips en `Pendiente por…` y sonido opcional en avisos — **APROBADO**
 - [x] **Pulido UX — Bloque A (`bec9118`) + Eliminar cancelados sin abonos (`ad9c897`, `033`):** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario (`En curso`), rojo solo para lo grave y borrado lógico seguro por Tienda en pedidos cancelados sin pagos — **APROBADO**
 - [x] **Pulido UX — Bloque B (`60dca42`, 100% frontend):** ficha en 3 pestañas, `Ya llegaron todas`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC, `Duplicar` producto y franja/enlace del Laboratorio — **APROBADO**
-- [x] **Ajuste: lista de nombres pendiente (100% frontend; pendiente de revisión):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar`
-- [x] **Catálogo visual por modelo y colores reales (`034`, `035`; pendiente de revisión):** 1 tarjeta por modelo, colores reales con foto en los pedidos y 348 fotos de Basic Cap en `taller-pruebas`
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`035`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Ajuste: lista de nombres pendiente (`731a276`, 100% frontend):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar` — **APROBADO**
+- [x] **Catálogo visual por modelo y colores reales (`7b7084a` / `034` y `3750a58` / `035`):** 1 tarjeta por modelo, colores reales con foto en pedidos, foto que sigue al primer color al editar, miniaturas por lotes y 348 fotos de Basic Cap en `taller-pruebas` — **APROBADO**
+- [x] **Fechas de entrega y pruebas de ponchado (`036`; pendiente de revisión):** `Calendario` con piezas para Tienda, carga del taller al elegir fecha, `Esperando fecha` en Taller y `Ponchados pendientes` con prueba y aprobación del cliente
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`036`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -664,3 +665,30 @@
 * **Migración `035_foto_sigue_al_color.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`): al editar el color o el modelo de un producto guardado, su foto es la de su primer color; si el modelo no la tiene, su portada. Cambiar cantidades u otros colores no la mueve.
 * **No se tocan** las fotos propias ni, mientras no cambie el modelo, una del catálogo elegida a mano que sea de otro modelo. Los pedidos ya guardados no cambian hasta que se editen.
 * **Verificado:** 48 comprobaciones en transacción revertida, antes y después de aplicarla, con un guardado completo por `editar_producto` sobre las fotos reales y Taller leyendo 0 filas de las 9 tablas privadas. Pedidos y productos quedaron idénticos. Build sin errores; sin cambios de pantallas.
+
+### Revisión de Catálogo visual por modelo y colores reales (`7b7084a` / `034` y `3750a58` / `035`) — APROBADOS (sin correcciones bloqueantes)
+
+* **Migración `034_color_en_catalogo.sql` (`7b7084a`):** Aprobado. Columna opcional `color` con `CHECK`, portada determinística en `foto_de_catalogo()` usando `COLLATE "C"` idéntico a `portadaDe()` en `src/lib/catalogo.ts`.
+* **Migración `035_foto_sigue_al_color.sql` (`3750a58`):** Aprobado. `foto_de_producto()` correctamente revocada para `PUBLIC, anon, authenticated` (`REVOKE EXECUTE`); lógica de `seguir_foto_catalogo()` verificada en cambios simultáneos de marca, modelo y color, respetando siempre fotos propias y fotos elegidas a mano de otro modelo cuando no cambia el modelo. Paridad 100% confirmada con `fotoDeCatalogo()` en `src/lib/catalogo.ts`.
+* **Pantallas y rendimiento (`archivos.ts`, `selector-color.tsx`, `catalogo.ts`):** `crearUrlMiniatura()` agrupa en lotes de 100 con deduplicación (1 consulta para 92 colores) y manejo individual de errores; `ColoresReales` conserva y avisa colores anteriores fuera de las fotos del modelo sin perder datos.
+* **Los 4 agregados fuera del encargo quedan APROBADOS y se conservan** (campo `Modelo` escribible a mano, `Modelo` opcional en `Subir varias`, `crearUrlMiniatura` por lotes y conservación con aviso de colores previos).
+* **Lanzamiento listo:** [GUIA_PASE_A_CLOUDFLARE.md](file:///home/nelso/grstionCML/GUIA_PASE_A_CLOUDFLARE.md) verificada y lista para ejecutarse con migraciones **`001`–`035`** y las **348 fotos `Frontal` WebP de Basic Cap**.
+
+### Entrega de Fechas de entrega y pruebas de ponchado (Claude, 2027-01-01) — PENDIENTE DE REVISIÓN
+
+* **Migración `036_fechas_y_pruebas_ponchado.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`). `pedido_en_taller` y `exigir_pedido_en_taller` no cambian: sin fecha nadie puede empezar.
+* **Calendario para Tienda:** cada día muestra sus piezas y, con más de un pedido, `×2`, `×3`. Al tocarlo: `2 pedidos · 60 piezas`.
+* **Carga al elegir fecha:** en `Nuevo pedido`, `Aprobar`, la ficha y Taller, debajo de `Fecha de entrega` salen los próximos 8 días con sus piezas o `libre`. Tocar un día lo elige. Usa los pedidos ya cargados.
+* **`Esperando fecha (N)`** arriba del tablero o la lista de Taller (y en `Ver como Taller`). `pedidos_esperando_fecha()` entrega solo `id`, folio, prioridad y productos; a Tienda le devuelve 0 filas. `fijar_fecha_taller()` rechaza fecha vacía o pasada, pedido incompleto o que ya tenga fecha; lo anota en la bitácora y avisa a Tienda y Administrador.
+* **Aviso `esperando_fecha`:** una sola vez por pedido, a Taller y Administrador, sin cliente ni precios. Se decide al final de la transacción: aprobar con fecha en un solo paso no avisa.
+* **Pruebas de ponchado:** al elegir el archivo, `Listo para bordar` (predeterminado) o `Falta probar bordado`. `Falta ponchado` pasó a `Ponchados pendientes`: `Falta archivo`, `Por probar` y `Esperando al cliente`. Nadie recibió `UPDATE` directo sobre `versiones_diseno`.
+* **Nota para Tienda:** hasta 500 caracteres; va solo en el aviso, no queda guardada en el diseño.
+* **Verificado:** build sin errores; 71 comprobaciones de `036` en transacción revertida, antes y después de aplicarla (permisos de las 4 RPC por rol, avisos, y Taller leyendo 0 filas de las 9 tablas privadas); pedidos, productos y versiones idénticos. Chromium a 360 y 1280 px con Administrador, Tienda, Taller y Encargado: 276 comprobaciones sin fallas, con copias de un `.DST` y un `.EMB` reales ya borradas.
+* **Con datos simulados:** en Chromium la sesión y los guardados fueron simulados. Falta probarlo en la app con cuentas reales y en celular.
+* **Por validar:**
+  1. Taller elige el día y luego confirma (`Fijar: Lunes, 4 de enero`): son 2 toques, no 1, porque después ya no puede cambiar la fecha.
+  2. Subir una v2 como `Falta probar bordado` no regresa un pedido cuyo diseño ya estaba listo; Taller solo ve la advertencia en la guía.
+  3. La carga suma todas las piezas de los pedidos en taller, incluidos los terminados que aún no se entregan.
+  4. El Encargado de taller puede fijar fechas, pero no recibe el aviso ni aprueba pruebas.
+  5. En las listas la insignia sigue diciendo `Falta ponchado` durante la prueba; el motivo exacto está en la ficha.
+* **Defecto anterior, sin tocar:** a 360 px, el texto de `Solo cotización` en `Nuevo pedido` se sale 2 px de su botón por cada lado.

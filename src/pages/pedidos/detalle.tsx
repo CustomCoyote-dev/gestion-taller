@@ -3,7 +3,7 @@ import { Ban, ClipboardCheck, Ellipsis, HandCoins, Lock, Phone, Plus, SearchX, T
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { Campo } from '@/components/campo'
+import { CampoFechaCarga } from '@/components/campo-fecha-carga'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
@@ -31,7 +31,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
@@ -394,7 +393,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
 
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !aprobar.isPending && onCerrar()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Aprobar {pedido.folio}</DialogTitle>
           <DialogDescription>Confirma que el cliente aceptó. Queda anotado a tu nombre.</DialogDescription>
@@ -410,14 +409,10 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
         >
           {faltas.length === 0 ? (
             <>
-              <Campo etiqueta="Fecha de entrega">
-                {(a) => (
-                  <Input {...a} type="date" min={hoy()} className="h-11" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-                )}
-              </Campo>
+              <CampoFechaCarga valor={fecha} onCambiar={setFecha} />
               {!fecha && (
                 <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                  Sin fecha, el pedido queda “Por completar” y el taller no lo ve hasta que la pongas.
+                  Sin fecha, el pedido queda “Esperando fecha”: el taller la fija y te avisa, o la pones tú después.
                 </p>
               )}
             </>

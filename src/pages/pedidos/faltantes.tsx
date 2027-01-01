@@ -12,6 +12,7 @@ import { anticipoDe, faltasDe } from '@/lib/completo'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_PIEZAS, FALTA_ARCHIVO } from '@/lib/etiquetas'
 import { FALTA_LISTA } from '@/lib/nombres'
+import { archivoListo, faseArchivo, PRUEBA } from '@/lib/ponchado'
 import { puedeCambiarProductos, puedeCobrar, puedeEditarPartida, ubicacionNombres } from '@/lib/pedidos'
 import { pesos } from '@/lib/texto'
 import { CapturarNombres } from '@/pages/pedidos/capturar-nombres'
@@ -23,8 +24,17 @@ export const anclaDe = (id: string) => `en-${id}`
 
 /** La primera ubicación sin diseño o sin su archivo; si no se sabe cuál, el producto. */
 function dondeFaltaDiseno(p: PartidaDetalle): string {
-  const u = p.ubicaciones_partida.find((x) => x.tipo === 'diseno' && !x.disenos_boveda?.vigentes[0]?.archivo_produccion_path)
+  const u = p.ubicaciones_partida.find((x) => x.tipo === 'diseno' && !archivoListo(x.disenos_boveda?.vigentes[0]))
   return anclaDe(u?.id ?? p.id)
+}
+
+/** Con el archivo ya arriba, lo que falta es su prueba. */
+function textoDiseno(p: PartidaDetalle): string {
+  if (p.estado_arte === 'pendiente') return 'Falta diseño'
+  const fases = p.ubicaciones_partida.filter((u) => u.tipo === 'diseno').map((u) => faseArchivo(u.disenos_boveda?.vigentes[0]))
+  if (fases.includes('sin_archivo')) return FALTA_ARCHIVO[p.servicio]
+  if (fases.includes('por_probar')) return PRUEBA[p.servicio].falta
+  return fases.includes('esperando_cliente') ? 'Falta que el cliente apruebe la prueba' : FALTA_ARCHIVO[p.servicio]
 }
 
 /** Lo que falta para que el pedido llegue al taller. Cada renglón se resuelve ahí mismo o lleva a donde se resuelve. */
@@ -43,9 +53,9 @@ export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestan
       className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
     >
       <p>
-        <strong>El taller todavía no ve este pedido.</strong>{' '}
+        <strong>{faltas.length === 0 ? 'Esperando fecha.' : 'El taller todavía no ve este pedido.'}</strong>{' '}
         {faltas.length === 0
-          ? 'Ya solo falta la fecha de entrega: al ponerla pasa al taller.'
+          ? 'Ya solo falta la fecha de entrega. El taller la puede fijar y te avisa; si ya la acordaste con el cliente, ponla aquí.'
           : pedido.fecha_compromiso
             ? 'Al completarlo pasa al taller con la fecha que ya tiene.'
             : 'Al completarlo podrás ponerle fecha de entrega.'}
@@ -71,7 +81,7 @@ export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestan
         {partidas
           .filter((p) => p.estado_arte !== 'listo')
           .map((p) => (
-            <Renglon key={p.id} texto={`${p.estado_arte === 'pendiente' ? 'Falta diseño' : FALTA_ARCHIVO[p.servicio]}${de(p)}`}>
+            <Renglon key={p.id} texto={textoDiseno(p) + de(p)}>
               <Ir onClick={() => irA('productos', dondeFaltaDiseno(p))}>Ir al diseño</Ir>
             </Renglon>
           ))}

@@ -19,6 +19,7 @@ import { nombresAlDia, totalNombres } from '@/lib/nombres'
 import { marcaModelo, ubicacionNombres } from '@/lib/pedidos'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { piezasEn, textoSoloEn } from '@/lib/piezas-ubicacion'
+import { faseArchivo, PRUEBA } from '@/lib/ponchado'
 import { TALLAS, UNITALLA } from '@/lib/tallas'
 import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
@@ -197,6 +198,7 @@ function Ubicacion({
   const ligada = u.versiones_diseno
   const diseno = u.disenos_boveda
   const vigente = diseno?.vigentes[0]
+  const fase = faseArchivo(vigente)
   const nombre = diseno?.nombre_diseno ?? 'diseño'
   const llevaDiseno = u.tipo === 'diseno'
   const { rol } = usePerfil()
@@ -235,6 +237,8 @@ function Ubicacion({
             {diseno?.nombre_diseno ?? 'Diseño eliminado de la bóveda'}
             {vigente && ` · v${vigente.numero_version} vigente`}
             {diseno && !vigente && <span className="font-medium text-amber-900"> · {FALTA_ARCHIVO[partida.servicio]}</span>}
+            {fase === 'por_probar' && <span className="font-medium text-amber-900"> · {PRUEBA[partida.servicio].falta}</span>}
+            {fase === 'esperando_cliente' && <span className="font-medium text-amber-900"> · Falta que el cliente apruebe la prueba</span>}
             {vigente && ligada && vigente.id !== ligada.id && (
               <span className="text-muted-foreground"> (el pedido se levantó con la v{ligada.numero_version})</span>
             )}

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
+import { faseDe } from '@/components/galeria-disenos'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,8 +13,10 @@ import { clienteEnLinea } from '@/lib/clientes'
 import { useEliminarVersion, useMarcarVigente, useVersiones, type DisenoConDetalle, type VersionConAutor } from '@/hooks/use-disenos'
 import { extensionDe } from '@/lib/archivos'
 import { ETIQUETA_PONCHADOR, ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { PRUEBA } from '@/lib/ponchado'
 import { textoMedidas } from '@/lib/medidas'
 import { fechaHora } from '@/lib/texto'
+import { AccionesPrueba } from '@/pages/boveda/acciones-prueba'
 import { FormularioVersion } from '@/pages/boveda/formulario-version'
 import { leerParametros } from '@/pages/boveda/parametros'
 import type { Servicio } from '@/types/database'
@@ -21,9 +24,12 @@ import type { Servicio } from '@/types/database'
 export function DetalleDiseno({
   diseno,
   acciones,
+  subirAlAbrir = false,
   onCerrar,
 }: {
   diseno: DisenoConDetalle
+  /** Entra directo a subir otra versión. */
+  subirAlAbrir?: boolean
   /** Botones para el diseño completo (editar, eliminar). */
   acciones?: ReactNode
   onCerrar: () => void
@@ -36,9 +42,10 @@ export function DetalleDiseno({
   const marcar = useMarcarVigente()
   const eliminar = useEliminarVersion()
   const [porEliminar, setPorEliminar] = useState<VersionConAutor | null>(null)
-  const [subiendo, setSubiendo] = useState(false)
+  const [subiendo, setSubiendo] = useState(subirAlAbrir)
   const [ocupado, setOcupado] = useState(false)
   const referencia = diseno.imagen_referencia_path
+  const fase = faseDe(diseno)
 
   let historial
   if (versiones.data === undefined) {
@@ -118,6 +125,17 @@ export function DetalleDiseno({
               </div>
             </div>
 
+            {(fase === 'por_probar' || fase === 'esperando_cliente') && (
+              <section aria-label="Prueba" className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3">
+                <h3 className="font-semibold text-amber-950">
+                  {fase === 'por_probar' ? PRUEBA[diseno.tipo_servicio].falta : 'Falta que el cliente apruebe la prueba'}
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  <AccionesPrueba diseno={diseno} />
+                </div>
+              </section>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-semibold">Historial de versiones</h3>
               {puedeVersionar && (
@@ -169,14 +187,15 @@ function FilaVersion({
       ? [
           ...(v.conteo_puntadas ? [{ etiqueta: 'Puntadas', valor: v.conteo_puntadas.toLocaleString('es-MX') }] : []),
           ...(medidas ? [{ etiqueta: 'Medidas', valor: medidas }] : []),
-          ...(v.estado_ponchador !== 'no_aplica'
-            ? [{ etiqueta: 'Ponchador', valor: ETIQUETA_PONCHADOR[v.estado_ponchador] }]
-            : []),
         ]
       : [
           { etiqueta: 'Vector', valor: v.vector_validado ? 'Validado' : 'Sin validar' },
           ...leerParametros(servicio, v.perfil_material_parametros),
         ]
+  // Con archivo habla de su prueba; sin él, de en qué va el ponchador.
+  if (v.estado_ponchador !== 'no_aplica') {
+    datos.push({ etiqueta: v.archivo_produccion_path ? 'Prueba' : 'Ponchador', valor: ETIQUETA_PONCHADOR[v.estado_ponchador] })
+  }
 
   return (
     <article className="flex flex-wrap gap-4 rounded-md border p-3">

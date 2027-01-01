@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { clienteEnLinea } from '@/lib/clientes'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { faseArchivo } from '@/lib/ponchado'
 import { sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
@@ -18,8 +19,8 @@ export function imagenDe(d: DisenoConDetalle): string | null {
   return d.versiones_diseno.find((v) => v.es_vigente)?.vista_previa_path ?? d.imagen_referencia_path
 }
 
-/** Sin archivo de producción vigente, el pedido que lo use no pasa al taller. */
-export const faltaPonchado = (d: DisenoConDetalle) => !d.versiones_diseno.some((v) => v.es_vigente && v.archivo_produccion_path)
+/** Mientras no esté `listo`, el pedido que lo use no pasa al taller. */
+export const faseDe = (d: DisenoConDetalle) => faseArchivo(d.versiones_diseno.find((v) => v.es_vigente))
 
 /** Los diseños de un cliente, para reconocerlos por su imagen. */
 export function GaleriaDisenos({

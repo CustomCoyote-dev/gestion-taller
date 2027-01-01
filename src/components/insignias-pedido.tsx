@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2, Check, FileX2, ImageOff, MousePointerClick, Tag } from 'lucide-react'
+import { CalendarClock, CalendarX2, Check, FileX2, Hourglass, ImageOff, MousePointerClick, Tag } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   ETIQUETA_ESTADO,
@@ -138,13 +138,14 @@ export function InsigniaDiseno({ estado, servicio }: { estado: EstadoArte; servi
 }
 
 /** `logo`: el cliente no lo ha mandado. `archivo`: ya está en la bóveda, sin su archivo de producción. */
-export type FaltaDiseno = 'logo' | 'archivo' | 'elegir' | 'nada'
+export type FaltaDiseno = 'logo' | 'archivo' | 'prueba' | 'elegir' | 'nada'
 
 /** Qué le falta a un diseño mientras se captura el pedido. Cada caso tiene su texto, su ícono y su color. */
 export function InsigniaFaltaDiseno({ falta, servicio }: { falta: FaltaDiseno; servicio: Servicio }) {
   const { texto, icono: Icono, color } = {
     logo: { texto: 'Falta el logo del cliente', icono: ImageOff, color: AMARILLO },
     archivo: { texto: FALTA_ARCHIVO[servicio], icono: FileX2, color: AMARILLO },
+    prueba: { texto: 'Falta aprobar su prueba', icono: Hourglass, color: AMARILLO },
     elegir: { texto: 'Falta elegir el diseño', icono: MousePointerClick, color: AMARILLO },
     nada: { texto: 'Diseño listo', icono: Check, color: VERDE },
   }[falta]

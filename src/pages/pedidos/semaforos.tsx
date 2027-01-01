@@ -12,6 +12,7 @@ import { actualizarSemaforos } from '@/hooks/use-gestion'
 import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_PIEZAS, etiquetasArte } from '@/lib/etiquetas'
+import { archivoListo } from '@/lib/ponchado'
 import { textoONulo } from '@/lib/texto'
 import type { EstadoArte, EstadoPiezas } from '@/types/database'
 
@@ -28,7 +29,7 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
   const notas = cambios.notas ?? p.notas_recepcion ?? ''
   const parcial = piezas === 'recibido_parcial'
   const sinArchivo = p.ubicaciones_partida.filter(
-    (u) => u.tipo === 'diseno' && !u.disenos_boveda?.vigentes[0]?.archivo_produccion_path,
+    (u) => u.tipo === 'diseno' && !archivoListo(u.disenos_boveda?.vigentes[0]),
   )
   const cambiar = (nuevos: CambiosSemaforo) => setCambios({ ...cambios, ...nuevos })
 

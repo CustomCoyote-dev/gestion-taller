@@ -13,7 +13,7 @@ export type EstacionPrincipal = 'bordado' | 'laser' | 'vinil' | 'ambas' | 'todas
 export type Servicio = 'bordado' | 'laser' | 'vinil'
 export type UnidadMedida = 'mm' | 'cm' | 'in'
 export type MetodoPagoSat = 'PUE' | 'PPD'
-export type EstadoPonchador = 'no_aplica' | 'por_enviar' | 'enviado' | 'recibido_por_revisar' | 'aprobado'
+export type EstadoPonchador = 'no_aplica' | 'por_enviar' | 'enviado' | 'recibido_por_revisar' | 'esperando_cliente' | 'aprobado'
 export type Prioridad = 'baja' | 'normal' | 'alta' | 'urgente'
 export type EstadoGeneral =
   | 'cotizacion'
@@ -168,6 +168,7 @@ export type VersionDiseno = {
   alto_valor: number | null
   unidad_medida: UnidadMedida | null
   secuencia_hilos: HiloSecuencia[] | null
+  /** De `recibido_por_revisar` en adelante cambia con las RPC de prueba, no con UPDATE directo. */
   estado_ponchador: EstadoPonchador
   fecha_envio_ponchador: string | null
   vector_validado: boolean
@@ -366,7 +367,15 @@ export type SolicitudCambio = {
 export type Notificacion = {
   id: string
   usuario_id: string
-  tipo: 'pendiente_por' | 'pedido_listo' | 'pedido_nuevo' | 'revision' | 'tag_nuevo'
+  tipo:
+    | 'pendiente_por'
+    | 'pedido_listo'
+    | 'pedido_nuevo'
+    | 'revision'
+    | 'tag_nuevo'
+    | 'esperando_fecha'
+    | 'fecha_fijada'
+    | 'prueba_ponchado'
   titulo: string
   mensaje: string
   enlace: string | null
@@ -638,9 +647,28 @@ export type Database = {
       usuario_activo: { Args: never; Returns: boolean }
       /** Renombra un tag en todos sus diseños; sin `p_nuevo` lo quita. Devuelve cuántos cambiaron. */
       cambiar_tag: { Args: { p_tag: string; p_nuevo?: string }; Returns: number }
+      /** Diseños que detienen un pedido aprobado, en el orden en que urgen, y qué les falta. Sin datos del pedido. */
+      disenos_por_ponchar: {
+        Args: Record<string, never>
+        Returns: { diseno_id: string; urgente: boolean; falta: 'archivo' | 'prueba' | 'cliente' }[]
+      }
+      /** Por probar: admin y operario. Esperando al cliente: admin y tienda. */
+      aprobar_prueba_ponchado: { Args: { p_version_id: string }; Returns: undefined }
+      /** admin y operario. Avisa a tienda y admin. */
+      pedir_aprobacion_prueba: { Args: { p_version_id: string; p_nota?: string }; Returns: undefined }
+      /** Todos menos tienda. Pedidos completos sin fecha: nada del cliente ni de dinero. */
+      pedidos_esperando_fecha: {
+        Args: Record<string, never>
+        Returns: {
+          id: string
+          folio: string
+          prioridad: Prioridad
+          productos: Pick<PartidaPedido, 'tipo_producto' | 'marca' | 'modelo' | 'servicio' | 'cantidad_total_piezas'>[]
+        }[]
+      }
+      /** Todos menos tienda. Solo la primera fecha de un pedido completo; avisa a tienda y admin. */
+      fijar_fecha_taller: { Args: { p_pedido_id: string; p_fecha: string }; Returns: undefined }
       /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
-      /** Diseños sin archivo que espera un pedido aprobado, en el orden en que urgen. Sin datos del pedido. */
-      disenos_por_ponchar: { Args: Record<string, never>; Returns: { diseno_id: string; urgente: boolean }[] }
       clientes_de_boveda: {
         Args: never
         Returns: { id: string; nombre_contacto: string | null; nombre_empresa: string | null; es_taller: boolean }[]

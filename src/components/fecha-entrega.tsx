@@ -2,11 +2,10 @@ import { useMutation } from '@tanstack/react-query'
 import { CalendarPlus, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Campo } from '@/components/campo'
+import { CampoFechaCarga } from '@/components/campo-fecha-carga'
 import { FechaCompromiso } from '@/components/insignias-pedido'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { usePerfil } from '@/contexts/auth-context'
 import { useRefrescarPedido } from '@/hooks/use-pedidos'
 import { porCompletar } from '@/lib/completo'
@@ -63,9 +62,7 @@ export function FechaEntrega({
           guardar.mutate(dia)
         }}
       >
-        <Campo etiqueta="Fecha de entrega">
-          {(a) => <Input {...a} type="date" min={hoy()} autoFocus className="h-11" value={dia} onChange={(e) => setDia(e.target.value)} />}
-        </Campo>
+        <CampoFechaCarga autoFocus valor={dia} onCambiar={setDia} />
         <MensajeError mensaje={guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null} />
         <div className="flex gap-2 [&>*]:h-11 [&>*]:flex-1">
           <Button

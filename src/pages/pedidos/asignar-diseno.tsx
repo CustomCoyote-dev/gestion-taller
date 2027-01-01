@@ -18,6 +18,7 @@ import { useDisenos } from '@/hooks/use-disenos'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { admiteSolicitudes, puedeAsignarDiseno, textoVigente } from '@/lib/pedidos'
+import { archivoListo } from '@/lib/ponchado'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 import type { PartidaPedido, Pedido, UbicacionPartida } from '@/types/database'
 
@@ -131,9 +132,9 @@ function DialogoAsignar({ pedido, partida, ubicacion, titulo, onCerrar }: Props 
               Nuevo diseño en bóveda
             </Button>
 
-            {cambio && partida.estado_arte === 'listo' && !vigente?.archivo_produccion_path && (
+            {cambio && partida.estado_arte === 'listo' && !archivoListo(vigente) && (
               <Aviso>
-                Este diseño no tiene archivo de producción. El producto quedará con el diseño pendiente hasta que se suba.
+                El archivo de este diseño todavía no está listo. El producto quedará con el diseño pendiente hasta que lo esté.
               </Aviso>
             )}
             {cambio && admiteSolicitudes(pedido.estado_general) && (

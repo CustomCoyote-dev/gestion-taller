@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { BarraFiltros } from '@/components/barra-filtros'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
-import { faltaPonchado, GaleriaDisenos } from '@/components/galeria-disenos'
+import { faseDe, GaleriaDisenos } from '@/components/galeria-disenos'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { EncabezadoPagina, ListaError } from '@/components/lista-admin'
 import { MenuUsuario } from '@/components/menu-usuario'
@@ -25,6 +25,7 @@ import { Carpetas, ordenarCarpetas, type Carpeta } from '@/pages/boveda/carpetas
 import { CLAVES_ORDEN, ControlesBoveda, type Orden } from '@/pages/boveda/controles-boveda'
 import { DetalleDiseno } from '@/pages/boveda/detalle-diseno'
 import { DialogoTag } from '@/pages/boveda/dialogo-tag'
+import { EnPrueba } from '@/pages/boveda/en-prueba'
 import { FormularioDiseno } from '@/pages/boveda/formulario-diseno'
 
 const COMPARAR: Record<Orden, (a: DisenoConDetalle, b: DisenoConDetalle) => number> = {
@@ -54,7 +55,9 @@ export default function PaginaBoveda() {
   const [busqueda, setBusqueda] = useState('')
   const [editandoTag, setEditandoTag] = useState<string | null>(null)
   const [formulario, setFormulario] = useState<'nuevo' | DisenoConDetalle | null>(null)
-  const [detalleId, setDetalleId] = useState<string | null>(null)
+  // En la dirección: el aviso de una prueba abre su diseño.
+  const detalleId = parametros.get('diseno')
+  const [subiendoId, setSubiendoId] = useState<string | null>(null)
   const [porEliminar, setPorEliminar] = useState<DisenoConDetalle | null>(null)
 
   const eliminar = useMutation({
@@ -73,6 +76,14 @@ export default function PaginaBoveda() {
     },
     onError: (error) => toast.error(mensajeError(error)),
   })
+
+  function setDetalleId(id: string | null, subir = false) {
+    const p = new URLSearchParams(parametros)
+    if (id) p.set('diseno', id)
+    else p.delete('diseno')
+    setSubiendoId(subir ? id : null)
+    setParametros(p, { replace: true, preventScrollReset: true })
+  }
 
   /** Conserva la carpeta o la lista en la que se está. */
   function filtrar(nuevo: string) {
@@ -99,7 +110,7 @@ export default function PaginaBoveda() {
     (!tag || d.tags.includes(tag)) && sinAcentos([d.nombre_diseno, ...d.tags].join(' ')).includes(buscado)
 
   // El que lleva más tiempo esperando, primero.
-  const sinPonchado = todos.filter(faltaPonchado).sort((a, b) => a.creado_en.localeCompare(b.creado_en))
+  const sinPonchado = todos.filter((d) => faseDe(d) !== 'listo').sort((a, b) => a.creado_en.localeCompare(b.creado_en))
 
   const esperados = (porPonchar.data ?? []).flatMap((x) => sinPonchado.find((d) => d.id === x.diseno_id) ?? [])
   const urgentes = new Set(porPonchar.data?.filter((x) => x.urgente).map((x) => x.diseno_id))
@@ -164,33 +175,69 @@ export default function PaginaBoveda() {
       </div>
     )
   } else if (enPonchado) {
+    // En cada sección, primero lo que detiene un pedido.
+    const enOrden = [...esperados, ...sinPonchado.filter((d) => !esperados.includes(d))].filter(coincide)
+    const sinArchivo = enOrden.filter((d) => faseDe(d) === 'sin_archivo')
+    const idsEsperados = new Set(esperados.map((d) => d.id))
     const grupos = [
-      { titulo: 'Los espera un pedido', disenos: esperados.filter(coincide) },
+      { titulo: 'Los espera un pedido', disenos: sinArchivo.filter((d) => idsEsperados.has(d.id)) },
       {
         // Sin saber cuáles espera un pedido, no se afirma que estos no.
         titulo: porPonchar.data ? 'Sin pedido aprobado' : 'Diseños',
-        disenos: sinPonchado.filter((d) => coincide(d) && !esperados.includes(d)),
+        disenos: sinArchivo.filter((d) => !idsEsperados.has(d.id)),
       },
     ].filter((g) => g.disenos.length > 0)
+    const secciones = (
+      [
+        { fase: 'sin_archivo', titulo: 'Falta archivo' },
+        { fase: 'por_probar', titulo: 'Por probar' },
+        { fase: 'esperando_cliente', titulo: 'Esperando al cliente' },
+      ] as const
+    )
+      .map((s) => ({ ...s, disenos: enOrden.filter((d) => faseDe(d) === s.fase) }))
+      .filter((s) => s.disenos.length > 0)
     lista =
-      grupos.length > 0 ? (
+      secciones.length > 0 ? (
         <div className="space-y-6">
           {porPonchar.isError && !porPonchar.data && (
             <ListaError error={porPonchar.error} reintentar={() => void porPonchar.refetch()} />
           )}
-          {grupos.map((g) => (
-            <section key={g.titulo} aria-label={g.titulo} className="space-y-3">
-              <h2 className="font-semibold">
-                {g.titulo} ({g.disenos.length})
+          {secciones.map((s) => (
+            <section key={s.fase} aria-label={s.titulo} className="space-y-3">
+              <h2 className="text-lg font-semibold">
+                {s.titulo} ({s.disenos.length})
               </h2>
-              <GaleriaDisenos conServicio buscador={false} disenos={g.disenos} urgentes={urgentes} onElegir={setDetalleId} />
+              {s.fase === 'sin_archivo' ? (
+                grupos.map((g) => (
+                  <div key={g.titulo} className="space-y-2">
+                    <h3 className="text-sm font-medium text-muted-foreground">
+                      {g.titulo} ({g.disenos.length})
+                    </h3>
+                    <GaleriaDisenos
+                      conServicio
+                      buscador={false}
+                      disenos={g.disenos}
+                      urgentes={urgentes}
+                      onElegir={(id) => setDetalleId(id)}
+                    />
+                  </div>
+                ))
+              ) : (
+                <EnPrueba
+                  disenos={s.disenos}
+                  urgentes={urgentes}
+                  esperados={idsEsperados}
+                  onAbrir={(id) => setDetalleId(id)}
+                  onSubir={(id) => setDetalleId(id, true)}
+                />
+              )}
             </section>
           ))}
         </div>
       ) : (
         <PantallaMensaje
           icono={hayFiltro ? SearchX : CircleCheck}
-          titulo={hayFiltro ? 'Nada coincide' : 'No falta ningún ponchado'}
+          titulo={hayFiltro ? 'Nada coincide' : 'No hay ponchados pendientes'}
           acciones={
             hayFiltro && (
               <Button variant="outline" className="h-12 px-6" onClick={quitarFiltros}>
@@ -199,7 +246,7 @@ export default function PaginaBoveda() {
             )
           }
         >
-          {hayFiltro ? 'Prueba con otro diseño o tag.' : 'Todos los diseños tienen su archivo de producción.'}
+          {hayFiltro ? 'Prueba con otro diseño o tag.' : 'Todos los diseños tienen su archivo listo.'}
         </PantallaMensaje>
       )
   } else if (disenos.data.length === 0 || (cliente && deCarpeta.length === 0)) {
@@ -239,7 +286,7 @@ export default function PaginaBoveda() {
       </PantallaMensaje>
     )
   } else if (enCarpeta) {
-    lista = <GaleriaDisenos key={clienteId} buscador={false} disenos={visibles} onElegir={setDetalleId} />
+    lista = <GaleriaDisenos key={clienteId} buscador={false} disenos={visibles} onElegir={(id) => setDetalleId(id)} />
   } else {
     lista = (
       <div className="space-y-6">
@@ -249,7 +296,7 @@ export default function PaginaBoveda() {
             className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-4 py-2 font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <span className="flex-1">
-              Falta ponchado: {plural(sinPonchado.length, 'diseño')}
+              Ponchados pendientes: {plural(sinPonchado.length, 'diseño')}
               {esperados.length > 0 && (
                 <span className="block text-sm font-normal text-amber-900">
                   {esperados.length === 1 ? '1 lo espera un pedido' : `${esperados.length} los espera un pedido`}
@@ -271,7 +318,7 @@ export default function PaginaBoveda() {
                 </Button>
               )}
             </div>
-            <GaleriaDisenos conCliente buscador={false} disenos={visibles} onElegir={setDetalleId} />
+            <GaleriaDisenos conCliente buscador={false} disenos={visibles} onElegir={(id) => setDetalleId(id)} />
           </section>
         )}
       </div>
@@ -281,7 +328,7 @@ export default function PaginaBoveda() {
   return (
     <div className="space-y-3">
       {enPonchado ? (
-        <EncabezadoDetalle volverA="/boveda" textoVolver="Volver a la bóveda" titulo="Falta ponchado" accion={<MenuUsuario />} />
+        <EncabezadoDetalle volverA="/boveda" textoVolver="Volver a la bóveda" titulo="Ponchados pendientes" accion={<MenuUsuario />} />
       ) : enCarpeta ? (
         <EncabezadoDetalle
           volverA="/boveda"
@@ -308,7 +355,7 @@ export default function PaginaBoveda() {
           disenos={enPonchado ? sinPonchado : deCarpeta}
           tag={tag}
           onTag={filtrar}
-          // Falta ponchado lleva primero lo que un pedido espera.
+          // Ponchados pendientes lleva primero lo que un pedido espera.
           orden={enPonchado ? undefined : orden}
           onOrden={setOrden}
         />
@@ -326,6 +373,7 @@ export default function PaginaBoveda() {
         <DetalleDiseno
           key={detalle.id}
           diseno={detalle}
+          subirAlAbrir={subiendoId === detalle.id}
           onCerrar={() => setDetalleId(null)}
           acciones={
             puedeEditar && (

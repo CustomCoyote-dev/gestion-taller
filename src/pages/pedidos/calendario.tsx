@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
 import { cuadriculaMes, nombreDia, nombreMes, sumarMeses } from '@/lib/agenda'
+import { cargaPorDia, piezasDe, SIN_CARGA, textoCarga } from '@/lib/carga'
 import { conPendientes, conProblema, vencido } from '@/lib/cola'
 import { diaLocal, esUrgente, hoy } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
@@ -38,6 +39,7 @@ export function Calendario({
   const [elegido, setElegido] = useState<string>(actual)
   const vencidos = pedidos.filter(vencido)
   const sinFecha = pedidos.filter((p) => p.fecha_compromiso === null)
+  const carga = cargaPorDia(pedidos)
   const porDia = new Map<string, PedidoResumen[]>()
   for (const p of pedidos) {
     if (!p.fecha_compromiso) continue
@@ -108,17 +110,18 @@ export function Calendario({
           {cuadriculaMes(mes).map((dia, i) => {
             if (!dia) return <span key={`hueco-${i}`} />
             const delDia = porDia.get(dia) ?? []
+            const suma = carga.get(dia) ?? SIN_CARGA
             const claves = delDia.map(tonoDe)
             const tono = TONOS.find((t) => claves.includes(t.clave))
             return (
               <button
                 key={dia}
                 type="button"
-                aria-label={`${nombreDia(dia)}: ${tono ? `${plural(delDia.length, 'pedido')}. ${tono.texto}` : 'sin pedidos'}`}
+                aria-label={`${nombreDia(dia)}: ${tono ? `${textoCarga(suma)}. ${tono.texto}` : 'sin pedidos'}`}
                 aria-pressed={dia === seleccion}
                 aria-current={dia === actual ? 'date' : undefined}
                 className={cn(
-                  'relative flex min-h-12 items-center justify-center rounded-md text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-14',
+                  'relative flex min-h-14 min-w-0 flex-col items-center justify-center rounded-md text-base leading-tight tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-16',
                   tono ? cn('font-semibold', tono.color) : 'hover:bg-accent',
                   dia === actual && 'font-bold underline decoration-2 underline-offset-4',
                   // Por fuera, para no tapar el color del día.
@@ -127,11 +130,18 @@ export function Calendario({
                 onClick={() => setElegido(dia)}
               >
                 {Number(dia.slice(8))}
-                {delDia.length > 1 && <span className="absolute right-1 bottom-0.5 text-xs font-medium no-underline">×{delDia.length}</span>}
+                {delDia.length > 1 && <span className="text-xs font-medium sm:absolute sm:top-0.5 sm:right-1">×{delDia.length}</span>}
+                {suma.pedidos > 0 && (
+                  <span className="text-xs font-medium whitespace-nowrap">
+                    {suma.piezas.toLocaleString('es-MX')}
+                    <span className="max-sm:sr-only"> pzas</span>
+                  </span>
+                )}
               </button>
             )
           })}
         </div>
+        <p className="mt-3 px-1 text-sm text-muted-foreground">Debajo de cada día, sus piezas. Con más de un pedido, ×2, ×3…</p>
         <ul aria-label="Colores" className="mt-3 grid gap-x-4 gap-y-1.5 border-t px-1 pt-3 text-sm sm:grid-cols-2">
           {TONOS.map((t) => (
             <li key={t.clave} className="flex items-center gap-2">
@@ -145,7 +155,12 @@ export function Calendario({
       <section aria-live="polite" className="space-y-3">
         <h2 className="text-lg font-semibold">
           {seleccion === 'vencidos' ? 'Vencidos' : seleccion === 'sin_fecha' ? 'Sin fecha de entrega' : nombreDia(seleccion)}
-          {visibles.length > 0 && <span className="text-muted-foreground"> ({visibles.length})</span>}
+          {visibles.length > 0 && (
+            <span className="text-muted-foreground">
+              {' '}
+              ({plural(visibles.length, 'pedido')} · {plural(visibles.reduce((suma, p) => suma + piezasDe(p), 0), 'pieza')})
+            </span>
+          )}
         </h2>
         {visibles.length > 0 ? tarjetas(visibles) : <p className="text-muted-foreground">Sin pedidos este día.</p>}
       </section>

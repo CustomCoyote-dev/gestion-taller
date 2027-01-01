@@ -13,6 +13,7 @@ import { FALTA_ARCHIVO } from '@/lib/etiquetas'
 import { textoMedidas } from '@/lib/medidas'
 import { nombresFaltantes, textoFaltantes } from '@/lib/nombres'
 import { marcaModelo } from '@/lib/pedidos'
+import { archivoListo, faseArchivo, PRUEBA } from '@/lib/ponchado'
 import { UNITALLA } from '@/lib/tallas'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
@@ -193,13 +194,23 @@ export function TarjetaTarea({
               <p className="break-words">{diseno?.nombre_diseno ?? (u?.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño')}</p>
               {(medidas || puntadas) && <p className="font-semibold">{[medidas, puntadas].filter(Boolean).join(' · ')}</p>}
               {diseno && vigente && ruta ? (
-                <BotonDescargar
-                  className="h-14 w-full text-lg"
-                  ruta={ruta}
-                  nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
-                >
-                  Descargar diseño
-                </BotonDescargar>
+                <>
+                  {/* Una corrección puede subirse con el pedido ya en el taller. */}
+                  {!archivoListo(vigente) && (
+                    <p className="font-medium text-amber-900">
+                      {faseArchivo(vigente) === 'por_probar'
+                        ? `${PRUEBA[t.servicio].falta}: la v${vigente.numero_version} todavía no se aprueba.`
+                        : `El cliente todavía no aprueba la v${vigente.numero_version}.`}
+                    </p>
+                  )}
+                  <BotonDescargar
+                    className="h-14 w-full text-lg"
+                    ruta={ruta}
+                    nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
+                  >
+                    Descargar diseño
+                  </BotonDescargar>
+                </>
               ) : (
                 <p className="font-medium text-amber-900">{FALTA_ARCHIVO[t.servicio]}. Súbelo en la Bóveda o avisa con “Pendiente por…”.</p>
               )}

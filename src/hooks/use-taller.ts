@@ -7,7 +7,7 @@ import { compararCola, ESTADOS_OPERATIVOS } from '@/lib/cola'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { supabase } from '@/lib/supabase'
 import { traerTodo } from '@/lib/traer-todo'
-import type { AvanceTaller, ClaveAvance, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
+import type { AvanceTaller, ClaveAvance, Database, DisenoBoveda, PartidaPedido, Pedido, UbicacionPartida, VersionDiseno } from '@/types/database'
 
 // PRIVACIDAD: lo que usa el operario nunca consulta clientes, clientes_fiscales,
 // pedidos_financiero, partidas_precios ni pagos_pedido, sea cual sea el rol.
@@ -40,9 +40,10 @@ export type PedidoDelTaller = PedidoTaller & {
 }
 
 /** Todos los pedidos del taller, en orden de entrega. Es la lista del operario. */
-export function useColaTaller() {
+export function useColaTaller(activa = true) {
   return useQuery({
     queryKey: ['taller', 'cola'],
+    enabled: activa,
     refetchInterval: 30_000,
     queryFn: async ({ signal }) => {
       const pedidos = await traerTodo<PedidoDelTaller>((desde, hasta) =>
@@ -62,6 +63,22 @@ export function useColaTaller() {
           .overrideTypes<PedidoDelTaller[], { merge: false }>(),
       )
       return pedidos.filter((p) => p.partidas_pedido.length > 0).sort(compararCola)
+    },
+  })
+}
+
+export type PedidoEsperandoFecha = Database['public']['Functions']['pedidos_esperando_fecha']['Returns'][number]
+
+/** Por RPC: Taller no lee los pedidos por completar, solo folio, prioridad y productos de estos. */
+export function useEsperandoFecha(activa: boolean) {
+  return useQuery({
+    queryKey: ['taller', 'esperando-fecha'],
+    enabled: activa,
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('pedidos_esperando_fecha').abortSignal(signal)
+      if (error) throw error
+      return data
     },
   })
 }
@@ -102,6 +119,7 @@ export type UbicacionTrabajo = UbicacionPartida & {
           | 'archivo_produccion_path'
           | 'archivo_produccion_nombre'
           | 'vista_previa_path'
+          | 'estado_ponchador'
           | 'conteo_puntadas'
           | 'secuencia_hilos'
           | 'perfil_material_parametros'
@@ -126,7 +144,7 @@ export function useTrabajo(id: string) {
            ubicaciones_partida(*,
              disenos_boveda!ubicaciones_partida_diseno_id_fkey(nombre_diseno, imagen_referencia_path,
                vigentes:versiones_diseno!versiones_diseno_diseno_id_fkey(id, numero_version, archivo_produccion_path,
-                 archivo_produccion_nombre, vista_previa_path, conteo_puntadas, secuencia_hilos,
+                 archivo_produccion_nombre, vista_previa_path, estado_ponchador, conteo_puntadas, secuencia_hilos,
                  perfil_material_parametros, notas_tecnicas)))`,
         )
         .eq('id', id)
