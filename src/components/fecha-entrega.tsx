@@ -18,10 +18,13 @@ import type { Pedido } from '@/types/database'
 /** La fecha del pedido y, ahí mismo, cómo anotarla o cambiarla. */
 export function FechaEntrega({
   pedido: p,
+  sinTrabas,
   completo,
 }: {
   pedido: Pick<Pedido, 'id' | 'folio' | 'fecha_compromiso' | 'estado_general'>
-  /** Solo se agenda lo que ya tiene todo lo demás. */
+  /** Solo se agenda lo que ya no espera nada de tienda (`faltasParaFecha`). */
+  sinTrabas: boolean
+  /** Tampoco falta su archivo: con la fecha pasa al taller. */
   completo: boolean
 }) {
   const { rol } = usePerfil()
@@ -30,7 +33,7 @@ export function FechaEntrega({
   const falta = p.fecha_compromiso === null
   const cerrado = p.estado_general === 'entregado' || p.estado_general === 'cancelado'
   // Tienda anota la que falta aunque ya esté en producción; para cambiarla solicita el cambio.
-  const agendable = completo || (p.estado_general !== 'cotizacion' && !porCompletar(p))
+  const agendable = sinTrabas || (p.estado_general !== 'cotizacion' && !porCompletar(p))
   const editable = !cerrado && agendable && (falta || rol !== 'tienda' || !congeladoParaTienda(p.estado_general))
 
   const guardar = useMutation({
@@ -45,7 +48,7 @@ export function FechaEntrega({
       if (error) throw error
     },
     onSuccess: async () => {
-      toast.success(porCompletar(p) ? `${p.folio} está completo y pasó al taller` : `Se guardó la fecha de entrega de ${p.folio}`)
+      toast.success(porCompletar(p) && completo ? `${p.folio} está completo y pasó al taller` : `Se guardó la fecha de entrega de ${p.folio}`)
       await refrescar(p.id)
       setDia(null)
     },
@@ -86,7 +89,7 @@ export function FechaEntrega({
   const abrir = () => setDia(p.fecha_compromiso ? diaLocal(p.fecha_compromiso) : '')
   return (
     <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-      <FechaCompromiso iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} pendiente={!sinPrisa(p.estado_general)} />
+      <FechaCompromiso iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} pendiente={!sinPrisa(p.estado_general) && !porCompletar(p)} />
       {editable &&
         (falta ? (
           <Button type="button" variant="outline" className="ml-2 h-11" onClick={abrir}>

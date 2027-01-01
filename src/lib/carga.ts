@@ -1,5 +1,5 @@
 import { sumarDias } from '@/lib/agenda'
-import { enTaller } from '@/lib/cola'
+import { agendado } from '@/lib/cola'
 import { diaLocal, hoy } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import type { PartidaPedido, Pedido } from '@/types/database'
@@ -11,11 +11,11 @@ export const SIN_CARGA: CargaDia = { pedidos: 0, piezas: 0 }
 
 export const piezasDe = (p: ConPiezas) => p.partidas_pedido.reduce((suma, x) => suma + x.cantidad_total_piezas, 0)
 
-/** Pedidos y piezas que el taller tiene agendados cada día. */
+/** Pedidos y piezas agendados cada día, también los que todavía no llegan al taller. */
 export function cargaPorDia(pedidos: (Pick<Pedido, 'fecha_compromiso' | 'estado_general'> & ConPiezas)[]) {
   const dias = new Map<string, CargaDia>()
   for (const p of pedidos) {
-    if (!p.fecha_compromiso || !enTaller(p)) continue
+    if (!p.fecha_compromiso || !agendado(p)) continue
     const dia = diaLocal(p.fecha_compromiso)
     const antes = dias.get(dia) ?? SIN_CARGA
     dias.set(dia, { pedidos: antes.pedidos + 1, piezas: antes.piezas + piezasDe(p) })

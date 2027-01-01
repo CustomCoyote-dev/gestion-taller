@@ -25,6 +25,9 @@ export type DisenoConDetalle = DisenoBoveda & {
   versiones_diseno: VersionResumen[]
 }
 
+/** Lo necesario para subirle una versión, sin su cliente. */
+export type DisenoSinCliente = Omit<DisenoConDetalle, 'clientes'>
+
 export type VersionConAutor = VersionDiseno & { perfiles_usuarios: { nombre_completo: string } | null }
 
 const VERSIONES =
@@ -38,7 +41,7 @@ const DETALLE = `*, clientes!inner(id, nombre_contacto, nombre_empresa, es_talle
 async function disenosDeOperario(signal: AbortSignal): Promise<DisenoConDetalle[]> {
   const [clientes, disenos] = await Promise.all([
     clientesDeBoveda(signal),
-    traerTodo<Omit<DisenoConDetalle, 'clientes'>>((desde, hasta) =>
+    traerTodo<DisenoSinCliente>((desde, hasta) =>
       supabase
         .from('disenos_boveda')
         .select(`*, ${VERSIONES}`)
@@ -99,6 +102,25 @@ export function useDiseno(id: string) {
       const { data, error } = await supabase
         .from('disenos_boveda')
         .select(DETALLE)
+        .eq('id', id)
+        .is('eliminado_en', null)
+        .is('versiones_diseno.eliminado_en', null)
+        .abortSignal(signal)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+/** Como `useDiseno`, pero también para Taller: no consulta `clientes`. */
+export function useDisenoParaSubir(id: string) {
+  return useQuery({
+    queryKey: ['disenos', id, 'para-subir'],
+    queryFn: async ({ signal }): Promise<DisenoSinCliente | null> => {
+      const { data, error } = await supabase
+        .from('disenos_boveda')
+        .select(`*, ${VERSIONES}`)
         .eq('id', id)
         .is('eliminado_en', null)
         .is('versiones_diseno.eliminado_en', null)

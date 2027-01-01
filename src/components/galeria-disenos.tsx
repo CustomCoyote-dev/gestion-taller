@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { clienteEnLinea } from '@/lib/clientes'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
-import { faseArchivo } from '@/lib/ponchado'
+import { faseArchivo, type DisenoEnPrueba } from '@/lib/ponchado'
 import { sinAcentos } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 
@@ -21,6 +21,13 @@ export function imagenDe(d: DisenoConDetalle): string | null {
 
 /** Mientras no esté `listo`, el pedido que lo use no pasa al taller. */
 export const faseDe = (d: DisenoConDetalle) => faseArchivo(d.versiones_diseno.find((v) => v.es_vigente))
+
+export const enPruebaDe = (d: DisenoConDetalle): DisenoEnPrueba => ({
+  nombre: d.nombre_diseno,
+  servicio: d.tipo_servicio,
+  versionId: d.versiones_diseno.find((v) => v.es_vigente)?.id ?? null,
+  fase: faseDe(d),
+})
 
 /** Los diseños de un cliente, para reconocerlos por su imagen. */
 export function GaleriaDisenos({

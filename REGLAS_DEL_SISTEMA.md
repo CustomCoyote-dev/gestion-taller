@@ -117,7 +117,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
   * `conteo_puntadas` (INT)
   * `ancho_valor` (NUMERIC), `alto_valor` (NUMERIC), `unidad_medida` (TEXT CHECK: `mm` | `cm` | `in`, `mm` por defecto en la app)
   * `secuencia_hilos` (JSONB: arreglo ordenado de `[{orden, marca, codigo_hilo, nombre_color}]`)
-  * `estado_ponchador` (TEXT DEFAULT `'no_aplica'` CHECK: `no_aplica` | `por_enviar` | `enviado` | `recibido_por_revisar` | `aprobado`)
+  * `estado_ponchador` (TEXT DEFAULT `'no_aplica'` CHECK: `no_aplica` | `por_enviar` | `enviado` | `recibido_por_revisar` = *Por probar* | `esperando_cliente` | `aprobado`)
   * `fecha_envio_ponchador` (TIMESTAMPTZ)
 * **Campos específicos de Grabado Láser:**
   * `vector_validado` (BOOLEAN DEFAULT false)
@@ -215,7 +215,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
-* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision` | `tag_nuevo`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
+* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision` | `tag_nuevo` | `esperando_fecha` | `fecha_fijada` | `prueba_ponchado` | `ponchado_pendiente`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
 * **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
 
@@ -236,7 +236,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 | En la app | En la base (`estado_general`) | Cómo se llega |
 | :--- | :--- | :--- |
 | **Cotización** | `cotizacion` | Al guardar el pedido. |
-| **Por completar** | `en_preparacion` | Al aprobar (regla 1), si le falta algo. Lo completa Tienda; el taller no lo ve. |
+| **Por completar** | `en_preparacion` | Al aprobar (regla 1), si le falta algo. Lo completa Tienda. El taller solo ve en `Por preparar` lo que puede adelantar. |
 | **Por empezar** | `listo_para_producir` | Solo, al estar completo y con fecha de entrega (regla 2). Desde aquí es del taller. |
 | **En curso** | `en_produccion`, `control_calidad` | Solo: cuando alguien del taller empieza o cuenta piezas. |
 | **Listo para entregar** | `listo_entrega` | Solo: al terminar el último producto, si no hay cambios por revisar. |
@@ -255,7 +255,10 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 1. **Compuerta de liberación (*Release Gate*):** Un pedido no puede pasar de `cotizacion` a `en_preparacion` sin registrar `aprobacion_cliente = true` (y anticipo pagado ≥ `anticipo_requerido`, salvo que `clientes.credito_autorizado = true`).
 2. **Promoción automática por Semáforo Dual:**
    * Una partida está lista para taller **únicamente** cuando `estado_arte = 'listo'` **Y** `estado_piezas = 'completo_en_taller'`.
-   * **Al taller solo pasan pedidos completos (`029`):** `en_preparacion` pasa solo a `listo_para_producir` cuando el anticipo está cubierto (o hay crédito), **todos** los productos tienen diseño con su archivo, al menos una parte de las piezas y su lista de nombres, y ya hay fecha de entrega. La fecha se pone al final: la base la rechaza si falta algo más. Si a un pedido sin empezar le vuelve a faltar algo, regresa a `en_preparacion`. Lo ya empezado no se mueve.
+   * **Al taller solo pasan pedidos completos (`029`):** `en_preparacion` pasa solo a `listo_para_producir` cuando el anticipo está cubierto (o hay crédito), **todos** los productos tienen diseño con su archivo, al menos una parte de las piezas y su lista de nombres, y ya hay fecha de entrega. Si a un pedido sin empezar le vuelve a faltar algo, regresa a `en_preparacion`. Lo ya empezado no se mueve.
+   * **Cuándo se puede poner la fecha (`037`):** con todo completo, o cuando lo único que falta es el archivo del diseño o su prueba. Aplica igual para Tienda, Taller y Administrador. Si falta anticipo, piezas, lista de nombres o asignar un diseño, la base la rechaza (`faltas_para_fecha`). Con fecha y sin archivo sigue en `en_preparacion`; al quedar listo el diseño pasa solo a `listo_para_producir`.
+   * **`Por preparar` (`037`):** la RPC `pedidos_por_preparar` da a Administrador, Taller y Encargado los pedidos en `en_preparacion` con archivo, prueba o fecha por resolver: folio, prioridad, fecha, productos, diseños con su estado y qué falta de Tienda. Nunca cliente, montos ni bitácora. Lo que solo espera a Tienda no aparece. Ver un pedido ahí no permite empezarlo.
+   * **Carga por día (`037`):** suma los pedidos del taller y los de `en_preparacion` que ya tienen fecha. Taller recibe estos últimos de `carga_por_preparar`, solo con fecha y piezas.
 3. **Sub-órdenes por estación:** Si un pedido combina **chamarras bordadas** y **termos con láser**, el pedido se ve completo en el taller, con todos sus productos. El pedido general solo puede pasar a `listo_entrega` cuando **todas** sus partidas activas están en `terminado`.
 4. **Congelamiento en producción:** Si `estado_general = 'en_produccion'`, el rol `tienda` no puede modificar tallas, logos ni ubicaciones (bloqueado tanto en UI como en RLS). Debe usar **"Solicitar cambio"**, lo que activa `tiene_cambios_pendientes = true`, resalta la tarjeta en taller y exige confirmación de un administrador (o de un `encargado_taller` anterior) (incrementando `version_orden`).
 5. **Versionado único en Bóveda:** Al subir un nuevo `.EMB` o vector y marcarlo como `es_vigente = true`, la función SQL desmarca automáticamente la versión anterior, conservándola en historial sin borrarla.
@@ -263,7 +266,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 7. **Primera pieza o muestra, solo si un admin la pide:** nunca viene por defecto. Con `revision` puesta, la partida no puede pasar a `terminado` sin `primera_pieza_verificada = true`, que confirma Taller. Sin `revision`, se termina directo.
 8. **Empezar (Taller):** no hay paso de contar piezas. `Empezar` pasa el producto a `en_proceso`, anota a la persona y congela el pedido para tienda, aunque falten piezas.
 9. **Pendiente por… (`pendiente_por`):** el taller dice qué falta y decide si sigue o pausa. Avisa a tienda y administradores, y queda en la bitácora.
-10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) de pedido nuevo por hacer (taller) y de tag nuevo en la Bóveda (administradores, si lo estrenó otra persona). `Sonido en avisos` es opcional y se guarda en cada equipo. La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
+10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) de pedido nuevo por hacer (taller) de tag nuevo en la Bóveda (administradores, si lo estrenó otra persona), de ponchado pendiente y de pedido esperando fecha (taller y administradores, una vez por pedido), de fecha fijada por el taller y de prueba que debe aprobar el cliente (tienda y administradores). `Sonido en avisos` es opcional y se guarda en cada equipo. La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
 
 ---
 
@@ -308,11 +311,11 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
      * *Tienda:* `Por cobrar / aprobar`, `Por completar`, `En taller`, `Para entregar`.
      * *Encargado (cuentas anteriores):* las mismas pestañas que Taller, más Calendario y el botón `Necesitan atención`.
      * *Admin:* cambia entre la vista de Tienda y la de Taller, que usa las mismas pestañas que ve Taller, más el botón `Necesitan atención`.
-     * *Taller:* `Por empezar` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.
+     * *Taller:* arriba, `Por preparar` (subir ponchado, aprobar su prueba y fijar fecha sin salir de ahí); después `Por empezar` (urgentes primero), `En curso` (con quién trabaja) y `Terminados` (hasta que se entregan), con su propia consulta, sin precios ni cliente.
      * `Historial` reúne entregados y cancelados. Todas las acciones están dentro del pedido. `/pizarron` y `/taller` llevan aquí.
   2. **Asistente de Nuevo Pedido (Wizard 3 pasos):** `Cliente → Productos → Presupuesto`, sin menús desplegables anidados dentro de los pasos. En Productos el orden es: foto y tipo (con marca y modelo, que ponen solos la foto del catálogo), servicio y quién pone la mercancía, cantidades, estado de las piezas y, al final, descripción opcional; después, en la misma tarjeta, sus ubicaciones. **Cada ubicación pide lo suyo, en este orden:** qué lleva (diseño, nombres o etiqueta), qué diseño va ahí (uno solo), dónde va (lista o dibujo) y medidas proporcionales. Los diseños nunca se eligen todos juntos para el pedido. La foto se pone con **Tomar foto** o **Galería**. El modelo se elige viéndolo en **Ver modelos**, que llena marca, modelo y foto; si tiene fotos por color, se ofrecen solo sus colores reales y `Otro color…`. Sin ellas, la paleta de 24. Los ya usados en el pedido quedan a un toque en las ubicaciones vacías.
   3. **Guía de trabajo (Taller — Tablet/Celular):** Botones grandes (≥ 48 px) y `Empezar` por producto. Cada bordado va en este orden: ubicación con diagrama; diseño con descarga, medidas, puntadas y *Secuencia de bordado*; código Madeira si falta; y piezas por color y modelo. Después, la primera pieza o la muestra si un admin la pidió, nombres uno por uno, `Pendiente por…` y `Terminar trabajo`. Cero precios.
-  4. **Bóveda de Logos por Cliente:** Buscador y carpetas por cliente, con el Taller primero. La búsqueda también encuentra por nombre de diseño y por tag. `Falta ponchado` reúne los diseños sin archivo de producción vigente, sin mostrar cliente ni pedido. Accesible para todos los roles (Taller consulta el historial, sube versiones y marca la vigente, sin datos comerciales/fiscales). Al abrir un diseño: descarga de la versión vigente e historial.
+  4. **Bóveda de Logos por Cliente:** Buscador y carpetas por cliente, con el Taller primero. La búsqueda también encuentra por nombre de diseño y por tag. `Ponchados pendientes` reúne los diseños sin archivo de producción vigente o con su prueba sin aprobar, sin mostrar cliente ni pedido. Accesible para todos los roles (Taller consulta el historial, sube versiones y marca la vigente, sin datos comerciales/fiscales). Al abrir un diseño: descarga de la versión vigente e historial.
 
 ---
 

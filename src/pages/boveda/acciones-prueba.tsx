@@ -6,25 +6,23 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { usePerfil } from '@/contexts/auth-context'
-import { useAprobarPrueba, usePedirAprobacion, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { useAprobarPrueba, usePedirAprobacion } from '@/hooks/use-disenos'
 import { mensajeError } from '@/lib/errores'
-import { faseArchivo, PRUEBA } from '@/lib/ponchado'
+import { PRUEBA, type DisenoEnPrueba } from '@/lib/ponchado'
 
 /** Qué sigue con un archivo en prueba, según a quién le toca. Mismos permisos que la base. Sin prueba pendiente, nada. */
-export function AccionesPrueba({ diseno }: { diseno: DisenoConDetalle }) {
+export function AccionesPrueba({ nombre, servicio, versionId, fase }: DisenoEnPrueba) {
   const { rol } = usePerfil()
   const aprobar = useAprobarPrueba()
   const [pidiendo, setPidiendo] = useState(false)
-  const vigente = diseno.versiones_diseno.find((v) => v.es_vigente)
-  const fase = faseArchivo(vigente)
-  if (!vigente || (fase !== 'por_probar' && fase !== 'esperando_cliente')) return null
+  if (!versionId || (fase !== 'por_probar' && fase !== 'esperando_cliente')) return null
 
   const botonAprobar = (texto: string) => (
     <Button
       className="h-auto min-h-11 whitespace-normal"
-      aria-label={`${texto}: ${diseno.nombre_diseno}`}
+      aria-label={`${texto}: ${nombre}`}
       disabled={aprobar.isPending}
-      onClick={() => aprobar.mutate(vigente.id)}
+      onClick={() => aprobar.mutate(versionId)}
     >
       <CircleCheck aria-hidden />
       {aprobar.isPending ? 'Guardando…' : texto}
@@ -33,7 +31,7 @@ export function AccionesPrueba({ diseno }: { diseno: DisenoConDetalle }) {
 
   if (fase === 'esperando_cliente') {
     return rol === 'admin' || rol === 'tienda' ? (
-      botonAprobar(PRUEBA[diseno.tipo_servicio].aprobo)
+      botonAprobar(servicio ? PRUEBA[servicio].aprobo : 'Cliente aprobó la prueba')
     ) : (
       <p className="text-sm font-medium text-amber-900">Esperando respuesta del cliente. Si pide cambios, sube otra versión.</p>
     )
@@ -47,19 +45,19 @@ export function AccionesPrueba({ diseno }: { diseno: DisenoConDetalle }) {
       <Button
         variant="outline"
         className="h-auto min-h-11 whitespace-normal"
-        aria-label={`Esperar aprobación del cliente: ${diseno.nombre_diseno}`}
+        aria-label={`Esperar aprobación del cliente: ${nombre}`}
         disabled={aprobar.isPending}
         onClick={() => setPidiendo(true)}
       >
         <Hourglass aria-hidden />
         Esperar aprobación del cliente
       </Button>
-      {pidiendo && <DialogoPedir diseno={diseno} versionId={vigente.id} onCerrar={() => setPidiendo(false)} />}
+      {pidiendo && <DialogoPedir nombre={nombre} versionId={versionId} onCerrar={() => setPidiendo(false)} />}
     </>
   )
 }
 
-function DialogoPedir({ diseno, versionId, onCerrar }: { diseno: DisenoConDetalle; versionId: string; onCerrar: () => void }) {
+function DialogoPedir({ nombre, versionId, onCerrar }: { nombre: string; versionId: string; onCerrar: () => void }) {
   const pedir = usePedirAprobacion()
   const [nota, setNota] = useState('')
   return (
@@ -68,7 +66,7 @@ function DialogoPedir({ diseno, versionId, onCerrar }: { diseno: DisenoConDetall
         <DialogHeader>
           <DialogTitle>Esperar aprobación del cliente</DialogTitle>
           <DialogDescription className="break-words">
-            {diseno.nombre_diseno}. Tienda recibe un aviso y lo aprueba cuando el cliente conteste.
+            {nombre}. Tienda recibe un aviso y lo aprueba cuando el cliente conteste.
           </DialogDescription>
         </DialogHeader>
         <form

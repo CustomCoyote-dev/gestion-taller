@@ -35,7 +35,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { cambiarEstado, registrarEvento, usePedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { enTaller } from '@/lib/cola'
-import { faltasDe, porCompletar } from '@/lib/completo'
+import { faltasDe, faltasParaFecha, porCompletar } from '@/lib/completo'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
 import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCambiarProductos, puedeCobrar, textoProducto } from '@/lib/pedidos'
@@ -112,7 +112,8 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   const gestiona = (esAdmin || yo.rol === 'encargado_taller') && enTaller(pedido)
   const falta = anticipoEnEspera(pedido)
   const faltas = faltasDe(pedido)
-  const soloFaltaFecha = porCompletar(pedido) && faltas.length === 0 && !pedido.fecha_compromiso
+  const sinTrabas = faltasParaFecha(pedido).length === 0
+  const fechaArriba = porCompletar(pedido) && sinTrabas && !pedido.fecha_compromiso
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
   // Igual que `eliminar_pedido` en la base. Con abonos, Tienda ve la opción y por qué no puede.
   const veEliminar = esAdmin || (yo.rol === 'tienda' && estado === 'cancelado')
@@ -261,8 +262,8 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         )}
 
         <Card className="gap-1.5 p-4">
-          {/* Si es lo único que falta, ya está arriba, entre lo que falta. */}
-          {!soloFaltaFecha && <FechaEntrega pedido={pedido} completo={faltas.length === 0} />}
+          {/* Si ya se puede poner, está arriba, entre lo que falta. */}
+          {!fechaArriba && <FechaEntrega pedido={pedido} sinTrabas={sinTrabas} completo={faltas.length === 0} />}
           <EntregaPedido pedido={pedido} />
           {pedido.partidas_pedido.length > 0 && (
             <ul className="space-y-1 border-t py-2">
@@ -360,17 +361,18 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
   const f = pedido.pedidos_financiero
   const falta = anticipoEnEspera(pedido)
   const faltas = faltasDe(pedido)
+  const sinTrabas = faltasParaFecha(pedido).length === 0
   const enCero = puedeCobrar(yo.rol) && !(f && f.total > 0)
   const [confirmandoCero, setConfirmandoCero] = useState(false)
   const [fecha, setFecha] = useState(pedido.fecha_compromiso ? diaLocal(pedido.fecha_compromiso) : '')
 
   const aprobar = useMutation({
     mutationFn: async () => {
-      if (faltas.length === 0 && fecha && fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
+      if (sinTrabas && fecha && fecha < hoy()) throw new ErrorUsuario('La fecha de entrega ya pasó. Elige hoy o una fecha posterior')
       const final = await cambiarEstado(pedido, {
         estado_general: 'en_preparacion',
         aprobacion_cliente: true,
-        ...(faltas.length === 0 && { fecha_compromiso: fecha ? fechaCompromisoIso(fecha) : null }),
+        ...(sinTrabas && { fecha_compromiso: fecha ? fechaCompromisoIso(fecha) : null }),
         aprobado_por_nombre: yo.nombre_completo,
         fecha_aprobacion: new Date().toISOString(),
       })
@@ -407,10 +409,15 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
             else aprobar.mutate()
           }}
         >
-          {faltas.length === 0 ? (
+          {sinTrabas ? (
             <>
               <CampoFechaCarga valor={fecha} onCambiar={setFecha} />
-              {!fecha && (
+              {faltas.length > 0 ? (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  Falta: {faltas.join(', ')}. El taller lo prepara y lo empieza cuando esté listo.
+                  {!fecha && ' Sin fecha, la fija el taller y te avisa.'}
+                </p>
+              ) : !fecha && (
                 <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                   Sin fecha, el pedido queda “Esperando fecha”: el taller la fija y te avisa, o la pones tú después.
                 </p>
@@ -419,7 +426,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
           ) : (
             falta === 0 && (
               <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                Quedará “Por completar”: el taller no lo verá todavía. Falta: {faltas.join(', ')}. La fecha de entrega se pone al final.
+                Quedará “Por completar”: el taller no lo puede empezar todavía. Falta: {faltas.join(', ')}. La fecha de entrega se pone después.
               </p>
             )
           )}

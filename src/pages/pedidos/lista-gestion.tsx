@@ -1,12 +1,12 @@
 import { CalendarDays, ChevronRight, ClipboardList, Columns3, History, Plus, SearchX, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { BarraFiltros } from '@/components/barra-filtros'
-import { EsperandoFecha } from '@/components/esperando-fecha'
 import { EncabezadoPagina, ListaCargando, ListaError } from '@/components/lista-admin'
 import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Pestanas } from '@/components/pestanas'
+import { PorPreparar } from '@/components/por-preparar'
 import { Riel } from '@/components/riel'
 import { TableroTaller } from '@/components/tablero-taller'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
 import { usePantallaAncha } from '@/hooks/use-pantalla-ancha'
 import { useRecordado } from '@/hooks/use-recordado'
 import { porTramos } from '@/lib/agenda'
-import { compararCola, enTaller, GRUPOS_TALLER, grupoTaller, necesitaAtencion } from '@/lib/cola'
+import { agendado, compararCola, enTaller, GRUPOS_TALLER, grupoTaller, necesitaAtencion } from '@/lib/cola'
 import { porCompletar } from '@/lib/completo'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { plural, sinAcentos } from '@/lib/texto'
@@ -43,7 +43,7 @@ const VER = {
   // Aparte de las pestañas.
   atencion: { texto: 'Necesitan atención', pasa: (p) => enTaller(p) && necesitaAtencion(p) },
   cotizaciones: { texto: 'Cotizaciones', pasa: (p) => p.estado_general === 'cotizacion' },
-  calendario: { texto: 'Calendario', pasa: enTaller },
+  calendario: { texto: 'Calendario', pasa: (p) => enTaller(p) || agendado(p) },
   historial: { texto: 'Historial', pasa: (p) => p.estado_general === 'entregado' || p.estado_general === 'cancelado' },
 } satisfies Record<string, { texto: string; pasa: (p: PedidoResumen) => boolean }>
 type Ver = keyof typeof VER
@@ -84,6 +84,14 @@ export function PedidosGestion() {
     ...(rol === 'encargado_taller' ? (['cotizaciones', 'completar'] as const) : []),
   ]
   const ver = permitidos.includes(recordado) ? recordado : pestanas[0]
+  // El aviso de ponchado lleva a “Por preparar”, que está en la vista de Taller.
+  const preparar = useSearchParams()[0].get('preparar')
+  useEffect(() => {
+    if (!preparar) return
+    setVistaAdmin('taller')
+    setVer(PESTANAS.taller[0])
+    // Solo al llegar: después se puede cambiar de vista.
+  }, [preparar])
   // En PC las tres pestañas del taller se ven juntas.
   const conTablero = vista === 'taller' && ancha
   const enTablero = conTablero && pestanas.includes(ver)
@@ -114,7 +122,7 @@ export function PedidosGestion() {
   const comoTaller = ver === 'calendario' || ver === 'atencion' || PESTANAS.taller.includes(ver)
   // Quien administra ve lo mismo que Taller; de ahí pasa a la ficha. Sin productos, la vista de taller no abre.
   const enlaceTaller = (p: PedidoResumen) =>
-    rol === 'admin' && vista === 'taller' && p.partidas_pedido.length > 0 ? `/taller/pedido/${p.id}` : undefined
+    rol === 'admin' && vista === 'taller' && enTaller(p) && p.partidas_pedido.length > 0 ? `/taller/pedido/${p.id}` : undefined
   const tarjetas = (lista: PedidoResumen[]) => (
     <ul className={cn('grid gap-3', comoTaller && 'md:grid-cols-2 xl:grid-cols-3')}>
       {lista.map((p) => (
@@ -257,7 +265,7 @@ export function PedidosGestion() {
           Volver al tablero
         </Button>
       )}
-      {rol !== 'tienda' && <EsperandoFecha franja={vista === 'taller' && pestanas.includes(ver)} />}
+      {rol !== 'tienda' && <PorPreparar visible={vista === 'taller' && pestanas.includes(ver)} />}
       <BarraFiltros
         textoBusqueda="Folio o cliente"
         busqueda={busqueda}

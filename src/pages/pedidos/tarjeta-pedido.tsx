@@ -32,8 +32,8 @@ export function TarjetaPedido({ pedido: p }: { pedido: PedidoResumen }) {
             {p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema') && <InsigniaPausa />}
           </div>
           <NombreCliente cliente={p.clientes} />
-          {/* Incompleto no está agendado, aunque ya tuviera fecha. */}
-          {!porCompletar(p) && <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />}
+          {/* Por completar, lo que falta ya se dice abajo. */}
+          {(!porCompletar(p) || p.fecha_compromiso) && <FechaCompromiso corta pendiente={!sinPrisa(p.estado_general)} iso={p.fecha_compromiso} cumplido={sinPrisa(p.estado_general)} />}
           {porCompletar(p) && (
             <p className="text-sm font-medium break-words text-amber-900">
               Falta: {faltas.length > 0 ? faltas.join(', ') : 'fecha de entrega'}

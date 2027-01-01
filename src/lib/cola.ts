@@ -44,6 +44,10 @@ export type PedidoCola = EnCola & Pick<Pedido, 'estado_general' | 'tiene_cambios
 export const enTaller = (p: Pick<Pedido, 'estado_general'>) =>
   (ESTADOS_OPERATIVOS as readonly EstadoGeneral[]).includes(p.estado_general)
 
+/** Cuenta en la carga de su día: lo del taller y lo que ya tiene fecha aunque le falte algo. */
+export const agendado = (p: Pick<Pedido, 'estado_general' | 'fecha_compromiso'>) =>
+  p.fecha_compromiso !== null && (enTaller(p) || p.estado_general === 'en_preparacion')
+
 export const conProblema = (p: { partidas_pedido: Pick<PartidaPedido, 'estado_produccion'>[] }) =>
   p.partidas_pedido.some((x) => x.estado_produccion === 'pausado_con_problema')
 

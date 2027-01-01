@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { actualizarSemaforos } from '@/hooks/use-gestion'
 import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
-import { anticipoDe, faltasDe } from '@/lib/completo'
+import { anticipoDe, faltasDe, faltasParaFecha } from '@/lib/completo'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_PIEZAS, FALTA_ARCHIVO } from '@/lib/etiquetas'
 import { FALTA_LISTA } from '@/lib/nombres'
@@ -42,6 +42,7 @@ export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestan
   const { rol } = usePerfil()
   const partidas = pedido.partidas_pedido
   const faltas = faltasDe(pedido)
+  const sinTrabas = faltasParaFecha(pedido).length === 0
   const anticipo = anticipoDe(pedido)
   const varios = partidas.length > 1
   const de = (p: PartidaDetalle) => (varios ? `: ${p.tipo_producto}` : '')
@@ -53,12 +54,16 @@ export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestan
       className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
     >
       <p>
-        <strong>{faltas.length === 0 ? 'Esperando fecha.' : 'El taller todavía no ve este pedido.'}</strong>{' '}
+        <strong>
+          {faltas.length === 0 ? 'Esperando fecha.' : sinTrabas ? 'Lo está preparando el taller.' : 'El taller todavía no puede empezar este pedido.'}
+        </strong>{' '}
         {faltas.length === 0
           ? 'Ya solo falta la fecha de entrega. El taller la puede fijar y te avisa; si ya la acordaste con el cliente, ponla aquí.'
           : pedido.fecha_compromiso
             ? 'Al completarlo pasa al taller con la fecha que ya tiene.'
-            : 'Al completarlo podrás ponerle fecha de entrega.'}
+            : sinTrabas
+              ? 'La fecha de entrega la puede fijar el taller, o ponla aquí si ya la acordaste con el cliente.'
+              : 'Podrás ponerle fecha de entrega cuando esté completo o solo falte su archivo.'}
       </p>
       <ul className="divide-y divide-amber-200">
         {anticipo > 0 && (
@@ -107,9 +112,9 @@ export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestan
               )}
             </Renglon>
           ))}
-        {faltas.length === 0 && !pedido.fecha_compromiso && (
+        {sinTrabas && !pedido.fecha_compromiso && (
           <li className="py-2">
-            <FechaEntrega pedido={pedido} completo />
+            <FechaEntrega pedido={pedido} sinTrabas completo={faltas.length === 0} />
           </li>
         )}
       </ul>

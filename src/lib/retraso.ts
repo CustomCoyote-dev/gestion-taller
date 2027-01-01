@@ -11,9 +11,9 @@ export function diasDesde(iso: string): number {
   return Math.round((mediodia(diaLocal()) - mediodia(diaLocal(iso))) / 86_400_000)
 }
 
-/** Antes de llegar al taller, o ya cerrado, la fecha de entrega no corre. */
+/** Sin aprobar, o ya cerrado, la fecha de entrega no corre. Por completar sí: puede tener fecha desde antes. */
 export function sinPrisa(estado: EstadoGeneral) {
-  return estado === 'cotizacion' || estado === 'en_preparacion' || estado === 'entregado' || estado === 'cancelado'
+  return estado === 'cotizacion' || estado === 'entregado' || estado === 'cancelado'
 }
 
 /** Versiones sin archivo que siguen con el ponchador. */

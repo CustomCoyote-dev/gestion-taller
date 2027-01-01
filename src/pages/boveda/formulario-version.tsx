@@ -3,17 +3,20 @@ import { useRef, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
-import { useRefrescarBoveda, type DisenoConDetalle } from '@/hooks/use-disenos'
+import { useRefrescarBoveda, type DisenoSinCliente } from '@/hooks/use-disenos'
 import { useProporcionDiseno } from '@/hooks/use-proporcion'
 import { mensajeError } from '@/lib/errores'
 import { CamposVersion, type CapturaVersion } from '@/pages/boveda/campos-version'
 
 export function FormularioVersion({
   diseno,
+  conTitulo = true,
   onOcupado,
   onCerrar,
 }: {
-  diseno: DisenoConDetalle
+  diseno: DisenoSinCliente
+  /** `false` si la ventana ya dice qué se sube. */
+  conTitulo?: boolean
   /** Avisa mientras se sube, para que no se cierre la ventana a la mitad. */
   onOcupado: (ocupado: boolean) => void
   onCerrar: () => void
@@ -44,7 +47,7 @@ export function FormularioVersion({
 
   return (
     <form onSubmit={enviar} className="min-w-0 space-y-4">
-      <h3 className="font-semibold">Subir versión nueva</h3>
+      {conTitulo && <h3 className="font-semibold">Subir versión nueva</h3>}
       <CamposVersion ref={captura} servicio={diseno.tipo_servicio} proporcionDiseno={proporcionDiseno} />
 
       <MensajeError mensaje={guardar.error && mensajeError(guardar.error)} />

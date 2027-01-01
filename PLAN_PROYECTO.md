@@ -62,8 +62,9 @@
 - [x] **Pulido UX — Bloque B (`60dca42`, 100% frontend):** ficha en 3 pestañas, `Ya llegaron todas`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC, `Duplicar` producto y franja/enlace del Laboratorio — **APROBADO**
 - [x] **Ajuste: lista de nombres pendiente (`731a276`, 100% frontend):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar` — **APROBADO**
 - [x] **Catálogo visual por modelo y colores reales (`7b7084a` / `034` y `3750a58` / `035`):** 1 tarjeta por modelo, colores reales con foto en pedidos, foto que sigue al primer color al editar, miniaturas por lotes y 348 fotos de Basic Cap en `taller-pruebas` — **APROBADO**
-- [x] **Fechas de entrega y pruebas de ponchado (`036`; pendiente de revisión):** `Calendario` con piezas para Tienda, carga del taller al elegir fecha, `Esperando fecha` en Taller y `Ponchados pendientes` con prueba y aprobación del cliente
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`036`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Fechas de entrega y pruebas de ponchado (`1728aee`, `036`):** `Calendario` con piezas para Tienda, carga del taller al elegir fecha, `Esperando fecha` en Taller y `Ponchados pendientes` con prueba y aprobación del cliente — **APROBADO**
+- [x] **`Por preparar` en Taller (`037`; pendiente de revisión):** ponchado, prueba y fecha desde la lista de Taller, fecha permitida si solo falta el archivo o su prueba, carga por día con pedidos `Por completar` y aviso de ponchado pendiente
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`037`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -692,3 +693,28 @@
   4. El Encargado de taller puede fijar fechas, pero no recibe el aviso ni aprueba pruebas.
   5. En las listas la insignia sigue diciendo `Falta ponchado` durante la prueba; el motivo exacto está en la ficha.
 * **Defecto anterior, sin tocar:** a 360 px, el texto de `Solo cotización` en `Nuevo pedido` se sale 2 px de su botón por cada lado.
+
+### Revisión de Fechas de entrega y pruebas de ponchado (`1728aee`, `036`) — APROBADO (sin correcciones bloqueantes)
+
+* **Migración `036_fechas_y_pruebas_ponchado.sql`:** Seguridad y concurrencia verificadas línea por línea. `pedidos_esperando_fecha()` expone únicamente folio, prioridad y productos; `fijar_fecha_taller()` bloquea con `FOR UPDATE` y valida zona horaria `America/Tijuana`; `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED` en `avisar_esperando_fecha()` evita avisos falsos en guardados atómicos; `aprobar_prueba_ponchado()` y `pedir_aprobacion_prueba()` hacen cumplir el traspaso de rol (`operario`/`admin` en prueba → `tienda`/`admin` en `esperando_cliente`) sin `UPDATE` directo sobre `versiones_diseno`.
+* **Las 5 decisiones planteadas quedan VALIDADAS Y APROBADAS.**
+* **Siguiente paso aprobado:** ejecutar **`037` (`Por preparar` en Taller + fecha permitida si solo falta archivo/prueba + carga con `en_preparacion` con fecha + aviso de ponchado necesario)** antes de pasar a [GUIA_PASE_A_CLOUDFLARE.md](file:///home/nelso/grstionCML/GUIA_PASE_A_CLOUDFLARE.md) (`001`–`037`).
+
+### Entrega de `Por preparar` en Taller (Claude, 2027-01-01) — PENDIENTE DE REVISIÓN
+
+* **Migración `037_por_preparar.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`). `pedido_en_taller`, `exigir_pedido_en_taller` y los permisos de `versiones_diseno` no cambian.
+  * **Fecha:** `decidir_pedido_completo()` y `fijar_fecha_taller()` usan `faltas_para_fecha()`, que es `faltas_pedido()` sin el archivo del diseño. También bloquea un producto *En ponchador* que tenga otra ubicación sin diseño asignado: `faltas_pedido()` no lo distinguía.
+  * **`pedidos_por_preparar()`** sustituye a `pedidos_esperando_fecha()`, que se eliminó. Devuelve los campos pedidos y nada más; a Tienda, 0 filas.
+  * **`carga_por_preparar()`** (nueva): fecha y piezas de todos los pedidos en `en_preparacion` con fecha, sin folio. Va aparte porque también cuenta los que solo esperan a Tienda, que no deben salir en `Por preparar`.
+  * **Aviso `ponchado_pendiente`:** una vez por pedido, a Taller y Administrador, al final de la transacción. Lleva a `/pedidos?preparar=<id>`, que señala la tarjeta. Quien provoca el aviso no lo recibe, como en los demás.
+* **Pantallas:** `Por preparar (N)` en Taller y en `Ver como Taller`, con `Subir ponchado`, `Prueba aprobada`, `Esperar aprobación del cliente` y `Fijar fecha`. En la ficha, `Aprobar` y `Nuevo pedido`, Tienda y Administrador también pueden poner la fecha si solo falta el archivo.
+* **Calendario y carga:** suman los pedidos `Por completar` con fecha. Si se les pasa la fecha, ahora salen como vencidos.
+* **`Solo cotización` a 360 px:** el texto cabe, con 9 px libres por lado.
+* **Agregado fuera del encargo:** `Subir corrección` en los diseños en prueba, y tocar un diseño lo abre en la Bóveda, donde se descarga el archivo para probarlo.
+* **Verificado:** build sin errores; 98 comprobaciones de `037` en transacción revertida, antes y después de aplicarla, incluido el `PED-0014` real de principio a fin y Taller leyendo 0 filas de las 9 tablas privadas; datos idénticos. Chromium a 360 y 1280 px con Administrador, Tienda, Taller y Encargado: 224 comprobaciones sin fallas.
+* **Con datos simulados:** en Chromium la sesión y los guardados fueron simulados. Falta probarlo en la app con cuentas reales y en celular.
+* **Por saber:** los ensayos revertidos sí consumen folios, así que el siguiente pedido de `taller-pruebas` se salta varios números. `PED-0014` ya existía y sale en `Por preparar`, pero no genera aviso mientras no cambie.
+* **Por validar:**
+  1. En celular se ven 3 tarjetas de `Por preparar` antes de las pestañas y del botón `Ver los N`; con diseños ocupan más de una pantalla.
+  2. Con productos de varios servicios en un pedido, el texto dice `Falta archivo de producción` en vez de `Falta ponchado`, porque la RPC no entrega el servicio de cada diseño.
+  3. Una cotización guardada con fecha la conserva al aprobarse aunque después le falten piezas. Ya pasaba antes; ahora además cuenta en la carga de ese día.

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
-import { faseDe } from '@/components/galeria-disenos'
+import { enPruebaDe, faseDe } from '@/components/galeria-disenos'
 import { Miniatura } from '@/components/miniatura'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -131,7 +131,7 @@ export function DetalleDiseno({
                   {fase === 'por_probar' ? PRUEBA[diseno.tipo_servicio].falta : 'Falta que el cliente apruebe la prueba'}
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  <AccionesPrueba diseno={diseno} />
+                  <AccionesPrueba {...enPruebaDe(diseno)} />
                 </div>
               </section>
             )}

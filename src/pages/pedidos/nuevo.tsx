@@ -80,9 +80,9 @@ export default function PaginaNuevoPedido() {
 
   const capturando = b.cliente !== null
   const cobra = puedeCobrar(yo.rol)
-  const faltas = faltasDeBorrador(b, disenos.data ?? [], cobra)
-  // Incompleto no se agenda: la fecha que se haya elegido antes no cuenta.
-  const porGuardar = faltas.length > 0 ? { ...b, fechaCompromiso: '' } : b
+  const { faltas, paraFecha } = faltasDeBorrador(b, disenos.data ?? [], cobra)
+  // Si falta algo más que el archivo no se agenda: la fecha que se haya elegido antes no cuenta.
+  const porGuardar = paraFecha.length > 0 ? { ...b, fechaCompromiso: '' } : b
   // Lo demás se recupera al volver.
   const sePierde = plan !== null || b.partidas.some((p) => p.foto !== null)
   useEffect(() => {
@@ -179,7 +179,7 @@ export default function PaginaNuevoPedido() {
   /** A dónde va el pedido al confirmarlo, para que no sea sorpresa. */
   const destino =
     faltas.length > 0
-      ? `Al confirmarlo queda en “Por completar”. Falta: ${faltas.join(', ')}.`
+      ? `Al confirmarlo queda en “Por completar”${porGuardar.fechaCompromiso ? ' con su fecha' : ''}. Falta: ${faltas.join(', ')}.`
       : b.fechaCompromiso
         ? 'Al confirmarlo pasa directo al taller.'
         : 'Al confirmarlo queda en “Por completar”. Falta: fecha de entrega.'
@@ -293,7 +293,8 @@ export default function PaginaNuevoPedido() {
                 <>
                   <Button
                     variant="outline"
-                    className="h-12 min-w-0 flex-1 px-2 leading-tight whitespace-normal sm:ml-auto sm:flex-none sm:px-6"
+                    // Sin `min-w-0`: a 360 px “cotización” se salía del botón.
+                    className="h-12 flex-1 px-2 leading-tight whitespace-normal sm:ml-auto sm:flex-none sm:px-6"
                     disabled={bloqueado}
                     onClick={() => finalizar(false)}
                   >
@@ -329,7 +330,7 @@ export default function PaginaNuevoPedido() {
       <ConfirmarAccion
         abierto={aviso === 'fecha'}
         titulo="No elegiste la fecha de entrega"
-        descripcion="Puedes guardarlo así: queda “Por completar” y el taller no lo ve hasta que le pongas la fecha."
+        descripcion="Puedes guardarlo así: queda “Por completar” hasta que el taller fije la fecha, o la pongas tú."
         textoConfirmar="Guardar sin fecha"
         textoVolver="Elegir fecha"
         destructiva={false}

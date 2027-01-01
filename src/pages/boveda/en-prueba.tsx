@@ -1,6 +1,6 @@
 import { Upload } from 'lucide-react'
 import { BotonDescargar } from '@/components/boton-descargar'
-import { imagenDe } from '@/components/galeria-disenos'
+import { enPruebaDe, imagenDe } from '@/components/galeria-disenos'
 import { InsigniaUrgente } from '@/components/insignias-pedido'
 import { Miniatura } from '@/components/miniatura'
 import { useMostrarMas } from '@/components/mostrar-mas'
@@ -55,7 +55,7 @@ export function EnPrueba({
                   </span>
                 </button>
                 <div className="flex flex-wrap items-center gap-2">
-                  <AccionesPrueba diseno={d} />
+                  <AccionesPrueba {...enPruebaDe(d)} />
                   {v?.archivo_produccion_path && rol !== 'tienda' && (
                     <BotonDescargar
                       ruta={v.archivo_produccion_path}

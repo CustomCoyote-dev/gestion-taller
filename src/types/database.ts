@@ -374,6 +374,7 @@ export type Notificacion = {
     | 'revision'
     | 'tag_nuevo'
     | 'esperando_fecha'
+    | 'ponchado_pendiente'
     | 'fecha_fijada'
     | 'prueba_ponchado'
   titulo: string
@@ -656,17 +657,28 @@ export type Database = {
       aprobar_prueba_ponchado: { Args: { p_version_id: string }; Returns: undefined }
       /** admin y operario. Avisa a tienda y admin. */
       pedir_aprobacion_prueba: { Args: { p_version_id: string; p_nota?: string }; Returns: undefined }
-      /** Todos menos tienda. Pedidos completos sin fecha: nada del cliente ni de dinero. */
-      pedidos_esperando_fecha: {
+      /** Todos menos tienda. Lo que Taller puede adelantar antes de empezar: nada del cliente ni de dinero. */
+      pedidos_por_preparar: {
         Args: Record<string, never>
         Returns: {
           id: string
           folio: string
           prioridad: Prioridad
+          fecha_compromiso: string | null
           productos: Pick<PartidaPedido, 'tipo_producto' | 'marca' | 'modelo' | 'servicio' | 'cantidad_total_piezas'>[]
+          disenos: {
+            id: string
+            nombre: string
+            imagen: string | null
+            fase: 'sin_archivo' | 'por_probar' | 'esperando_cliente' | 'listo'
+            version_vigente_id: string | null
+          }[]
+          faltas_tienda: ('anticipo' | 'productos' | 'diseno' | 'piezas' | 'nombres')[]
         }[]
       }
-      /** Todos menos tienda. Solo la primera fecha de un pedido completo; avisa a tienda y admin. */
+      /** Todos menos tienda. Lo agendado que todavía no llega al taller, sin decir qué pedidos son. */
+      carga_por_preparar: { Args: Record<string, never>; Returns: { fecha_compromiso: string; piezas: number }[] }
+      /** Todos menos tienda. Solo la primera fecha, si no falta nada de tienda; avisa a tienda y admin. */
       fijar_fecha_taller: { Args: { p_pedido_id: string; p_fecha: string }; Returns: undefined }
       /** Clientes activos para la bóveda: solo nombre y empresa. Es lo que usa el operario. */
       clientes_de_boveda: {

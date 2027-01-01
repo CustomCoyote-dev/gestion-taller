@@ -67,18 +67,36 @@ export function useColaTaller(activa = true) {
   })
 }
 
-export type PedidoEsperandoFecha = Database['public']['Functions']['pedidos_esperando_fecha']['Returns'][number]
+export type PedidoPorPreparar = Database['public']['Functions']['pedidos_por_preparar']['Returns'][number]
 
-/** Por RPC: Taller no lee los pedidos por completar, solo folio, prioridad y productos de estos. */
-export function useEsperandoFecha(activa: boolean) {
+/** Por RPC: Taller no lee los pedidos por completar, solo lo que puede adelantar de ellos. */
+export function usePorPreparar(activa: boolean) {
   return useQuery({
-    queryKey: ['taller', 'esperando-fecha'],
+    queryKey: ['taller', 'por-preparar'],
     enabled: activa,
     refetchInterval: 60_000,
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase.rpc('pedidos_esperando_fecha').abortSignal(signal)
+      const { data, error } = await supabase.rpc('pedidos_por_preparar').abortSignal(signal)
       if (error) throw error
       return data
+    },
+  })
+}
+
+/** Lo agendado que todavía no llega al taller, con la forma que usa `cargaPorDia`. */
+export function useCargaPorPreparar(activa: boolean) {
+  return useQuery({
+    queryKey: ['taller', 'carga-por-preparar'],
+    enabled: activa,
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc('carga_por_preparar').abortSignal(signal)
+      if (error) throw error
+      return data.map((x) => ({
+        fecha_compromiso: x.fecha_compromiso,
+        estado_general: 'en_preparacion' as const,
+        partidas_pedido: [{ cantidad_total_piezas: x.piezas }],
+      }))
     },
   })
 }

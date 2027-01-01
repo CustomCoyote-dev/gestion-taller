@@ -41,7 +41,7 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
   const cobra = puedeCobrar(usePerfil().rol)
   const disenos = useDisenos().data ?? []
   const { subtotal, iva, total } = totalesDe(b)
-  const faltas = faltasDeBorrador(b, disenos, cobra)
+  const { faltas, paraFecha } = faltasDeBorrador(b, disenos, cobra)
   const abono = b.abono.activo ? redondear(aNumero(b.abono.monto)) : 0
   const cambiarAbono = (cambios: Partial<typeof b.abono>) => cambiar({ abono: { ...b.abono, ...cambios } })
 
@@ -127,16 +127,20 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
 
       <Card className="gap-4 p-4">
         <h2 className="font-semibold">Entrega y fecha</h2>
-        {faltas.length === 0 ? (
+        {paraFecha.length === 0 ? (
           <ZonaError campo={CAMPO.fecha}>
             <CampoFechaCarga
-              ayuda="Con la fecha, el pedido pasa al taller. Sin ella, el taller la fija y te avisa."
+              ayuda={
+                faltas.length === 0
+                  ? 'Con la fecha, el pedido pasa al taller. Sin ella, el taller la fija y te avisa.'
+                  : `Falta ${faltas.join(', ')}: lo prepara el taller. Sin fecha, la fija el taller y te avisa.`
+              }
               valor={b.fechaCompromiso}
               onCambiar={(fechaCompromiso) => cambiar({ fechaCompromiso })}
             />
           </ZonaError>
         ) : (
-          <p className="text-sm text-muted-foreground">La fecha de entrega se pone cuando el pedido esté completo.</p>
+          <p className="text-sm text-muted-foreground">La fecha de entrega se pone cuando el pedido esté completo o solo falte su archivo.</p>
         )}
         <Casilla
           interruptor
