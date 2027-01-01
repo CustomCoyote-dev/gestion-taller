@@ -55,7 +55,7 @@ export function filaPartida(p: PartidaBorrador, id: string, foto: string | null,
   const estadoPiezas = estadoPiezasDe(p)
   if (!p.origen) throw new ErrorUsuario('Elige quién pone las piezas')
   const conNombres = ubicacionNombres(p.ubicaciones)
-  const nombres = conNombres
+  const nombres = conNombres && !p.listaPendiente
     ? listaNombres(
         p.nombres.map((n) => ({ ...n, falta: n.falta && estadoPiezas === 'recibido_parcial' })),
         conNombres.ubicacion,
@@ -74,7 +74,7 @@ export function filaPartida(p: PartidaBorrador, id: string, foto: string | null,
     matriz_tallas_colores: matrizDe(p),
     cantidad_total_piezas: piezas,
     lista_personalizacion: nombres.length > 0 ? nombres : null,
-    nombres_esperados: conNombres ? esperadosDe(p) : null,
+    nombres_esperados: conNombres ? esperadosDe(p, piezas) : null,
     origen_mercancia: p.origen,
     estado_piezas: estadoPiezas,
     cantidad_piezas_recibidas: estadoPiezas === 'completo_en_taller' ? piezas : 0,

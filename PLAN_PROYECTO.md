@@ -59,7 +59,8 @@
 - [x] **Bloque 3 (`2X` + `2X.1`–`2X.3`):** asistente de 3 pasos (`Cliente → Productos → Presupuesto`) con diseño en cada ubicación, botones en 3 niveles, interruptor `Urgente` legible (`1d26ada`), solo pedidos completos al taller (`029`), lista `Falta ponchado` priorizada (`030`) y fix para que Taller deje listo el diseño al subir archivo (`031`, `52f45bb`) — **APROBADO**
 - [x] **Bloque 4 (`2W`):** ponchado al crear el diseño (también Taller), filtro, orden y tags en MAYÚSCULAS con aviso al administrador (`f35f655`, `032`); chips en `Pendiente por…` y sonido opcional en avisos — **APROBADO**
 - [x] **Pulido UX — Bloque A (`bec9118`) + Eliminar cancelados sin abonos (`ad9c897`, `033`):** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario (`En curso`), rojo solo para lo grave y borrado lógico seguro por Tienda en pedidos cancelados sin pagos — **APROBADO**
-- [x] **Pulido UX — Bloque B (100% frontend; pendiente de revisión):** ficha en 3 pestañas, `Ya llegaron`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC y franja/enlace del Laboratorio
+- [x] **Pulido UX — Bloque B (`60dca42`, 100% frontend):** ficha en 3 pestañas, `Ya llegaron todas`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC, `Duplicar` producto y franja/enlace del Laboratorio — **APROBADO**
+- [x] **Ajuste: lista de nombres pendiente (100% frontend; pendiente de revisión):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar`
 - [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`033`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
@@ -614,3 +615,24 @@
 * **Sin probar:** guardado contra la base real, celulares reales y la app instalada. En PC, la franja cubre el área de trabajo, no la barra lateral.
 * **Por validar:** 1. `Ya llegaron todas` marca todos los productos del pedido; si llegó solo uno, se marca en `Productos`. Si era lo último que faltaba y ya hay fecha, el pedido pasa al taller en ese toque. 2. El precio se copia al duplicar: otro modelo puede costar distinto y hay que revisarlo en el paso 3. 3. El encargado sigue entrando primero a la ficha, porque el cambio se pidió para Administrador.
 * **Siguiente paso:** prueba en celular real y separar `taller-produccion` (`001`–`033`) y Laboratorio.
+
+### Revisión de Pulido UX — Bloque B (`60dca42`, 100% frontend) — APROBADO (sin correcciones bloqueantes)
+
+* **Ficha en 3 pestañas y `faltantes.tsx`:** Aprobado. Buen manejo de pestaña en URL (`?ver=`), anclas directas a la ubicación/producto faltante, `Ya llegaron todas` en un toque, y excelente corrección en `semaforos.tsx` para no enviar `estado_arte` si no se tocó manualmente (evitando pisar cálculos automáticos de la base).
+* **Vista Taller, tablero PC y `Duplicar`:** Aprobado. Excelente reducción de scroll en la guía (6 → 3.5 pantallas), 2 columnas en escritorio, tablero de 3 columnas en `≥ 1280 px`, `Ver como Taller` directo a la vista operativa para Admin, producto visible en `TarjetaTaller` y `duplicarPartida()` limpio (sin arrastrar ponchado, nombres ni estado de piezas).
+* **Laboratorio (`env.ts`, `franja-laboratorio.tsx`):** Aprobado. Validación estricta de URL (`http:`/`https:`), franja morada clara sin competir con alertas rojas, y enlace en `/ajustes` visible únicamente para Administrador.
+* **Las 4 decisiones planteadas quedan VALIDADAS Y APROBADAS.**
+* **Hito alcanzado:** **Código 100% cerrado y aprobado para lanzamiento.** Sigue únicamente la prueba manual de Nelson en celular real y PC, y la separación oficial de **`taller-produccion`** (`001`–`033`) + **Laboratorio (`taller-pruebas`, rama `pruebas`)**.
+
+### Ajuste corto: lista de nombres pendiente (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Alcance:** solo pantallas. Sin migraciones ni cambios de reglas o permisos.
+* **Captura y `Editar`:** con `El cliente manda la lista después` marcada, ya no se pide cuántas piezas llevan nombre ni se ve la lista; solo una nota. Se guarda `nombres_esperados` = total de piezas y lo escrito en ese borrador no se envía. Al desmarcarla regresa la lista.
+* **`Por completar`:** `Capturar nombres` abre una mini ventana solo con la lista del producto. Guarda con `editar_producto`, que llama a `guardar_lista_nombres` y `guardar_nombres_esperados` en una sola transacción: no puede quedar la lista guardada y el faltante abierto. Enter no guarda, para no mandar al taller una lista a medias.
+* **Aviso al pasar al taller:** sale al guardar desde la mini ventana y también desde `Editar`.
+* **Dos protecciones en `Editar`:** 1. Los nombres que el pedido ya tenía no se borran por marcar la casilla; la pantalla lo dice. 2. Un pedido de antes que esperaba, por ejemplo, 10 nombres de 24 piezas conserva ese 10 al editar otra cosa: cambiarlo subiría lo que se cobra.
+* **Textos:** sin ningún nombre capturado, las etiquetas, el taller y los PDF dicen `Falta la lista de nombres` en lugar de un número que no se conoce.
+* **Pedidos de antes sin ubicación de nombres:** conservan `Ir al producto`, porque primero hay que decir dónde van.
+* **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador, Tienda y Encargado: 176 comprobaciones nuevas, más las suites de los Bloques A y B (1,128) sin fallas. **Con datos simulados, no contra `taller-pruebas`:** no hubo datos temporales que borrar.
+* **Sin probar:** guardado contra la base real, celulares reales y los PDF con el texto nuevo.
+* **Por validar:** con precio por nombre y lista pendiente, el presupuesto cobra un nombre por cada pieza. Al capturar la lista el total baja a los nombres reales, así que el cliente puede ver primero un total más alto y el anticipo ya pedido no se recalcula.

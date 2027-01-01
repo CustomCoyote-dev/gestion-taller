@@ -29,7 +29,7 @@ import {
   totalNombresDe,
   totalPiezas,
 } from '@/lib/pedidos'
-import { esperadosDe, filasUsadas, textoFaltantes } from '@/lib/nombres'
+import { FALTA_LISTA } from '@/lib/nombres'
 import { pesos, plural } from '@/lib/texto'
 import { CampoReferencia } from '@/pages/pedidos/campo-referencia'
 import { CamposEntrega } from '@/pages/pedidos/campos-entrega'
@@ -176,17 +176,12 @@ export function PasoResumen({ b, cambiar }: PropsPaso) {
                 <p className="text-sm break-words text-muted-foreground">
                   {p.ubicaciones.map((u) => u.ubicacion.trim() + (u.tipo === 'etiqueta' ? ' (etiqueta cosida)' : '')).join(', ')}
                 </p>
-                {totalNombresDe(p) > 0 && (
-                  <p className="text-sm">
-                    {plural(totalNombresDe(p), 'pieza')} con nombre
-                    {esperadosDe(p) !== null && (
-                      <span className="font-medium text-amber-900">
-                        {' '}
-                        · {textoFaltantes(totalNombresDe(p) - filasUsadas(p.nombres).length)}
-                      </span>
-                    )}
-                  </p>
-                )}
+                {totalNombresDe(p) > 0 &&
+                  (p.listaPendiente ? (
+                    <p className="text-sm font-medium text-amber-900">{FALTA_LISTA}</p>
+                  ) : (
+                    <p className="text-sm">{plural(totalNombresDe(p), 'pieza')} con nombre</p>
+                  ))}
                 <SemaforoDual arte={estadoArteDe(p, disenos)} piezas={estadoPiezasDe(p)} servicio={p.servicio} />
               </div>
             </li>

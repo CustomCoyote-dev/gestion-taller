@@ -38,10 +38,8 @@ export function leerPegado(texto: string): FilaNombre[] {
 /** Solo cuenta si el producto tiene una ubicación de nombres: al quitarla no se pierde lo escrito. */
 export type NombresBorrador = {
   nombres: FilaNombre[]
-  /** El cliente manda la lista después. */
+  /** El cliente manda la lista después: mientras esté marcada, lo escrito aquí no cuenta. */
   listaPendiente: boolean
-  /** Cuántas piezas llevarán nombre, si la lista está pendiente. */
-  nombresEsperados: string
   /** Lista pegada que todavía no se agrega. */
   nombresPegados: string
 }
@@ -149,15 +147,10 @@ export function filasUsadas(filas: FilaNombre[]) {
 }
 
 export function problemaNombres(b: NombresBorrador, grupos: GrupoPiezas[], piezas: number): string | null {
+  if (b.listaPendiente) return null
   if (b.nombresPegados.trim()) return 'todavía no agregas la lista que pegaste. Presiona “Agregar a la lista” o bórrala'
   const usadas = filasUsadas(b.nombres)
-  if (b.listaPendiente) {
-    const esperados = Number(b.nombresEsperados)
-    if (!(Number.isInteger(esperados) && esperados > 0)) return 'escribe cuántas piezas llevarán nombre'
-    if (esperados > piezas) return `esperas ${esperados} nombres y solo hay ${piezas} piezas`
-  } else if (usadas.length === 0) {
-    return 'escribe al menos un nombre, o marca “El cliente manda la lista después”'
-  }
+  if (usadas.length === 0) return 'escribe al menos un nombre, o marca “El cliente manda la lista después”'
   if (usadas.some((f) => f.texto.length > 80 || f.talla.length > 20 || f.color.length > 40 || f.ubicacion.length > 60)) {
     return 'hay un renglón demasiado largo (nombre: 80 letras, talla: 20, color: 40, ubicación: 60)'
   }
@@ -165,10 +158,9 @@ export function problemaNombres(b: NombresBorrador, grupos: GrupoPiezas[], pieza
   return problemasPiezas(b.nombres, grupos, piezas)[0] ?? null
 }
 
-/** Lo que se guarda: `null` si la lista ya está completa. */
-export function esperadosDe(b: NombresBorrador): number | null {
-  const esperados = b.listaPendiente ? Number(b.nombresEsperados) || 0 : 0
-  return esperados > filasUsadas(b.nombres).length ? esperados : null
+/** Lo que se guarda: `null` si la lista ya está. Pendiente, no se sabe cuántos serán: se cuentan todas las piezas. */
+export function esperadosDe(b: NombresBorrador, piezas: number): number | null {
+  return b.listaPendiente && piezas > 0 ? piezas : null
 }
 
 type ConLista = { lista_personalizacion: NombreLista[] | null; nombres_esperados: number | null }
@@ -182,7 +174,11 @@ export function nombresFaltantes(p: ConLista): number {
   return totalNombres(p) - (p.lista_personalizacion?.length ?? 0)
 }
 
-export const textoFaltantes = (n: number) => (n === 1 ? 'Falta 1 nombre' : `Faltan ${n} nombres`)
+export const FALTA_LISTA = 'Falta la lista de nombres'
+
+/** Sin ninguno escrito no se sabe cuántos serán: no se dice un número. */
+export const textoFaltantes = (n: number, escritos: number) =>
+  escritos === 0 ? FALTA_LISTA : n === 1 ? 'Falta 1 nombre' : `Faltan ${n} nombres`
 
 export const NOTA_FALTA = '* Esta prenda todavía no llega.'
 

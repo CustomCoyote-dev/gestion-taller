@@ -1,4 +1,4 @@
-import { anticipoFaltante, anticipoFaltanteDe, estadoArteDe, estadoPiezasDe, type Borrador } from '@/lib/pedidos'
+import { anticipoFaltante, anticipoFaltanteDe, estadoArteDe, estadoPiezasDe, totalPiezas, type Borrador } from '@/lib/pedidos'
 import { esperadosDe } from '@/lib/nombres'
 import type { DisenoConDetalle } from '@/hooks/use-disenos'
 import type { PartidaPedido, Pedido, Servicio } from '@/types/database'
@@ -39,7 +39,7 @@ export function faltasDeBorrador(b: Borrador, disenos: DisenoConDetalle[], cobra
       servicio: p.servicio,
       estado_arte: estadoArteDe(p, disenos),
       estado_piezas: estadoPiezasDe(p),
-      nombres_esperados: p.ubicaciones.some((u) => u.tipo === 'nombres') ? esperadosDe(p) : null,
+      nombres_esperados: p.ubicaciones.some((u) => u.tipo === 'nombres') ? esperadosDe(p, totalPiezas(p)) : null,
     })),
     cobra ? anticipoFaltanteDe(b) : 0,
   )

@@ -119,7 +119,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
       {trabajando && porHacer.length === 0 && (
         <section ref={cierre} aria-label="Terminar" className="scroll-mt-[calc(var(--alto-avisos)+1rem)] space-y-3 rounded-xl border-2 border-emerald-700 bg-card p-4">
           <p className="text-xl font-semibold">Ya está todo. Revisa las piezas y entrega.</p>
-          {faltan > 0 && <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)}. No puedes terminar sin la lista completa.</p>}
+          {faltan > 0 && <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan, t.lista_personalizacion?.length ?? 0)}. No puedes terminar sin la lista completa.</p>}
           {porRevisar(t) ? (
             <Button className="h-14 w-full text-lg" disabled={avance.isPending} onClick={primeraPieza}>
               {t.revision === 'muestra' ? 'La muestra ya se aprobó' : 'La primera pieza quedó bien'}

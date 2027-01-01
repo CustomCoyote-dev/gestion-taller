@@ -1,12 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { useRefrescarPedido, type PartidaDetalle } from '@/hooks/use-pedidos'
-import { esperadosDe, filaNombre, listaNombres, nombresFaltantes, totalNombres, type NombresBorrador } from '@/lib/nombres'
+import { avisandoSiPasa } from '@/hooks/use-gestion'
+import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
+import { esperadosDe, filaNombre, listaNombres, type NombresBorrador } from '@/lib/nombres'
 import {
   aNumero,
   coloresDe,
   filaNueva,
   matrizDe,
+  totalPiezas,
   ubicacionNombres,
   ubicacionSiguiente,
   type CantidadesBorrador,
@@ -56,8 +58,7 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
     modelo: p.modelo ?? '',
     nombres,
     nombresPegados: '',
-    listaPendiente: nombresFaltantes(p) > 0,
-    nombresEsperados: nombresFaltantes(p) > 0 ? String(totalNombres(p)) : '',
+    listaPendiente: p.nombres_esperados !== null,
     modo: soloColor ? 'colores' : porTallas ? 'tallas' : 'unica',
     cantidadUnica: porTallas ? '' : String(p.cantidad_total_piezas || ''),
     filas,
@@ -80,7 +81,16 @@ export function edicionDe(p: PartidaDetalle): EdicionPartida {
   }
 }
 
-export function useEditarPartida(pedidoId: string, partidaId: string) {
+/**
+ * Con la lista pendiente se esperan nombres para todas las piezas. Los pedidos de antes que dicen
+ * cuántos serán lo conservan: es lo que se cobra, y editar otra cosa no debe cambiarlo.
+ */
+function esperadosAlEditar(edicion: EdicionPartida, antes: number | null, piezasAntes: number): number {
+  const esperados = esperadosDe(edicion, totalPiezas(edicion)) ?? 0
+  return antes !== null && antes < piezasAntes ? Math.min(antes, esperados) : esperados
+}
+
+export function useEditarPartida(pedido: Pick<PedidoDetalle, 'id' | 'folio'>, partidaId: string) {
   const refrescar = useRefrescarPedido()
   return useMutation({
     mutationFn: async ({
@@ -89,6 +99,7 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
       marcaAntes,
       modeloAntes,
       esperadosAntes,
+      piezasAntes,
       edicion,
       solicitudes,
     }: {
@@ -97,42 +108,51 @@ export function useEditarPartida(pedidoId: string, partidaId: string) {
       marcaAntes: string | null
       modeloAntes: string | null
       esperadosAntes: number | null
+      piezasAntes: number
       edicion: EdicionPartida
       solicitudes: string[]
     }) => {
       const conNombres = ubicacionNombres(edicion.ubicaciones)
-      const { data, error } = await supabase.rpc('editar_producto', {
-        p_partida_id: partidaId,
-        p_antes: antes,
-        p_matriz: matrizDe(edicion),
-        p_ubicaciones: edicion.ubicaciones.map((u) => ({
-          id: u.id,
-          tipo: u.tipo,
-          ubicacion: u.ubicacion.trim(),
-          ancho: u.ancho ? aNumero(u.ancho) : null,
-          alto: u.alto ? aNumero(u.alto) : null,
-          unidad: u.unidad,
-          instrucciones: textoONulo(u.instrucciones),
-          colores: coloresDe(edicion, u) ?? undefined,
-        })),
-        p_nombres_antes: nombresAntes,
-        p_nombres: conNombres ? listaNombres(edicion.nombres, conNombres.ubicacion) : [],
-        p_solicitudes: solicitudes,
-        p_marca_antes: marcaAntes,
-        p_marca: edicion.marca,
-        p_modelo_antes: modeloAntes,
-        p_modelo: edicion.modelo,
-        p_esperados_antes: esperadosAntes,
-        p_esperados: (conNombres && esperadosDe(edicion)) ?? 0,
+      // Lo escrito con la casilla marcada no cuenta, pero lo que el pedido ya tenía no se borra.
+      const nombres = !conNombres
+        ? []
+        : edicion.listaPendiente
+          ? (nombresAntes ?? [])
+          : listaNombres(edicion.nombres, conNombres.ubicacion)
+      return avisandoSiPasa(pedido.id, async () => {
+        const { data, error } = await supabase.rpc('editar_producto', {
+          p_partida_id: partidaId,
+          p_antes: antes,
+          p_matriz: matrizDe(edicion),
+          p_ubicaciones: edicion.ubicaciones.map((u) => ({
+            id: u.id,
+            tipo: u.tipo,
+            ubicacion: u.ubicacion.trim(),
+            ancho: u.ancho ? aNumero(u.ancho) : null,
+            alto: u.alto ? aNumero(u.alto) : null,
+            unidad: u.unidad,
+            instrucciones: textoONulo(u.instrucciones),
+            colores: coloresDe(edicion, u) ?? undefined,
+          })),
+          p_nombres_antes: nombresAntes,
+          p_nombres: nombres,
+          p_solicitudes: solicitudes,
+          p_marca_antes: marcaAntes,
+          p_marca: edicion.marca,
+          p_modelo_antes: modeloAntes,
+          p_modelo: edicion.modelo,
+          p_esperados_antes: esperadosAntes,
+          p_esperados: conNombres ? esperadosAlEditar(edicion, esperadosAntes, piezasAntes) : 0,
+        })
+        if (error) throw error
+        return data
       })
-      if (error) throw error
-      return data
     },
-    onSuccess: ({ version }) =>
+    onSuccess: ({ data: { version }, promovido }) =>
       toast.success(
-        `Cambios guardados${version > 1 ? ` · orden v${version}. Imprime de nuevo la Hoja de Producción` : ''}`,
+        `${promovido ? `${pedido.folio} está completo y pasó al taller` : 'Cambios guardados'}${version > 1 ? ` · orden v${version}. Imprime de nuevo la Hoja de Producción` : ''}`,
         { duration: 8000 },
       ),
-    onSettled: () => refrescar(pedidoId),
+    onSettled: () => refrescar(pedido.id),
   })
 }

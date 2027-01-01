@@ -283,7 +283,6 @@ export function partidaNueva(): PartidaBorrador {
     nombres: [],
     nombresPegados: '',
     listaPendiente: false,
-    nombresEsperados: '',
     precios: { prenda: '', bordados: {}, nombre: '', ponchado: '' },
     ubicaciones: [ubicacionNueva()],
   }
@@ -312,7 +311,6 @@ export function duplicarPartida(p: PartidaBorrador): PartidaBorrador {
     nombres: [],
     nombresPegados: '',
     listaPendiente: false,
-    nombresEsperados: '',
     ubicaciones,
     precios: {
       ...p.precios,
@@ -428,9 +426,9 @@ export function disenosUsados(b: Borrador): string[] {
   return [...new Set([...b.disenosPrevios, ...b.partidas.flatMap((p) => p.ubicaciones.map((u) => u.disenoId))])].filter(Boolean)
 }
 
-/** Los nombres por cobrar: los escritos, o los que se esperan si la lista está pendiente. */
+/** Los nombres por cobrar: los escritos, o uno por pieza si la lista está pendiente. */
 export function totalNombresDe(p: ConNombres): number {
-  return ubicacionNombres(p.ubicaciones) ? Math.max(filasUsadas(p.nombres).length, esperadosDe(p) ?? 0) : 0
+  return ubicacionNombres(p.ubicaciones) ? (esperadosDe(p, totalPiezas(p)) ?? filasUsadas(p.nombres).length) : 0
 }
 
 // --- Precios por partes --------------------------------------------------------------

@@ -11,8 +11,10 @@ import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/h
 import { anticipoDe, faltasDe } from '@/lib/completo'
 import { mensajeError } from '@/lib/errores'
 import { ETIQUETA_PIEZAS, FALTA_ARCHIVO } from '@/lib/etiquetas'
-import { puedeCambiarProductos, puedeCobrar } from '@/lib/pedidos'
+import { FALTA_LISTA } from '@/lib/nombres'
+import { puedeCambiarProductos, puedeCobrar, puedeEditarPartida, ubicacionNombres } from '@/lib/pedidos'
 import { pesos } from '@/lib/texto'
+import { CapturarNombres } from '@/pages/pedidos/capturar-nombres'
 
 export type PestanaPedido = 'resumen' | 'productos' | 'historial'
 
@@ -86,8 +88,13 @@ export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestan
         {partidas
           .filter((p) => p.nombres_esperados !== null)
           .map((p) => (
-            <Renglon key={p.id} texto={`Falta la lista de nombres${de(p)}`}>
-              <Ir onClick={() => irA('productos', anclaDe(p.id))}>Ir al producto</Ir>
+            <Renglon key={p.id} texto={FALTA_LISTA + de(p)}>
+              {puedeEditarPartida(rol, pedido.estado_general) && ubicacionNombres(p.ubicaciones_partida) ? (
+                <CapturarNombres pedido={pedido} partida={p} />
+              ) : (
+                // Pedidos de antes, sin decir dónde van: primero hay que ponerles su ubicación.
+                <Ir onClick={() => irA('productos', anclaDe(p.id))}>Ir al producto</Ir>
+              )}
             </Renglon>
           ))}
         {faltas.length === 0 && !pedido.fecha_compromiso && (

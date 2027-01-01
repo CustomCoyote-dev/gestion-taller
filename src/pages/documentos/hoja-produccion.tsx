@@ -241,7 +241,7 @@ function UbicacionNombres({ ubicacion: u, numero, partida: p }: PropsUbicacion &
           <Dato nombre="Letra e hilo">{u.instrucciones ?? 'Sin capturar'}</Dato>
           {p.nombresFaltantes > 0 && (
             <Text style={[e.negrita, { color: COLOR.rojo }]}>
-              {textoFaltantes(p.nombresFaltantes).toUpperCase()} POR RECIBIR. No terminar sin la lista completa.
+              {textoFaltantes(p.nombresFaltantes, p.nombres.length).toUpperCase()} POR RECIBIR. No terminar sin la lista completa.
             </Text>
           )}
         </View>

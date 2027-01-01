@@ -101,7 +101,7 @@ export function InsigniaNombres({ partida }: { partida: Parameters<typeof nombre
   if (faltan <= 0) return null
   return (
     <Badge variant="outline" className={AMARILLO}>
-      {textoFaltantes(faltan)}
+      {textoFaltantes(faltan, partida.lista_personalizacion?.length ?? 0)}
     </Badge>
   )
 }

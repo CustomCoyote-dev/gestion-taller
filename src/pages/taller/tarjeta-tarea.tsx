@@ -58,6 +58,7 @@ export function TarjetaTarea({
   const puntadas = vigente?.conteo_puntadas ? `${vigente.conteo_puntadas.toLocaleString('es-MX')} puntadas` : null
   const parametros = leerParametros(t.servicio, vigente?.perfil_material_parametros ?? null)
   const faltan = tarea.tipo === 'nombres' ? nombresFaltantes(t) : 0
+  const escritos = t.lista_personalizacion?.length ?? 0
   const nombresHechos = tarea.nombres.filter((n) => t.avance_taller[n.clave]).length
   const terminado = t.estado_produccion === 'terminado'
 
@@ -68,7 +69,7 @@ export function TarjetaTarea({
         faltaArchivo && (diseno ? FALTA_ARCHIVO[t.servicio] : 'Falta diseño'),
         tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && 'Sin instrucciones',
         tarea.sinLlegar > 0 && `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`,
-        faltan > 0 && textoFaltantes(faltan),
+        faltan > 0 && textoFaltantes(faltan, escritos),
       ]
         .filter(Boolean)
         .join(' · ')
@@ -253,7 +254,7 @@ export function TarjetaTarea({
           </section>
 
           {faltan > 0 && (
-            <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
+            <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan, escritos)}. Tienda tiene que mandar la lista completa.</p>
           )}
 
           {/* Solo si un administrador la pidió. Va una sola vez, en el primer bordado. */}

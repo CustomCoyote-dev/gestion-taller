@@ -184,7 +184,7 @@ function UbicacionCliente({ ubicacion: u, numero, partida: p }: { ubicacion: Ubi
         {u.tipo === 'diseno' && <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>}
         {u.instrucciones && <Dato nombre={u.tipo === 'nombres' ? 'Letra e hilo' : 'Indicaciones'}>{u.instrucciones}</Dato>}
         {u.tipo === 'nombres' && p.nombresFaltantes > 0 && (
-          <Text style={e.negrita}>{textoFaltantes(p.nombresFaltantes)} por recibir.</Text>
+          <Text style={e.negrita}>{textoFaltantes(p.nombresFaltantes, p.nombres.length)} por recibir.</Text>
         )}
       </View>
     </View>

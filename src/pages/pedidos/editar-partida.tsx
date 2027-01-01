@@ -71,13 +71,14 @@ export function EditarPartida(props: Props) {
 }
 
 function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => void }) {
-  const guardar = useEditarPartida(pedido.id, partida.id)
+  const guardar = useEditarPartida(pedido, partida.id)
   // Se fija al abrir: si otra persona edita mientras tanto, la base lo detecta.
   const [antes] = useState(() => especificacionDe(partida))
   const [nombresAntes] = useState(partida.lista_personalizacion)
   const [marcaAntes] = useState(partida.marca)
   const [modeloAntes] = useState(partida.modelo)
   const [esperadosAntes] = useState(partida.nombres_esperados)
+  const [piezasAntes] = useState(partida.cantidad_total_piezas)
   const [edicion, setEdicion] = useState(() => edicionDe(partida))
   const [capturadas, setCapturadas] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -100,6 +101,8 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
     (x) => x.diseno_id && !edicion.ubicaciones.some((u) => u.id === x.id && u.tipo === 'diseno'),
   )
 
+  const guardados = nombresAntes?.length ?? 0
+
   const cambiaCobro = partida.ubicaciones_partida.some((x) => {
     const u = edicion.ubicaciones.find((y) => y.id === x.id)
     return !!x.ubicaciones_precios?.precio && !!u && String(coloresDe(edicion, u)) !== String(x.colores)
@@ -118,11 +121,14 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
       problemaMarca(partida.tipo_producto, edicion.marca) ??
       problemaCantidades(edicion) ??
       problemaUbicaciones(edicion.ubicaciones, edicion) ??
-      (conNombres ? problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) : null)
+      (conNombres ? problemaNombres(edicion, gruposDe(matrizDe(edicion)), total) : null) ??
+      (conNombres && edicion.listaPendiente && guardados > total
+        ? `el pedido ya tiene ${plural(guardados, 'nombre')} y solo ${plural(total, 'pieza')}. Desmarca “El cliente manda la lista después” y quita los que sobran`
+        : null)
     setError(problema && problema[0].toUpperCase() + problema.slice(1))
     if (problema) return
     guardar.mutate(
-      { antes, nombresAntes, marcaAntes, modeloAntes, esperadosAntes, edicion, solicitudes: capturadas },
+      { antes, nombresAntes, marcaAntes, modeloAntes, esperadosAntes, piezasAntes, edicion, solicitudes: capturadas },
       { onSuccess: onCerrar },
     )
   }
@@ -206,6 +212,7 @@ function DialogoEditar({ pedido, partida, onCerrar }: Props & { onCerrar: () => 
                       servicio={partida.servicio}
                       ubicacion={u.ubicacion}
                       parcial={partida.estado_piezas === 'recibido_parcial'}
+                      guardados={guardados}
                       onCambiar={cambiar}
                     />
                   )}

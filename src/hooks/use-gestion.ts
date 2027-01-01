@@ -21,12 +21,21 @@ export async function actualizarSemaforos(
   partidaId: string,
   cambios: Partial<Semaforos>,
 ): Promise<{ promovido: boolean }> {
+  const { promovido } = await avisandoSiPasa(pedido.id, async () => {
+    const { error } = await supabase.from('partidas_pedido').update(cambios).eq('id', partidaId).select('id').single()
+    if (error) throw error
+  })
+  return { promovido }
+}
+
+/** Hace un cambio y dice si con él la base pasó el pedido al taller. */
+export async function avisandoSiPasa<T>(pedidoId: string, cambio: () => Promise<T>): Promise<{ data: T; promovido: boolean }> {
   // Se lee justo antes: la pantalla puede tener un estado viejo.
-  const antes = await estadoDe(pedido.id)
-  const { error } = await supabase.from('partidas_pedido').update(cambios).eq('id', partidaId).select('id').single()
-  if (error) throw error
-  const estado = await estadoDe(pedido.id)
-  return { promovido: antes === 'en_preparacion' && estado === 'listo_para_producir' }
+  const antes = await estadoDe(pedidoId)
+  const data = await cambio()
+  // Ya se guardó: si aquí se corta la red, solo se pierde el aviso.
+  const estado = antes === 'en_preparacion' ? await estadoDe(pedidoId).catch(() => null) : null
+  return { data, promovido: estado === 'listo_para_producir' }
 }
 
 async function estadoDe(pedidoId: string): Promise<EstadoGeneral> {
