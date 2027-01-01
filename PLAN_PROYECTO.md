@@ -61,8 +61,8 @@
 - [x] **Pulido UX — Bloque A (`bec9118`) + Eliminar cancelados sin abonos (`ad9c897`, `033`):** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario (`En curso`), rojo solo para lo grave y borrado lógico seguro por Tienda en pedidos cancelados sin pagos — **APROBADO**
 - [x] **Pulido UX — Bloque B (`60dca42`, 100% frontend):** ficha en 3 pestañas, `Ya llegaron todas`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC, `Duplicar` producto y franja/enlace del Laboratorio — **APROBADO**
 - [x] **Ajuste: lista de nombres pendiente (100% frontend; pendiente de revisión):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar`
-- [x] **Catálogo visual por modelo y colores reales (`034`; pendiente de revisión):** 1 tarjeta por modelo, colores reales con foto en los pedidos y 348 fotos de Basic Cap en `taller-pruebas`
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`034`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Catálogo visual por modelo y colores reales (`034`, `035`; pendiente de revisión):** 1 tarjeta por modelo, colores reales con foto en los pedidos y 348 fotos de Basic Cap en `taller-pruebas`
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`035`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -657,3 +657,10 @@
 * **Verificado:** build sin errores; `034` con 37 comprobaciones en transacción revertida, antes y después de aplicarla, con Taller leyendo 0 filas de las 9 tablas privadas; Chromium a 360 y 1280 px con Administrador, Tienda y Taller, 336 comprobaciones nuevas y 176 de la suite de nombres, sin fallas.
 * **Con datos simulados:** en Chromium se usaron las 348 filas y fotos reales, pero la sesión y los guardados fueron simulados. Falta probar en la app con una cuenta real y en celular.
 * **Por validar:** en un pedido ya guardado, cambiar solo el color no cambia la foto, y cambiar el modelo pone la portada del nuevo, no la del color elegido. La foto puede quedar de un color distinto al pedido.
+
+### Ajuste corto: la foto sigue al color al editar (Claude, 2027-01-01) — PENDIENTE DE REVISIÓN
+
+* **Decidido por Nelson:** resuelve lo que quedó por validar en la entrega anterior.
+* **Migración `035_foto_sigue_al_color.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`): al editar el color o el modelo de un producto guardado, su foto es la de su primer color; si el modelo no la tiene, su portada. Cambiar cantidades u otros colores no la mueve.
+* **No se tocan** las fotos propias ni, mientras no cambie el modelo, una del catálogo elegida a mano que sea de otro modelo. Los pedidos ya guardados no cambian hasta que se editen.
+* **Verificado:** 48 comprobaciones en transacción revertida, antes y después de aplicarla, con un guardado completo por `editar_producto` sobre las fotos reales y Taller leyendo 0 filas de las 9 tablas privadas. Pedidos y productos quedaron idénticos. Build sin errores; sin cambios de pantallas.

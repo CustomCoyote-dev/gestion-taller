@@ -177,7 +177,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `estacion_asignada` (TEXT NOT NULL CHECK: `bordado` | `laser` | `vinil`)
 * `descripcion_producto` (TEXT — tela y notas, opcional)
 * `modelo` (TEXT ≤ 60, opcional; en lo que no es gorra puede traer también la marca)
-* `foto_producto_path` (TEXT — ruta en Storage privado). Al cambiar marca o modelo, la base pone la foto del catálogo con el mismo tipo, marca y modelo. Una foto propia no se toca. Si el modelo tiene una foto por color (`catalogo_fotos.color`), su portada es la que no tiene color; si no hay, la negra; si no, la primera por color. Al capturar un pedido, la foto es la del primer color elegido.
+* `foto_producto_path` (TEXT — ruta en Storage privado). Al cambiar marca o modelo, la base pone la foto del catálogo con el mismo tipo, marca y modelo. Una foto propia no se toca. Si el modelo tiene una foto por color (`catalogo_fotos.color`), su portada es la que no tiene color; si no hay, la negra; si no, la primera por color. Al capturar o editar un pedido, la foto es la del primer color elegido.
 * `matriz_tallas_colores` (JSONB — ej. `[{"color": "Azul Marino", "XS": 0, "S": 2, "M": 5, "L": 3, "XL": 0}]` o `{"cantidad_unica": 30}`)
 * `cantidad_total_piezas` (INT NOT NULL DEFAULT 0)
 * `lista_personalizacion` (JSONB — lista estructurada de nombres/textos individuales)
