@@ -1,0 +1,147 @@
+import { useMutation } from '@tanstack/react-query'
+import { ArrowRight, PackageCheck, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { toast } from 'sonner'
+import { FechaEntrega } from '@/components/fecha-entrega'
+import { Button } from '@/components/ui/button'
+import { usePerfil } from '@/contexts/auth-context'
+import { actualizarSemaforos } from '@/hooks/use-gestion'
+import { useRefrescarPedido, type PartidaDetalle, type PedidoDetalle } from '@/hooks/use-pedidos'
+import { anticipoDe, faltasDe } from '@/lib/completo'
+import { mensajeError } from '@/lib/errores'
+import { ETIQUETA_PIEZAS, FALTA_ARCHIVO } from '@/lib/etiquetas'
+import { puedeCambiarProductos, puedeCobrar } from '@/lib/pedidos'
+import { pesos } from '@/lib/texto'
+
+export type PestanaPedido = 'resumen' | 'productos' | 'historial'
+
+/** Para llegar directo a un producto o a una ubicación de la pestaña Productos. */
+export const anclaDe = (id: string) => `en-${id}`
+
+/** La primera ubicación sin diseño o sin su archivo; si no se sabe cuál, el producto. */
+function dondeFaltaDiseno(p: PartidaDetalle): string {
+  const u = p.ubicaciones_partida.find((x) => x.tipo === 'diseno' && !x.disenos_boveda?.vigentes[0]?.archivo_produccion_path)
+  return anclaDe(u?.id ?? p.id)
+}
+
+/** Lo que falta para que el pedido llegue al taller. Cada renglón se resuelve ahí mismo o lleva a donde se resuelve. */
+export function Faltantes({ pedido, irA }: { pedido: PedidoDetalle; irA: (pestana: PestanaPedido, ancla?: string) => void }) {
+  const { rol } = usePerfil()
+  const partidas = pedido.partidas_pedido
+  const faltas = faltasDe(pedido)
+  const anticipo = anticipoDe(pedido)
+  const varios = partidas.length > 1
+  const de = (p: PartidaDetalle) => (varios ? `: ${p.tipo_producto}` : '')
+  const sinPiezas = partidas.filter((p) => p.estado_piezas !== 'completo_en_taller')
+
+  return (
+    <section
+      aria-label="Qué falta"
+      className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+    >
+      <p>
+        <strong>El taller todavía no ve este pedido.</strong>{' '}
+        {faltas.length === 0
+          ? 'Ya solo falta la fecha de entrega: al ponerla pasa al taller.'
+          : pedido.fecha_compromiso
+            ? 'Al completarlo pasa al taller con la fecha que ya tiene.'
+            : 'Al completarlo podrás ponerle fecha de entrega.'}
+      </p>
+      <ul className="divide-y divide-amber-200">
+        {anticipo > 0 && (
+          <Renglon texto={`Faltan ${pesos(anticipo)} del anticipo`}>
+            {puedeCobrar(rol) && <Ir onClick={() => irA('historial')}>Ir a pagos</Ir>}
+          </Renglon>
+        )}
+        {partidas.length === 0 && (
+          <Renglon texto="Falta al menos un producto">
+            {puedeCambiarProductos(rol, pedido) && (
+              <Button asChild variant="outline" className="h-11 bg-card">
+                <Link to={`/pedidos/${pedido.id}/agregar`}>
+                  <Plus aria-hidden />
+                  Agregar producto
+                </Link>
+              </Button>
+            )}
+          </Renglon>
+        )}
+        {partidas
+          .filter((p) => p.estado_arte !== 'listo')
+          .map((p) => (
+            <Renglon key={p.id} texto={`${p.estado_arte === 'pendiente' ? 'Falta diseño' : FALTA_ARCHIVO[p.servicio]}${de(p)}`}>
+              <Ir onClick={() => irA('productos', dondeFaltaDiseno(p))}>Ir al diseño</Ir>
+            </Renglon>
+          ))}
+        {/* Con una parte ya se puede empezar: recibido parcial por sí solo no detiene el pedido. */}
+        {faltas.includes('piezas') && (
+          <Renglon
+            texto={`Faltan piezas: ${sinPiezas
+              .map((p) => (varios ? `${p.tipo_producto} (${ETIQUETA_PIEZAS[p.estado_piezas].toLowerCase()})` : ETIQUETA_PIEZAS[p.estado_piezas].toLowerCase()))
+              .join(', ')}`}
+          >
+            <YaLlegaron pedido={pedido} partidas={sinPiezas} />
+          </Renglon>
+        )}
+        {partidas
+          .filter((p) => p.nombres_esperados !== null)
+          .map((p) => (
+            <Renglon key={p.id} texto={`Falta la lista de nombres${de(p)}`}>
+              <Ir onClick={() => irA('productos', anclaDe(p.id))}>Ir al producto</Ir>
+            </Renglon>
+          ))}
+        {faltas.length === 0 && !pedido.fecha_compromiso && (
+          <li className="py-2">
+            <FechaEntrega pedido={pedido} completo />
+          </li>
+        )}
+      </ul>
+    </section>
+  )
+}
+
+function Renglon({ texto, children }: { texto: string; children: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
+      <span className="min-w-0 flex-1 basis-40 font-medium break-words">{texto}</span>
+      {children}
+    </li>
+  )
+}
+
+function Ir({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <Button variant="outline" className="h-11 bg-card" onClick={onClick}>
+      {children}
+      <ArrowRight aria-hidden />
+    </Button>
+  )
+}
+
+/** Un toque: todo lo que faltaba queda completo. Si era lo último, la base pasa el pedido al taller. */
+function YaLlegaron({ pedido, partidas }: { pedido: PedidoDetalle; partidas: PartidaDetalle[] }) {
+  const refrescar = useRefrescarPedido()
+  const guardar = useMutation({
+    mutationFn: async () => {
+      let promovido = false
+      for (const p of partidas) {
+        const r = await actualizarSemaforos(pedido, p.id, {
+          estado_piezas: 'completo_en_taller',
+          cantidad_piezas_recibidas: p.cantidad_total_piezas,
+        })
+        promovido ||= r.promovido
+      }
+      return promovido
+    },
+    onSuccess: (promovido) =>
+      toast.success(promovido ? `${pedido.folio} está completo y pasó al taller` : 'Piezas completas en el taller'),
+    onError: (error) => toast.error(mensajeError(error)),
+    onSettled: () => refrescar(pedido.id),
+  })
+  return (
+    <Button className="h-11" disabled={guardar.isPending} onClick={() => guardar.mutate()}>
+      <PackageCheck aria-hidden />
+      {guardar.isPending ? 'Guardando…' : 'Ya llegaron todas'}
+    </Button>
+  )
+}

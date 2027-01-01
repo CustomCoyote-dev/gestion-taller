@@ -1,5 +1,5 @@
-import { Plus, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Copy, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { CampoNumero } from '@/components/campo-numero'
@@ -16,6 +16,7 @@ import { fotoDeCatalogo, modelosDeCatalogo } from '@/lib/catalogo'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import {
   CAMPO,
+  duplicarPartida,
   filaNueva,
   llevaMarca,
   marcaDe,
@@ -62,6 +63,8 @@ function modosDe(tipo: string, actual: CantidadesBorrador['modo']): CantidadesBo
 }
 
 export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico?: boolean }) {
+  const [copia, setCopia] = useState<string | null>(null)
+
   function cambiarPartida(id: string, cambios: Partial<PartidaBorrador>) {
     cambiar({
       partidas: b.partidas.map((p) => {
@@ -75,6 +78,13 @@ export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico
     })
   }
 
+  function duplicar(i: number) {
+    const nueva = duplicarPartida(b.partidas[i])
+    setCopia(nueva.id)
+    cambiar({ partidas: [...b.partidas.slice(0, i + 1), nueva, ...b.partidas.slice(i + 1)] })
+    toast.success('Copia lista: cambia el modelo o los colores')
+  }
+
   return (
     <>
       {b.partidas.map((p, i) => (
@@ -83,6 +93,8 @@ export function PasoProductos({ b, cambiar, unico = false }: PropsPaso & { unico
           partida={p}
           titulo={unico ? 'Producto' : `Producto ${i + 1}`}
           onCambiar={(cambios) => cambiarPartida(p.id, cambios)}
+          recienCopiado={p.id === copia}
+          onDuplicar={unico ? undefined : () => duplicar(i)}
           onQuitar={b.partidas.length > 1 ? () => cambiar({ partidas: b.partidas.filter((x) => x.id !== p.id) }) : undefined}
         >
           <UbicacionesProducto b={b} partida={p} onCambiar={(cambios) => cambiarPartida(p.id, cambios)} />
@@ -102,12 +114,17 @@ function EditorPartida({
   partida: p,
   titulo,
   onCambiar,
+  recienCopiado,
+  onDuplicar,
   onQuitar,
   children,
 }: {
   partida: PartidaBorrador
   titulo: string
   onCambiar: (cambios: Partial<PartidaBorrador>) => void
+  /** Al aparecer, la pantalla va a él. */
+  recienCopiado: boolean
+  onDuplicar?: () => void
   onQuitar?: () => void
   /** Sus ubicaciones. */
   children: ReactNode
@@ -115,6 +132,12 @@ function EditorPartida({
   const { rol } = usePerfil()
   const fotos = useCatalogoFotos().data ?? []
   const piezas = totalPiezas(p)
+  const inicio = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!recienCopiado) return
+    inicio.current?.scrollIntoView({ block: 'start' })
+    inicio.current?.focus({ preventScroll: true })
+  }, [recienCopiado])
   const otro = p.tipo === 'Otro'
   const descripcion = (
     <Campo
@@ -153,13 +176,23 @@ function EditorPartida({
   return (
     <Card className="gap-4 p-4" role="group" aria-label={titulo}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">{titulo}</h2>
-        {onQuitar && (
-          <Button variant="ghost" className="h-11 text-destructive" onClick={onQuitar}>
-            <Trash2 aria-hidden />
-            Quitar producto
-          </Button>
-        )}
+        <h2 ref={inicio} tabIndex={-1} className="scroll-mt-[calc(var(--alto-avisos)+2rem)] font-semibold outline-none">
+          {titulo}
+        </h2>
+        <div className="flex gap-2 empty:hidden">
+          {onDuplicar && (
+            <Button variant="outline" className="h-11" aria-label={`Duplicar ${titulo}`} onClick={onDuplicar}>
+              <Copy aria-hidden />
+              Duplicar
+            </Button>
+          )}
+          {onQuitar && (
+            <Button variant="ghost" className="h-11 text-destructive" aria-label={`Quitar ${titulo}`} onClick={onQuitar}>
+              <Trash2 aria-hidden />
+              Quitar
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

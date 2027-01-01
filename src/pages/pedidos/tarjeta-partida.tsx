@@ -2,7 +2,7 @@ import { Scissors } from 'lucide-react'
 import { Link } from 'react-router'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { DiagramaProducto, NumeroUbicacion } from '@/components/diagrama-producto'
-import { InsigniaEtiqueta, InsigniaNombres, InsigniaProduccion, SemaforoDual } from '@/components/insignias-pedido'
+import { InsigniaDiseno, InsigniaEtiqueta, InsigniaNombres, InsigniaProduccion, SemaforoDual } from '@/components/insignias-pedido'
 import { ListaNombres } from '@/components/lista-nombres'
 import { NombreColor } from '@/components/muestra-color'
 import { Miniatura } from '@/components/miniatura'
@@ -24,6 +24,7 @@ import { pesos, plural } from '@/lib/texto'
 import { AsignarDiseno } from '@/pages/pedidos/asignar-diseno'
 import { EditarPartida } from '@/pages/pedidos/editar-partida'
 import { EsperaPonchador, FichaPonchador } from '@/pages/pedidos/ficha-ponchador'
+import { anclaDe } from '@/pages/pedidos/faltantes'
 import { PedirRevision } from '@/pages/pedidos/pedir-revision'
 import { QuitarProducto } from '@/pages/pedidos/quitar-producto'
 import { Semaforos } from '@/pages/pedidos/semaforos'
@@ -39,7 +40,7 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
   const mueveSemaforos = gestiona || (rol !== 'operario' && porCompletar(pedido))
   const terminado = p.estado_produccion === 'terminado'
   return (
-    <Card className="gap-4 p-4">
+    <Card id={anclaDe(p.id)} tabIndex={-1} className="scroll-mt-[calc(var(--alto-avisos)+1rem)] gap-4 p-4 outline-none focus:ring-2 focus:ring-primary">
       <div className="flex flex-wrap gap-4">
         <Miniatura ruta={p.foto_producto_path} alt={`Foto de ${p.tipo_producto}`} className="size-20 shrink-0 sm:size-28" />
         <div className="min-w-0 flex-1 basis-40 space-y-2">
@@ -53,8 +54,13 @@ export function TarjetaPartida({ pedido, partida: p }: { pedido: PedidoDetalle; 
             <p className="text-sm break-words whitespace-pre-line">{p.descripcion_producto}</p>
           )}
           {enTaller(pedido) && <InsigniaProduccion estado={p.estado_produccion} />}
-          {/* Quien los mueve los tiene abajo, con sus controles. */}
-          {!terminado && (!mueveSemaforos || rol === 'tienda') && <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} servicio={p.servicio} />}
+          {/* Quien mueve las piezas ya las tiene abajo, con su control. */}
+          {!terminado &&
+            (mueveSemaforos ? (
+              <InsigniaDiseno estado={p.estado_arte} servicio={p.servicio} />
+            ) : (
+              <SemaforoDual arte={p.estado_arte} piezas={p.estado_piezas} servicio={p.servicio} />
+            ))}
           {p.revision && (
             <Badge variant="outline" className={p.primera_pieza_verificada ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}>
               {p.revision === 'muestra' ? 'Muestra' : 'Primera pieza'}: {p.primera_pieza_verificada ? 'aprobada' : 'pendiente'}
@@ -196,7 +202,11 @@ function Ubicacion({
   const { rol } = usePerfil()
 
   return (
-    <article className="flex h-full flex-wrap gap-3 rounded-md border p-3">
+    <article
+      id={anclaDe(u.id)}
+      tabIndex={-1}
+      className="flex h-full scroll-mt-[calc(var(--alto-avisos)+1rem)] flex-wrap gap-3 rounded-md border p-3 outline-none focus:ring-2 focus:ring-primary"
+    >
       {(llevaDiseno || diseno) && (
         <Miniatura
           ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}

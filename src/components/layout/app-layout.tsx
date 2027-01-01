@@ -3,6 +3,7 @@ import { Suspense, useLayoutEffect, useRef, useState, type CSSProperties } from 
 import { Link, Outlet, useLocation } from 'react-router'
 import { AvisoVersion } from '@/components/aviso-version'
 import { Campana } from '@/components/campana'
+import { FranjaLaboratorio } from '@/components/franja-laboratorio'
 import { FranjaSinConexion, IndicadorConexion } from '@/components/indicador-conexion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sin avisos solo cubre la zona del reloj y la cámara del celular. */}
         <div ref={avisos} className="sticky top-0 z-30 bg-fondo pt-[env(safe-area-inset-top)]">
+          <FranjaLaboratorio />
           <FranjaSinConexion />
           <AvisoVersion />
         </div>

@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, ClipboardList, History, Plus, SearchX, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChevronRight, ClipboardList, Columns3, History, Plus, SearchX, TriangleAlert, UserPlus, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BarraFiltros } from '@/components/barra-filtros'
@@ -7,11 +7,13 @@ import { useMostrarMas } from '@/components/mostrar-mas'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
 import { Pestanas } from '@/components/pestanas'
 import { Riel } from '@/components/riel'
+import { TableroTaller } from '@/components/tablero-taller'
 import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { clienteEnLinea } from '@/lib/clientes'
 import { nombreParticipante } from '@/hooks/use-participantes'
 import { usePedidos, type PedidoResumen } from '@/hooks/use-pedidos'
+import { usePantallaAncha } from '@/hooks/use-pantalla-ancha'
 import { useRecordado } from '@/hooks/use-recordado'
 import { porTramos } from '@/lib/agenda'
 import { compararCola, enTaller, GRUPOS_TALLER, grupoTaller, necesitaAtencion } from '@/lib/cola'
@@ -67,6 +69,7 @@ const VACIO: Partial<Record<Ver, string>> = {
 export function PedidosGestion() {
   const { rol } = usePerfil()
   const pedidos = usePedidos()
+  const ancha = usePantallaAncha()
   const [vistaAdmin, setVistaAdmin] = useRecordado('vista', VISTAS, 'tienda')
   const vista: Vista = rol === 'admin' ? vistaAdmin : rol === 'tienda' ? 'tienda' : 'taller'
   const pestanas = PESTANAS[vista]
@@ -80,6 +83,10 @@ export function PedidosGestion() {
     ...(rol === 'encargado_taller' ? (['cotizaciones', 'completar'] as const) : []),
   ]
   const ver = permitidos.includes(recordado) ? recordado : pestanas[0]
+  // En PC las tres pestañas del taller se ven juntas.
+  const conTablero = vista === 'taller' && ancha
+  const enTablero = conTablero && pestanas.includes(ver)
+  const inicio = enTablero || ver === pestanas[0]
   const [busqueda, setBusqueda] = useState('')
   const [creandoCliente, setCreandoCliente] = useState(false)
 
@@ -99,16 +106,19 @@ export function PedidosGestion() {
   const porReciente = ver === 'cobrar' || ver === 'completar' || ver === 'cotizaciones' || ver === 'historial'
   const visibles = porReciente ? de(ver) : de(ver).sort(compararCola)
   const { mostrados, boton: botonMas } = useMostrarMas(visibles)
-  const cotizaciones = rol === 'encargado_taller' && ver === pestanas[0] ? de('cotizaciones').length : 0
-  const incompletos = rol === 'encargado_taller' && ver === pestanas[0] ? de('completar').length : 0
+  const cotizaciones = rol === 'encargado_taller' && inicio ? de('cotizaciones').length : 0
+  const incompletos = rol === 'encargado_taller' && inicio ? de('completar').length : 0
   const atencion = vista === 'taller' && (pestanas.includes(ver) || ver === 'atencion') ? de('atencion').length : 0
 
   const comoTaller = ver === 'calendario' || ver === 'atencion' || PESTANAS.taller.includes(ver)
+  // Quien administra ve lo mismo que Taller; de ahí pasa a la ficha. Sin productos, la vista de taller no abre.
+  const enlaceTaller = (p: PedidoResumen) =>
+    rol === 'admin' && vista === 'taller' && p.partidas_pedido.length > 0 ? `/taller/pedido/${p.id}` : undefined
   const tarjetas = (lista: PedidoResumen[]) => (
     <ul className={cn('grid gap-3', comoTaller && 'md:grid-cols-2 xl:grid-cols-3')}>
       {lista.map((p) => (
         <li key={p.id} className="min-w-0">
-          {comoTaller ? <TarjetaTaller pedido={p} conEstado /> : <TarjetaPedido pedido={p} />}
+          {comoTaller ? <TarjetaTaller pedido={p} a={enlaceTaller(p)} conEstado /> : <TarjetaPedido pedido={p} />}
         </li>
       ))}
     </ul>
@@ -138,11 +148,20 @@ export function PedidosGestion() {
     )
   } else if (ver === 'calendario') {
     lista = <Calendario pedidos={visibles} tarjetas={tarjetas} />
+  } else if (enTablero && PESTANAS.taller.some((v) => de(v).length > 0)) {
+    const columna = (v: Ver) => de(v).sort(compararCola)
+    lista = (
+      <TableroTaller
+        grupos={{ pendientes: columna('pendientes'), en_curso: columna('en_curso'), terminados: columna('terminados') }}
+        // La columna ya dice en qué va.
+        tarjeta={(p) => <TarjetaTaller pedido={p} a={enlaceTaller(p)} />}
+      />
+    )
   } else if (visibles.length === 0) {
     lista = buscado ? (
       <PantallaMensaje
         icono={SearchX}
-        titulo={`Nada coincide en “${VER[ver].texto}”`}
+        titulo={enTablero ? 'Ningún pedido coincide' : `Nada coincide en “${VER[ver].texto}”`}
         acciones={
           <Button variant="outline" className="h-12 px-6" onClick={() => setBusqueda('')}>
             Quitar búsqueda
@@ -150,7 +169,7 @@ export function PedidosGestion() {
         }
       />
     ) : (
-      <PantallaMensaje icono={ClipboardList} titulo={VACIO[ver] ?? 'No hay pedidos'} />
+      <PantallaMensaje icono={ClipboardList} titulo={(enTablero ? VACIO.en_taller : VACIO[ver]) ?? 'No hay pedidos'} />
     )
   } else if (comoTaller) {
     // El contador es del total, aunque la lista se dibuje por partes.
@@ -223,12 +242,20 @@ export function PedidosGestion() {
           />
         </div>
       )}
-      <Pestanas
-        etiqueta="Qué pedidos ver"
-        opciones={pestanas.map((v) => ({ valor: v, texto: VER[v].texto, cuantos: pedidos.data && de(v).length }))}
-        elegida={pestanas.includes(ver) ? ver : null}
-        onElegir={setVer}
-      />
+      {!conTablero && (
+        <Pestanas
+          etiqueta="Qué pedidos ver"
+          opciones={pestanas.map((v) => ({ valor: v, texto: VER[v].texto, cuantos: pedidos.data && de(v).length }))}
+          elegida={pestanas.includes(ver) ? ver : null}
+          onElegir={setVer}
+        />
+      )}
+      {conTablero && !enTablero && (
+        <Button variant="outline" className="h-11" onClick={() => setVer(pestanas[0])}>
+          <Columns3 aria-hidden />
+          Volver al tablero
+        </Button>
+      )}
       <BarraFiltros
         textoBusqueda="Folio o cliente"
         busqueda={busqueda}

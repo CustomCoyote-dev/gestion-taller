@@ -1,4 +1,4 @@
-import { ChevronRight, LogOut } from 'lucide-react'
+import { ChevronRight, ExternalLink, FlaskConical, LogOut } from 'lucide-react'
 import { Link } from 'react-router'
 import { EncabezadoPagina } from '@/components/lista-admin'
 import { Badge } from '@/components/ui/badge'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { usePerfil } from '@/contexts/auth-context'
 import { useCerrarSesion } from '@/hooks/use-cerrar-sesion'
+import { env } from '@/lib/env'
 import { ETIQUETA_ROL } from '@/lib/etiquetas'
 import { seccionesAjustes } from '@/lib/secciones'
 
@@ -31,6 +32,25 @@ export default function PaginaAjustes() {
           </li>
         ))}
       </ul>
+      {perfil.rol === 'admin' && env.urlLaboratorio && (
+        <Card role="region" aria-label="Laboratorio de pruebas" className="flex-row flex-wrap items-center justify-between gap-3 border-violet-300 p-4">
+          <div className="flex min-w-0 flex-1 basis-60 items-center gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-800">
+              <FlaskConical className="size-6" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-medium">Laboratorio de pruebas</h2>
+              <p className="text-sm text-muted-foreground">Una copia para practicar. Nada de lo que hagas ahí afecta los pedidos reales.</p>
+            </div>
+          </div>
+          <Button asChild variant="outline" className="h-12">
+            <a href={env.urlLaboratorio} target="_blank" rel="noopener noreferrer">
+              <ExternalLink aria-hidden />
+              Abrir laboratorio
+            </a>
+          </Button>
+        </Card>
+      )}
       <Card className="flex-row flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0 space-y-1">
           <p className="font-medium break-words">{perfil.nombre_completo}</p>

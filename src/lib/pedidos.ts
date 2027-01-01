@@ -42,6 +42,10 @@ export const llevaMarca = (tipo: string) => tipo === 'Gorra'
 export const marcaModelo = (p: { marca?: string | null; modelo?: string | null }) =>
   [p.marca?.trim(), p.modelo?.trim()].filter(Boolean).join(' ')
 
+/** "24 × Gorra Richardson 112" */
+export const textoProducto = (p: { cantidad_total_piezas: number; tipo_producto: string; marca?: string | null; modelo?: string | null }) =>
+  [`${p.cantidad_total_piezas} × ${p.tipo_producto}`, marcaModelo(p)].filter(Boolean).join(' ')
+
 /** La marca solo cuenta en las gorras: al cambiar de tipo se conserva por si se regresa. */
 export const marcaDe = (p: { tipo: string; marca: string | null; modelo: string }) => ({
   marca: llevaMarca(p.tipo) ? p.marca : null,
@@ -283,6 +287,42 @@ export function partidaNueva(): PartidaBorrador {
     precios: { prenda: '', bordados: {}, nombre: '', ponchado: '' },
     ubicaciones: [ubicacionNueva()],
   }
+}
+
+/**
+ * Otro producto igual, para cambiarle solo el modelo o los colores. No se copia lo que es de cada
+ * pieza o no se puede suponer: los nombres, la foto tomada aquí, si ya llegaron y el ponchado, que
+ * se cobra una vez.
+ */
+export function duplicarPartida(p: PartidaBorrador): PartidaBorrador {
+  const filas = p.filas.map((f) => ({ ...f, id: crypto.randomUUID(), tallas: { ...f.tallas } }))
+  const filaDe = new Map(p.filas.map((f, i) => [f.id, filas[i].id]))
+  const ubicaciones = p.ubicaciones.map((u) => ({
+    ...u,
+    id: crypto.randomUUID(),
+    colores: u.colores?.flatMap((id) => filaDe.get(id) ?? []) ?? null,
+  }))
+  const copia: PartidaBorrador = {
+    ...p,
+    id: crypto.randomUUID(),
+    foto: null,
+    estadoPiezas: null,
+    faltante: '',
+    filas,
+    nombres: [],
+    nombresPegados: '',
+    listaPendiente: false,
+    nombresEsperados: '',
+    ubicaciones,
+    precios: {
+      ...p.precios,
+      ponchado: '',
+      bordados: Object.fromEntries(
+        p.ubicaciones.flatMap((u, i) => (u.id in p.precios.bordados ? [[ubicaciones[i].id, p.precios.bordados[u.id]]] : [])),
+      ),
+    },
+  }
+  return ubicacionNombres(ubicaciones) ? { ...copia, ...conPrimerNombre(copia) } : copia
 }
 
 export function borradorNuevo(sucursalId: string | null): Borrador {

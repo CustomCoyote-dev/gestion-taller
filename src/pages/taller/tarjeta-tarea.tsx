@@ -1,4 +1,4 @@
-import { Check, CircleCheckBig, Undo2 } from 'lucide-react'
+import { Check, ChevronDown, CircleCheckBig, Undo2 } from 'lucide-react'
 import { BotonDescargar } from '@/components/boton-descargar'
 import { NumeroUbicacion, tieneVista, VistaUbicacion } from '@/components/diagrama-producto'
 import { InsigniaEtiqueta } from '@/components/insignias-pedido'
@@ -24,8 +24,10 @@ export function TarjetaTarea({
   trabajo: t,
   tarea,
   actual,
+  abierta,
   onMarcar,
   onElegir,
+  onConsultar,
   onPrimeraPieza,
   guardando,
   enOperacion,
@@ -34,9 +36,13 @@ export function TarjetaTarea({
   tarea: Tarea
   /** La que se está haciendo: es la única con botones de avance. */
   actual: boolean
+  /** Desplegada. Las demás son un renglón que se toca. */
+  abierta: boolean
   /** Sin definir, solo se consulta. */
   onMarcar?: (cambios: Record<string, true | null>) => void
+  /** Hacer esta ahora. Sin definir, tocar el renglón solo la consulta. */
   onElegir?: () => void
+  onConsultar: () => void
   onPrimeraPieza: () => void
   guardando: boolean
   /** El pedido está en el taller: se pueden completar códigos aunque no se haya empezado. */
@@ -55,77 +61,152 @@ export function TarjetaTarea({
   const nombresHechos = tarea.nombres.filter((n) => t.avance_taller[n.clave]).length
   const terminado = t.estado_produccion === 'terminado'
 
+  const faltaArchivo = tarea.tipo === 'diseno' && !ruta
+  const pendiente = tarea.hecha
+    ? null
+    : [
+        faltaArchivo && (diseno ? FALTA_ARCHIVO[t.servicio] : 'Falta diseño'),
+        tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && 'Sin instrucciones',
+        tarea.sinLlegar > 0 && `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`,
+        faltan > 0 && textoFaltantes(faltan),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+
+  const deshacer = tarea.hecha && !terminado && onMarcar && (
+    <Button
+      variant="outline"
+      className="h-12 shrink-0"
+      aria-label={`Deshacer: ${tarea.titulo} todavía no está listo`}
+      onClick={() =>
+        onMarcar(
+          // En los nombres solo se reabre el último: los demás siguen hechos.
+          tarea.tipo === 'nombres' && tarea.nombres.length > 0
+            ? { [tarea.nombres[tarea.nombres.length - 1].clave]: null }
+            : { [tarea.clave]: null },
+        )
+      }
+    >
+      <Undo2 aria-hidden />
+      Deshacer
+    </Button>
+  )
+  const numero = <NumeroUbicacion numero={tarea.numero} tipo={tarea.tipo} className="h-8 w-9 shrink-0" />
+  const listo = tarea.hecha && (
+    <span className="flex items-center gap-1 font-semibold text-emerald-800">
+      <CircleCheckBig className="size-5" aria-hidden />
+      Listo
+    </span>
+  )
+  const borde = { borderLeftColor: tonoUbicacion(tarea.numero).fuerte }
+
+  if (!abierta) {
+    return (
+      <li
+        aria-label={tarea.titulo}
+        className={cn('flex items-center gap-2 rounded-xl border border-l-8 bg-card shadow-sm', tarea.hecha && 'bg-emerald-50/50 pr-2')}
+        style={borde}
+      >
+        <button
+          type="button"
+          aria-expanded={false}
+          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-lg p-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={onElegir ?? onConsultar}
+        >
+          {numero}
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-3">
+              <span className="min-w-0 text-lg font-bold break-words">{tarea.titulo}</span>
+              {listo}
+              {!tarea.hecha && <span className="text-sm">{resumenPiezas(t, tarea)}</span>}
+            </span>
+            {pendiente && <span className="block text-sm font-medium text-amber-900">{pendiente}</span>}
+            {onElegir && <span className="block font-semibold text-primary">Hacer este ahora</span>}
+          </span>
+          <ChevronDown className="size-6 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+        {deshacer}
+      </li>
+    )
+  }
+
   return (
     <li
       aria-label={tarea.titulo}
       aria-current={actual ? 'step' : undefined}
       className={cn(
-        'space-y-4 rounded-xl border border-l-8 bg-card p-4 shadow-sm',
+        'scroll-mt-[calc(var(--alto-avisos)+1rem)] space-y-4 rounded-xl border border-l-8 bg-card p-4 shadow-sm',
         actual && 'ring-2 ring-primary',
         tarea.hecha && 'bg-emerald-50/50',
       )}
-      style={{ borderLeftColor: tonoUbicacion(tarea.numero).fuerte }}
+      style={borde}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <NumeroUbicacion numero={tarea.numero} tipo={tarea.tipo} className="h-8 w-9" />
+        {numero}
         <h3 className="min-w-0 text-2xl font-bold break-words">{tarea.titulo}</h3>
         {actual && <span className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">Haz este</span>}
+        {listo}
         {tarea.hecha && (
-          <span className="flex items-center gap-1 font-semibold text-emerald-800">
-            <CircleCheckBig className="size-5" aria-hidden />
-            Listo
-          </span>
+          <Button variant="ghost" className="ml-auto h-11" onClick={onConsultar}>
+            Ocultar
+          </Button>
         )}
       </div>
 
-      <div className={cn('grid gap-4', tarea.tipo === 'diseno' && tieneVista(t.tipo_producto, tarea.titulo) && 'sm:grid-cols-2')}>
-        <section aria-label="Dónde va" className="min-w-0 space-y-2 empty:hidden">
-          <VistaUbicacion
-            tipo={t.tipo_producto}
-            ubicacion={tarea.titulo}
-            numero={tarea.numero}
-            clase={tarea.tipo}
-            className={cn('w-full rounded-md border bg-white p-1', tarea.hecha ? 'h-24' : 'h-48 lg:h-56')}
-          />
-          {tarea.tipo === 'etiqueta' && <InsigniaEtiqueta className="px-3 py-1 text-base" />}
-          {!tarea.hecha && u?.instrucciones_especificas && (
-            <p className="rounded-md bg-secondary p-3 text-lg break-words whitespace-pre-line text-secondary-foreground">
-              {u.instrucciones_especificas}
-            </p>
+      {/* En PC: el dibujo y el diseño a la izquierda; con qué se hace y el botón, a la derecha. */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <div
+          className={cn(
+            'grid min-w-0 content-start gap-4',
+            tarea.tipo === 'diseno' && tieneVista(t.tipo_producto, tarea.titulo) && 'sm:grid-cols-2 lg:grid-cols-1',
           )}
-          {!tarea.hecha && tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && (
-            <p className="text-lg font-medium text-amber-900">Sin instrucciones de la etiqueta. Pregunta a tienda cómo va.</p>
-          )}
-          {!u && !tarea.hecha && <p className="text-lg font-medium text-amber-900">Falta decir dónde van. Pregunta a tienda.</p>}
-          {tarea.tipo !== 'diseno' && medidas && <p className="text-lg font-semibold">{medidas}</p>}
-        </section>
-
-        {tarea.tipo === 'diseno' && (
-          <section aria-label="Diseño" className="min-w-0 space-y-2 text-lg">
-            <Miniatura
-              ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
-              alt={`Diseño ${diseno?.nombre_diseno ?? ''}`}
-              className={cn('w-full', tarea.hecha ? 'h-24' : 'h-48 lg:h-56')}
+        >
+          <section aria-label="Dónde va" className="min-w-0 space-y-2 empty:hidden">
+            <VistaUbicacion
+              tipo={t.tipo_producto}
+              ubicacion={tarea.titulo}
+              numero={tarea.numero}
+              clase={tarea.tipo}
+              className="h-48 w-full rounded-md border bg-white p-1 lg:h-56"
             />
-            <p className="break-words">{diseno?.nombre_diseno ?? (u?.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño')}</p>
-            {(medidas || puntadas) && <p className="font-semibold">{[medidas, puntadas].filter(Boolean).join(' · ')}</p>}
-            {diseno && vigente && ruta ? (
-              <BotonDescargar
-                className="h-14 w-full text-lg"
-                ruta={ruta}
-                nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
-              >
-                Descargar diseño
-              </BotonDescargar>
-            ) : (
-              <p className="font-medium text-amber-900">{FALTA_ARCHIVO[t.servicio]}. Súbelo en la Bóveda o avisa con “Pendiente por…”.</p>
+            {tarea.tipo === 'etiqueta' && <InsigniaEtiqueta className="px-3 py-1 text-base" />}
+            {u?.instrucciones_especificas && (
+              <p className="rounded-md bg-secondary p-3 text-lg break-words whitespace-pre-line text-secondary-foreground">
+                {u.instrucciones_especificas}
+              </p>
             )}
+            {!tarea.hecha && tarea.tipo === 'etiqueta' && !u?.instrucciones_especificas && (
+              <p className="text-lg font-medium text-amber-900">Sin instrucciones de la etiqueta. Pregunta a tienda cómo va.</p>
+            )}
+            {!u && !tarea.hecha && <p className="text-lg font-medium text-amber-900">Falta decir dónde van. Pregunta a tienda.</p>}
+            {tarea.tipo !== 'diseno' && medidas && <p className="text-lg font-semibold">{medidas}</p>}
           </section>
-        )}
-      </div>
 
-      {!tarea.hecha && (
-        <>
+          {tarea.tipo === 'diseno' && (
+            <section aria-label="Diseño" className="min-w-0 space-y-2 text-lg">
+              <Miniatura
+                ruta={vigente?.vista_previa_path ?? diseno?.imagen_referencia_path ?? null}
+                alt={`Diseño ${diseno?.nombre_diseno ?? ''}`}
+                className="h-48 w-full lg:h-56"
+              />
+              <p className="break-words">{diseno?.nombre_diseno ?? (u?.diseno_por_enviar ? 'El cliente aún no envía el diseño' : 'Sin diseño')}</p>
+              {(medidas || puntadas) && <p className="font-semibold">{[medidas, puntadas].filter(Boolean).join(' · ')}</p>}
+              {diseno && vigente && ruta ? (
+                <BotonDescargar
+                  className="h-14 w-full text-lg"
+                  ruta={ruta}
+                  nombre={nombreProduccion(diseno.nombre_diseno, { ...vigente, archivo_produccion_path: ruta })}
+                >
+                  Descargar diseño
+                </BotonDescargar>
+              ) : (
+                <p className="font-medium text-amber-900">{FALTA_ARCHIVO[t.servicio]}. Súbelo en la Bóveda o avisa con “Pendiente por…”.</p>
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-4">
           {t.servicio === 'bordado' && hilos.length > 0 && (
             <div>
               <h4 className="pb-1 font-semibold">Secuencia de bordado</h4>
@@ -158,96 +239,83 @@ export function TarjetaTarea({
             </div>
           )}
           {vigente?.notas_tecnicas && <p className="break-words whitespace-pre-line">Notas técnicas: {vigente.notas_tecnicas}</p>}
-          {t.servicio === 'bordado' && enOperacion && vigente && sinCodigo.length > 0 && (
+          {!tarea.hecha && t.servicio === 'bordado' && enOperacion && vigente && sinCodigo.length > 0 && (
             <CodigosMadeira partidaId={t.id} versionId={vigente.id} hilos={sinCodigo} />
           )}
-        </>
-      )}
 
-      <section aria-label="Piezas" className="space-y-1 text-lg">
-        <Piezas trabajo={t} tarea={tarea} />
-        {tarea.sinLlegar > 0 && !tarea.hecha && (
-          <p className="font-medium text-amber-900">
-            {tarea.sinLlegar === tarea.piezas ? 'Todavía no llegan' : `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`}
-          </p>
-        )}
-      </section>
-
-      {faltan > 0 && (
-        <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
-      )}
-
-      {/* Solo si un administrador la pidió. Va una sola vez, en el primer bordado. */}
-      {actual && onMarcar && porRevisar(t) ? (
-        <div className="space-y-3 rounded-md border bg-secondary p-3">
-          <p className="text-lg">
-            <span className="font-semibold">Haz solo una pieza</span>{' '}
-            {t.revision === 'muestra'
-              ? 'de muestra y enséñasela a tienda o a un administrador. Espera a que el cliente la apruebe.'
-              : 'y compárala: lugar, medida, colores y ortografía.'}
-          </p>
-          <Button className="h-14 w-full text-lg" disabled={guardando} onClick={onPrimeraPieza}>
-            <Check aria-hidden />
-            {t.revision === 'muestra' ? 'La muestra ya se aprobó' : 'La primera quedó bien'}
-          </Button>
-        </div>
-      ) : (
-        <>
-          {tarea.nombres.length > 0 && (actual || !tarea.hecha) && (
-            <div className="space-y-2">
-              <p className="flex justify-between gap-3 text-lg font-semibold">
-                <span>Hazlos uno por uno</span>
-                <span className="tabular-nums">
-                  {nombresHechos} de {tarea.nombres.length}
-                </span>
+          <section aria-label="Piezas" className="space-y-1 text-lg">
+            <Piezas trabajo={t} tarea={tarea} />
+            {tarea.sinLlegar > 0 && !tarea.hecha && (
+              <p className="font-medium text-amber-900">
+                {tarea.sinLlegar === tarea.piezas ? 'Todavía no llegan' : `${tarea.sinLlegar === 1 ? 'Falta' : 'Faltan'} ${tarea.sinLlegar} por llegar`}
               </p>
-              <ul aria-label="Nombres" className="grid gap-2 sm:grid-cols-2">
-                {tarea.nombres.map((n) => (
-                  <Nombre
-                    key={n.clave}
-                    nombre={n}
-                    lugar={tarea.titulo}
-                    hecho={t.avance_taller[n.clave] === true}
-                    onCambiar={actual && onMarcar ? (hecho) => onMarcar({ [n.clave]: hecho || null }) : undefined}
-                  />
-                ))}
-              </ul>
-            </div>
-          )}
-          {actual && onMarcar && tarea.tipo !== 'nombres' && (
-            <Button className="h-14 w-full text-lg" onClick={() => onMarcar({ [tarea.clave]: true })}>
-              <Check aria-hidden />
-              {tarea.titulo}: {textoListo(tarea)}
-            </Button>
-          )}
-        </>
-      )}
+            )}
+          </section>
 
-      {!actual && !tarea.hecha && onElegir && (
-        <Button variant="outline" className="h-12 w-full" onClick={onElegir}>
-          Hacer este ahora
-        </Button>
-      )}
-      {tarea.hecha && !terminado && onMarcar && (
-        <Button
-          variant="outline"
-          className="h-12"
-          aria-label={`Deshacer: ${tarea.titulo} todavía no está listo`}
-          onClick={() =>
-            onMarcar(
-              // En los nombres solo se reabre el último: los demás siguen hechos.
-              tarea.tipo === 'nombres' && tarea.nombres.length > 0
-                ? { [tarea.nombres[tarea.nombres.length - 1].clave]: null }
-                : { [tarea.clave]: null },
-            )
-          }
-        >
-          <Undo2 aria-hidden />
-          Deshacer
-        </Button>
-      )}
+          {faltan > 0 && (
+            <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)} en la lista. Tienda tiene que mandarlos.</p>
+          )}
+
+          {/* Solo si un administrador la pidió. Va una sola vez, en el primer bordado. */}
+          {actual && onMarcar && porRevisar(t) ? (
+            <div className="space-y-3 rounded-md border bg-secondary p-3">
+              <p className="text-lg">
+                <span className="font-semibold">Haz solo una pieza</span>{' '}
+                {t.revision === 'muestra'
+                  ? 'de muestra y enséñasela a tienda o a un administrador. Espera a que el cliente la apruebe.'
+                  : 'y compárala: lugar, medida, colores y ortografía.'}
+              </p>
+              <Button className="h-14 w-full text-lg" disabled={guardando} onClick={onPrimeraPieza}>
+                <Check aria-hidden />
+                {t.revision === 'muestra' ? 'La muestra ya se aprobó' : 'La primera quedó bien'}
+              </Button>
+            </div>
+          ) : (
+            <>
+              {tarea.nombres.length > 0 && (
+                <div className="space-y-2">
+                  <p className="flex justify-between gap-3 text-lg font-semibold">
+                    <span>Hazlos uno por uno</span>
+                    <span className="tabular-nums">
+                      {nombresHechos} de {tarea.nombres.length}
+                    </span>
+                  </p>
+                  <ul aria-label="Nombres" className="grid gap-2 sm:grid-cols-2">
+                    {tarea.nombres.map((n) => (
+                      <Nombre
+                        key={n.clave}
+                        nombre={n}
+                        lugar={tarea.titulo}
+                        hecho={t.avance_taller[n.clave] === true}
+                        onCambiar={actual && onMarcar ? (hecho) => onMarcar({ [n.clave]: hecho || null }) : undefined}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {actual && onMarcar && tarea.tipo !== 'nombres' && (
+                <Button className="h-14 w-full text-lg" onClick={() => onMarcar({ [tarea.clave]: true })}>
+                  <Check aria-hidden />
+                  {tarea.titulo}: {textoListo(tarea)}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {deshacer}
     </li>
   )
+}
+
+/** Para el renglón plegado. */
+function resumenPiezas(t: Trabajo, tarea: Tarea): string {
+  if (tarea.tipo === 'nombres') {
+    const hechos = tarea.nombres.filter((n) => t.avance_taller[n.clave]).length
+    return `${hechos} de ${plural(tarea.nombres.length, 'nombre')}`
+  }
+  return tarea.ubicacion?.colores ? `Solo en ${plural(tarea.piezas, 'pieza')}` : plural(tarea.piezas, 'pieza')
 }
 
 function textoListo({ piezas, sinLlegar, ubicacion }: Tarea): string {

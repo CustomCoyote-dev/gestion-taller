@@ -27,6 +27,8 @@ export type PedidoResumen = Pedido & {
     PartidaPedido,
     | 'id'
     | 'tipo_producto'
+    | 'marca'
+    | 'modelo'
     | 'servicio'
     | 'cantidad_total_piezas'
     | 'estado_arte'
@@ -51,7 +53,7 @@ export function usePedidos() {
             `*,
              clientes(nombre_contacto, nombre_empresa, credito_autorizado),
              participantes_pedido(usuario_id, perfiles_usuarios(nombre_completo)),
-             partidas_pedido(id, tipo_producto, servicio, cantidad_total_piezas, estado_arte, estado_piezas, nombres_esperados, estado_produccion),
+             partidas_pedido(id, tipo_producto, marca, modelo, servicio, cantidad_total_piezas, estado_arte, estado_piezas, nombres_esperados, estado_produccion),
              pedidos_financiero(total, saldo_pendiente, anticipo_requerido, anticipo_pagado)`,
           )
           // El RLS deja a admin ver los eliminados: hay que excluirlos aquí.

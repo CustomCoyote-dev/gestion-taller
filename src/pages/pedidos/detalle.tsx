@@ -1,18 +1,19 @@
 import { useMutation } from '@tanstack/react-query'
 import { Ban, ClipboardCheck, Ellipsis, HandCoins, Lock, Phone, Plus, SearchX, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Campo } from '@/components/campo'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { ConfirmarEliminar } from '@/components/confirmar-eliminar'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaEntrega } from '@/components/fecha-entrega'
-import { InsigniaEstado, InsigniaUrgente } from '@/components/insignias-pedido'
+import { InsigniaEstado, InsigniaProduccion, InsigniaUrgente } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
 import { MensajeError } from '@/components/mensaje-error'
 import { NombreCliente } from '@/components/nombre-cliente'
 import { PantallaMensaje } from '@/components/pantalla-mensaje'
+import { Pestanas } from '@/components/pestanas'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -38,7 +39,7 @@ import { enTaller } from '@/lib/cola'
 import { faltasDe, porCompletar } from '@/lib/completo'
 import { ErrorUsuario, mensajeError } from '@/lib/errores'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCambiarProductos, puedeCobrar } from '@/lib/pedidos'
+import { admiteSolicitudes, anticipoEnEspera, congeladoParaTienda, diaLocal, fechaCompromisoIso, hoy, puedeCambiarProductos, puedeCobrar, textoProducto } from '@/lib/pedidos'
 import { supabase } from '@/lib/supabase'
 import { fechaHora, pesos } from '@/lib/texto'
 import { BotonHojaProduccion, MenuEnviarCliente } from '@/pages/documentos/botones'
@@ -46,6 +47,7 @@ import { BitacoraPedido } from '@/pages/pedidos/bitacora'
 import { BloqueFinanciero, DialogoAbono } from '@/pages/pedidos/bloque-financiero'
 import { EntregaPedido } from '@/pages/pedidos/editar-entrega'
 import { EntregaCliente } from '@/pages/pedidos/entrega-cliente'
+import { Faltantes, type PestanaPedido } from '@/pages/pedidos/faltantes'
 import { GestionTaller } from '@/pages/pedidos/gestion-taller'
 import { mensajeAprobacion } from '@/pages/pedidos/guardar-pedido'
 import { SolicitudesCambio } from '@/pages/pedidos/solicitudes-cambio'
@@ -88,11 +90,30 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
   const [dialogo, setDialogo] = useState<'aprobar' | 'anticipo' | 'cancelar' | 'eliminar' | null>(null)
   const cerrar = () => setDialogo(null)
 
+  // En la dirección: al regresar de la guía o de agregar un producto se sigue en la misma pestaña.
+  const [parametros, setParametros] = useSearchParams()
+  const veHistorial = yo.rol !== 'operario'
+  const pedida = parametros.get('ver')
+  const pestana: PestanaPedido = pedida === 'productos' || (pedida === 'historial' && veHistorial) ? pedida : 'resumen'
+  const [destino, setDestino] = useState<{ ancla: string } | null>(null)
+  function irA(nueva: PestanaPedido, ancla?: string) {
+    setParametros(nueva === 'resumen' ? {} : { ver: nueva }, { replace: true, preventScrollReset: true })
+    setDestino(ancla ? { ancla } : null)
+  }
+  useEffect(() => {
+    const elemento = destino && document.getElementById(destino.ancla)
+    // Mientras su pestaña siga oculta no hay a dónde ir.
+    if (!elemento || pestana !== 'productos') return
+    elemento.scrollIntoView({ block: 'start' })
+    elemento.focus({ preventScroll: true })
+  }, [destino, pestana])
+
   const estado = pedido.estado_general
   const congelado = yo.rol === 'tienda' && congeladoParaTienda(estado)
   const gestiona = (esAdmin || yo.rol === 'encargado_taller') && enTaller(pedido)
   const falta = anticipoEnEspera(pedido)
   const faltas = faltasDe(pedido)
+  const soloFaltaFecha = porCompletar(pedido) && faltas.length === 0 && !pedido.fecha_compromiso
   const puedeCancelar = !congelado && estado !== 'cancelado' && estado !== 'entregado'
   // Igual que `eliminar_pedido` en la base. Con abonos, Tienda ve la opción y por qué no puede.
   const veEliminar = esAdmin || (yo.rol === 'tienda' && estado === 'cancelado')
@@ -181,97 +202,109 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         }
       />
 
-      <Card className="gap-1.5 p-4">
+      <Card className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
         <NombreCliente cliente={pedido.clientes} className="text-lg" />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <FechaEntrega pedido={pedido} completo={faltas.length === 0} />
-          {pedido.clientes?.telefono && (
-            <a
-              href={`tel:${pedido.clientes.telefono}`}
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm hover:underline"
-            >
-              <Phone className="size-4 text-muted-foreground" aria-hidden />
-              {pedido.clientes.telefono}
-            </a>
-          )}
-        </div>
-        <EntregaPedido pedido={pedido} />
-        {!gestiona && pedido.participantes_pedido.length > 0 && (
-          <p className="text-sm break-words">
-            Trabajan en el pedido: {pedido.participantes_pedido.map(nombreParticipante).join(', ')}
-          </p>
-        )}
-        {/* Para cotejar con la Hoja de Producción impresa. */}
-        <p className="text-sm text-muted-foreground">
-          Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}
-        </p>
-        {pedido.aprobacion_cliente && (
-          <p className="text-sm text-muted-foreground">
-            Aprobado{pedido.aprobado_por_nombre && ` por ${pedido.aprobado_por_nombre}`}
-            {pedido.fecha_aprobacion && ` · ${fechaHora(pedido.fecha_aprobacion)}`}
-          </p>
+        {pedido.clientes?.telefono && (
+          <a href={`tel:${pedido.clientes.telefono}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm hover:underline">
+            <Phone className="size-4 text-muted-foreground" aria-hidden />
+            {pedido.clientes.telefono}
+          </a>
         )}
       </Card>
 
-      {falta > 0 && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          Faltan {pesos(falta)} del anticipo.{' '}
-          {puedeCobrar(yo.rol)
-            ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo.'
-            : 'Tienda o un Administrador debe registrarlo para poder aprobar.'}
-        </p>
-      )}
+      <Pestanas
+        etiqueta="Partes del pedido"
+        opciones={[
+          { valor: 'resumen', texto: 'Resumen' },
+          { valor: 'productos', texto: 'Productos', cuantos: pedido.partidas_pedido.length },
+          ...(veHistorial ? ([{ valor: 'historial', texto: 'Pagos e historial' }] as const) : []),
+        ]}
+        elegida={pestana}
+        onElegir={(v) => irA(v)}
+      />
 
-      {porCompletar(pedido) && (
-        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>El taller todavía no ve este pedido.</strong>{' '}
-          {faltas.length > 0
-            ? `Falta: ${faltas.join(', ')}. ${pedido.fecha_compromiso ? 'Al completarlo pasa al taller con la fecha que ya tiene.' : 'Al completarlo podrás ponerle fecha de entrega.'}`
-            : 'Ya solo falta la fecha de entrega: al ponerla pasa al taller.'}
-        </p>
-      )}
-
-      <div role="group" aria-label="Acciones del pedido" className="flex flex-wrap gap-2">
-        {estado === 'listo_entrega' && <EntregaCliente pedido={pedido} />}
-        {falta > 0 && puedeCobrar(yo.rol) ? (
-          <Button className="h-11 max-sm:has-[>svg]:px-2" onClick={() => setDialogo('anticipo')}>
-            <HandCoins aria-hidden />
-            Anticipo
-          </Button>
-        ) : (
-          estado === 'cotizacion' && (
-            <Button className="h-11" onClick={() => setDialogo('aprobar')}>
-              <ClipboardCheck aria-hidden />
-              Aprobar
-            </Button>
-          )
+      {/* Las tres siguen montadas: cambiar de pestaña no borra lo que se estaba escribiendo. */}
+      <div hidden={pestana !== 'resumen'} className="space-y-4">
+        {falta > 0 && (
+          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Faltan {pesos(falta)} del anticipo.{' '}
+            {puedeCobrar(yo.rol)
+              ? 'Cuando el cliente lo confirme, toca “Anticipo” para registrarlo.'
+              : 'Tienda o un Administrador debe registrarlo para poder aprobar.'}
+          </p>
         )}
-        {puedeCobrar(yo.rol) && <MenuEnviarCliente pedidoId={pedido.id} corto={estado === 'cotizacion'} />}
-        <BotonHojaProduccion pedidoId={pedido.id} />
+        {porCompletar(pedido) && <Faltantes pedido={pedido} irA={irA} />}
+
+        <div role="group" aria-label="Acciones del pedido" className="flex flex-wrap gap-2">
+          {estado === 'listo_entrega' && <EntregaCliente pedido={pedido} />}
+          {falta > 0 && puedeCobrar(yo.rol) ? (
+            <Button className="h-11 max-sm:has-[>svg]:px-2" onClick={() => setDialogo('anticipo')}>
+              <HandCoins aria-hidden />
+              Anticipo
+            </Button>
+          ) : (
+            estado === 'cotizacion' && (
+              <Button className="h-11" onClick={() => setDialogo('aprobar')}>
+                <ClipboardCheck aria-hidden />
+                Aprobar
+              </Button>
+            )
+          )}
+          {puedeCobrar(yo.rol) && <MenuEnviarCliente pedidoId={pedido.id} corto={estado === 'cotizacion'} />}
+          <BotonHojaProduccion pedidoId={pedido.id} />
+        </div>
+
+        {congelado && admiteSolicitudes(estado) && (
+          <p className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+            El taller ya empezó este pedido. Para cambiar algo usa “Solicitar cambio”.
+          </p>
+        )}
+
+        <Card className="gap-1.5 p-4">
+          {/* Si es lo único que falta, ya está arriba, entre lo que falta. */}
+          {!soloFaltaFecha && <FechaEntrega pedido={pedido} completo={faltas.length === 0} />}
+          <EntregaPedido pedido={pedido} />
+          {pedido.partidas_pedido.length > 0 && (
+            <ul className="space-y-1 border-t py-2">
+              {pedido.partidas_pedido.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 font-medium break-words">{textoProducto(p)}</span>
+                  {enTaller(pedido) && <InsigniaProduccion estado={p.estado_produccion} />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!gestiona && pedido.participantes_pedido.length > 0 && (
+            <p className="text-sm break-words">
+              Trabajan en el pedido: {pedido.participantes_pedido.map(nombreParticipante).join(', ')}
+            </p>
+          )}
+          {/* Para cotejar con la Hoja de Producción impresa. */}
+          <p className="text-sm text-muted-foreground">
+            Versión v{pedido.version_orden} · Última modificación: {fechaHora(pedido.ultima_modificacion_en)}
+          </p>
+          {pedido.aprobacion_cliente && (
+            <p className="text-sm text-muted-foreground">
+              Aprobado{pedido.aprobado_por_nombre && ` por ${pedido.aprobado_por_nombre}`}
+              {pedido.fecha_aprobacion && ` · ${fechaHora(pedido.fecha_aprobacion)}`}
+            </p>
+          )}
+        </Card>
+
+        <SolicitudesCambio pedido={pedido} />
+        {(gestiona || (esAdmin && porCompletar(pedido))) && <GestionTaller pedido={pedido} />}
       </div>
 
-      {congelado && admiteSolicitudes(estado) && (
-        <p className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900">
-          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          El taller ya empezó este pedido. Para cambiar algo usa “Solicitar cambio”.
-        </p>
-      )}
-
-      <SolicitudesCambio pedido={pedido} />
-      {(gestiona || (esAdmin && porCompletar(pedido))) && <GestionTaller pedido={pedido} />}
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Productos</h2>
-          {puedeCambiarProductos(yo.rol, pedido) && (
-            <Button asChild variant="outline" className="h-11 bg-card">
-              <Link to={`/pedidos/${pedido.id}/agregar`}>
-                <Plus aria-hidden />
-                Agregar producto
-              </Link>
-            </Button>
-          )}
-        </div>
+      <section hidden={pestana !== 'productos'} aria-label="Productos" className="space-y-3">
+        {puedeCambiarProductos(yo.rol, pedido) && (
+          <Button asChild variant="outline" className="h-11 bg-card">
+            <Link to={`/pedidos/${pedido.id}/agregar`}>
+              <Plus aria-hidden />
+              Agregar producto
+            </Link>
+          </Button>
+        )}
         {pedido.partidas_pedido.length === 0 ? (
           <p className="rounded-md border border-dashed p-6 text-center text-muted-foreground">
             Este pedido no tiene productos. Su captura quedó incompleta.
@@ -287,8 +320,12 @@ function Detalle({ pedido }: { pedido: PedidoDetalle }) {
         )}
       </section>
 
-      <BloqueFinanciero pedido={pedido} congelado={congelado} />
-      <BitacoraPedido pedidoId={pedido.id} />
+      {veHistorial && (
+        <div hidden={pestana !== 'historial'} className="space-y-4 lg:space-y-6">
+          <BloqueFinanciero pedido={pedido} congelado={congelado} />
+          <BitacoraPedido pedidoId={pedido.id} />
+        </div>
+      )}
 
       {dialogo === 'anticipo' && (
         <DialogoAbono
@@ -395,7 +432,7 @@ function DialogoAprobar({ pedido, onCerrar }: { pedido: PedidoDetalle; onCerrar:
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               Falta cubrir {pesos(falta)} del anticipo requerido.{' '}
               {puedeCobrar(yo.rol)
-                ? 'Regístralo en “Presupuesto y pagos” para poder aprobar.'
+                ? 'Regístralo en “Pagos e historial” para poder aprobar.'
                 : 'Tienda o un Administrador debe registrar el abono para poder aprobar.'}
             </p>
           )}

@@ -58,8 +58,9 @@
 - [x] **Bloque 2 (`2V`):** baja limpia de usuarios y clientes con Empresa primero y contacto opcional (`a20397b`, `027`) y candado del último administrador (`4827d5e`, `028`) — **APROBADO**
 - [x] **Bloque 3 (`2X` + `2X.1`–`2X.3`):** asistente de 3 pasos (`Cliente → Productos → Presupuesto`) con diseño en cada ubicación, botones en 3 niveles, interruptor `Urgente` legible (`1d26ada`), solo pedidos completos al taller (`029`), lista `Falta ponchado` priorizada (`030`) y fix para que Taller deje listo el diseño al subir archivo (`031`, `52f45bb`) — **APROBADO**
 - [x] **Bloque 4 (`2W`):** ponchado al crear el diseño (también Taller), filtro, orden y tags en MAYÚSCULAS con aviso al administrador (`f35f655`, `032`); chips en `Pendiente por…` y sonido opcional en avisos — **APROBADO**
-- [x] **Pulido UX — Bloque A:** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario y rojo solo para lo grave (solo pantalla, sin migraciones; pendiente de revisión). El Bloque B queda por hacer
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`032`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Pulido UX — Bloque A (`bec9118`) + Eliminar cancelados sin abonos (`ad9c897`, `033`):** captura fluida, aviso de $0, piezas explícitas, un solo vocabulario (`En curso`), rojo solo para lo grave y borrado lógico seguro por Tienda en pedidos cancelados sin pagos — **APROBADO**
+- [x] **Pulido UX — Bloque B (100% frontend; pendiente de revisión):** ficha en 3 pestañas, `Ya llegaron`, `Ver como Taller` directo, ubicaciones plegadas en guía, tablero 3 columnas en PC y franja/enlace del Laboratorio
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`033`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -586,3 +587,30 @@
 * **Migración `033_eliminar_pedido.sql`** (aplicada en `taller-pruebas` con `db query`, autorizada por Nelson; ensayada antes con reversa): `eliminar_pedido()` revisa rol, estado y abonos con el pedido bloqueado, hace el borrado lógico y lo anota en la bitácora con quién fue. Encargado y Taller no pueden. El administrador sigue pudiendo con cualquiera.
 * **Pantalla:** `Eliminar pedido` en el menú `⋯` del pedido cancelado. Si tiene abonos, Tienda la ve apagada y con el motivo.
 * **Verificado:** build sin errores; ensayo con 8 comprobaciones en la base y conteos iguales al terminar; Chromium a 360 y 1280 px con datos simulados, 590 comprobaciones junto con las del Bloque A. Sin probar el clic contra la base real ni en celular.
+
+### Revisión de Pulido UX — Bloque A (`bec9118`) y Ajuste `033_eliminar_pedido.sql` (`ad9c897`) — APROBADOS (sin correcciones bloqueantes)
+
+* **Pulido UX — Bloque A (`bec9118`):** Aprobado. Captura mucho más limpia y fluida (Paso 1 abierto + auto-avance, aviso de `$0`, `¿Ya están las piezas en el taller?` explícita, auto-refresco de `usePedido`, barra fija con `Total`, errores con scroll al campo, `Descartar` discreto, vocabulario unificado con `En curso` y rojo reservado a alertas graves). Las 3 decisiones planteadas quedan validadas y aprobadas.
+* **Migración `033_eliminar_pedido.sql` (`ad9c897`):** Seguridad verificada línea por línea. `eliminar_pedido()` bloquea `pedidos` con `FOR UPDATE` (sin condición de carrera con abonos), restringe a `admin`/`tienda`, exige `cancelado` y cero pagos para `tienda`, registra en bitácora y hace borrado lógico limpio.
+* **Siguiente paso:** ejecutar el **Pulido UX — Bloque B** (100% frontend, sin migraciones) y después prueba en celular real + separar `taller-produccion` (`001`–`033`) y Laboratorio (`taller-pruebas`).
+
+### Entrega de Pulido UX — Bloque B (Claude, 2026-12-31) — PENDIENTE DE REVISIÓN
+
+* **Alcance:** solo pantallas. Sin migraciones ni cambios de reglas o permisos.
+* **Ficha del pedido:** encabezado, cliente y teléfono arriba; debajo `Resumen`, `Productos` y `Pagos e historial`.
+  * La pestaña va en la dirección (`?ver=productos`): se conserva al recargar y al volver de `Agregar producto`. Cambiar de pestaña no borra lo que se estaba escribiendo.
+  * `Por completar` muestra un renglón por faltante: `Ya llegaron todas` guarda de un toque todos los productos sin piezas completas; `Ir al diseño` lleva a la ubicación exacta; también `Poner fecha`, `Ir a pagos` e `Ir al producto` (lista de nombres).
+  * A la vista solo queda `Piezas`; el diseño se corrige en `Corregir el estado del diseño a mano`, plegado. El estado del diseño ya solo se envía si se cambió a mano: antes, guardar piezas podía pisar el que la base acababa de calcular.
+* **`Ver como Taller`:** el administrador abre `/taller/pedido/:id` y pasa a la ficha con `Ver ficha y cobros`. Desde ahí, la flecha regresa a la lista.
+* **Tarjeta de taller:** `24 × Gorra Richardson 112`; con más de dos productos, `y 1 producto más`. Taller también puede buscar por marca y modelo.
+* **Guía de trabajo:** una ubicación desplegada y las demás en un renglón (`Hacer este ahora`, lo que les falta o `Listo` con `Deshacer`). Al marcar una se abre la que sigue y la pantalla va con ella. De unas 6 pantallas a 3.5 en celular, con los mismos 3 lugares.
+  * `Terminar trabajo` ya no pregunta, salvo que falten piezas por llegar o por marcar como recibidas.
+  * En PC, dos columnas a todo el ancho; el botón principal se ve al abrir en 1280 × 800.
+  * Mientras se trabaja, los otros productos y los participantes van debajo del trabajo. A quien no se ha anotado le siguen saliendo arriba, con `Ayudar en este pedido`.
+* **Tablero en PC (≥ 1280 px):** `Por empezar | En curso | Terminado` para Taller, encargado y administrador en vista Taller. En celular y tablet siguen las 3 pestañas.
+* **`Duplicar` en el paso 2:** copia tipo, modelo, servicio, cantidades, ubicaciones, diseños y precios. No copia nombres, foto tomada ahí, si ya llegaron las piezas ni el precio del ponchado.
+* **Laboratorio:** `VITE_ES_LABORATORIO=true` pone la franja morada en la app y en el inicio de sesión; `VITE_URL_LABORATORIO` agrega la tarjeta en Ajustes, solo para Administrador y solo con `http://` o `https://`. Ambas explicadas en `.env.example`.
+* **Verificado:** build sin errores; Chromium a 360 y 1280 px con Administrador, Tienda y Taller (y encargado en ficha y lista), 543 comprobaciones nuevas y 585 de la suite del Bloque A, ajustada al tablero; Taller sin consultas prohibidas y sin errores de consola. **Con datos simulados, no contra `taller-pruebas`:** no hubo datos temporales que borrar.
+* **Sin probar:** guardado contra la base real, celulares reales y la app instalada. En PC, la franja cubre el área de trabajo, no la barra lateral.
+* **Por validar:** 1. `Ya llegaron todas` marca todos los productos del pedido; si llegó solo uno, se marca en `Productos`. Si era lo último que faltaba y ya hay fecha, el pedido pasa al taller en ese toque. 2. El precio se copia al duplicar: otro modelo puede costar distinto y hay que revisarlo en el paso 3. 3. El encargado sigue entrando primero a la ficha, porque el cambio se pidió para Administrador.
+* **Siguiente paso:** prueba en celular real y separar `taller-produccion` (`001`–`033`) y Laboratorio.

@@ -1,5 +1,6 @@
 import { ArrowRight, SearchX } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { BotonFicha } from '@/components/boton-ficha'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion } from '@/components/insignias-pedido'
 import { ListaCargando, ListaError } from '@/components/lista-admin'
@@ -13,7 +14,7 @@ import { usePerfil } from '@/contexts/auth-context'
 import { useClientesDelTaller, useTrabajo, type PedidoDelTaller, type Trabajo } from '@/hooks/use-taller'
 import { enTaller, todoTerminado } from '@/lib/cola'
 import { ETIQUETA_ESTADO } from '@/lib/etiquetas'
-import { marcaModelo } from '@/lib/pedidos'
+import { textoProducto } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { GuiaTrabajo } from '@/pages/taller/guia-trabajo'
@@ -55,12 +56,21 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
   const pedido = t.pedidos
   const cliente = clientes.data?.[pedido.id]
   const otros = pedido.partidas_pedido.filter((x) => x.id !== t.id)
-  // El operario, a su lista o al pedido completo; los demás, al pedido de donde vinieron.
-  const volverA = !esOperario ? `/pedidos/${pedido.id}` : otros.length > 0 ? `/taller/pedido/${pedido.id}` : '/pedidos'
+  // Taller y el administrador, a la lista o al pedido completo; el encargado, a la ficha de donde vino.
+  const volverA = yo.rol === 'encargado_taller' ? `/pedidos/${pedido.id}` : otros.length > 0 ? `/taller/pedido/${pedido.id}` : '/pedidos'
   const enOperacion = enTaller(pedido)
+  // Mientras se trabaja, lo que toca hacer va antes. Quien no se ha anotado ve arriba cómo ayudar.
+  const trabajoPrimero =
+    t.estado_produccion === 'en_proceso' && (!esOperario || pedido.participantes_pedido.some((x) => x.usuario_id === yo.id))
+  const delPedido = (
+    <div className="grid items-start gap-4 empty:hidden lg:grid-flow-col lg:auto-cols-fr">
+      {otros.length > 0 && <OtrosProductos pedido={pedido} otros={otros} terminado={t.estado_produccion === 'terminado'} />}
+      <Participantes pedidoId={pedido.id} participantes={pedido.participantes_pedido} terminado={todoTerminado(pedido)} />
+    </div>
+  )
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4 lg:max-w-none">
       <EncabezadoDetalle
         volverA={volverA}
         textoVolver={volverA === '/pedidos' ? 'Volver a pedidos' : 'Volver al pedido completo'}
@@ -77,12 +87,12 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         }
       />
 
+      {yo.rol === 'admin' && <BotonFicha pedidoId={pedido.id} />}
       {pedido.tiene_cambios_pendientes && <AvisoModificado />}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="text-2xl font-bold break-words sm:text-3xl">
-          {t.cantidad_total_piezas} × {t.tipo_producto}
-          {marcaModelo(t) && ` ${marcaModelo(t)}`}
+          {textoProducto(t)}
         </p>
         <FechaCompromiso
           corta
@@ -93,8 +103,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
         {esOperario && (clientes.isPending ? <p>Cargando cliente…</p> : <NombreCliente cliente={cliente} />)}
       </div>
 
-      {otros.length > 0 && <OtrosProductos pedido={pedido} otros={otros} terminado={t.estado_produccion === 'terminado'} />}
-      <Participantes pedidoId={pedido.id} participantes={pedido.participantes_pedido} terminado={todoTerminado(pedido)} />
+      {!trabajoPrimero && delPedido}
 
       {!enOperacion && (
         <p className="rounded-md bg-secondary p-4 text-lg text-secondary-foreground">
@@ -103,6 +112,7 @@ function DetalleTrabajo({ trabajo: t }: { trabajo: Trabajo }) {
       )}
 
       <GuiaTrabajo trabajo={t} enOperacion={enOperacion} />
+      {trabajoPrimero && delPedido}
 
       <p className="text-sm text-muted-foreground">
         Orden v{pedido.version_orden}. Si tu hoja impresa dice otra, pide una nueva.

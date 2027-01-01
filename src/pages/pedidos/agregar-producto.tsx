@@ -72,7 +72,7 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
     },
     onSuccess: () => {
       toast.success(`Se agregó ${p.tipo} a ${pedido.folio}`)
-      void navigate(`/pedidos/${pedido.id}`, { replace: true })
+      void navigate(`/pedidos/${pedido.id}?ver=productos`, { replace: true })
     },
     onSettled: () => refrescar(pedido.id),
   })
@@ -95,7 +95,7 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
 
   return (
     <div className="space-y-4">
-      <EncabezadoDetalle volverA={`/pedidos/${pedido.id}`} textoVolver="Volver al pedido" titulo={`Agregar a ${pedido.folio}`} />
+      <EncabezadoDetalle volverA={`/pedidos/${pedido.id}?ver=productos`} textoVolver="Volver al pedido" titulo={`Agregar a ${pedido.folio}`} />
       <ErroresDeCaptura problema={problema}>
         <fieldset disabled={guardar.isPending} className="min-w-0 space-y-4">
           <PasoProductos {...props} unico />
@@ -122,7 +122,7 @@ function Formulario({ pedido, disenos }: { pedido: PedidoDetalle; disenos: Disen
         <MensajeError mensaje={guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null} />
         <div className="flex gap-2">
           <Button asChild variant="outline" className="h-12 px-4 sm:ml-auto sm:px-6">
-            <Link to={`/pedidos/${pedido.id}`}>Cancelar</Link>
+            <Link to={`/pedidos/${pedido.id}?ver=productos`}>Cancelar</Link>
           </Button>
           <Button className="h-12 flex-1 px-4 sm:flex-none sm:px-6" disabled={guardar.isPending} onClick={enviar}>
             <Plus aria-hidden />

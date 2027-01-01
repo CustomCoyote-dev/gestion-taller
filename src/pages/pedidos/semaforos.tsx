@@ -17,7 +17,7 @@ import type { EstadoArte, EstadoPiezas } from '@/types/database'
 
 type CambiosSemaforo = { arte?: EstadoArte; piezas?: EstadoPiezas; notas?: string }
 
-/** Diseño, piezas y nota de recepción de un producto. Tienda solo dice qué piezas llegaron. */
+/** Piezas y nota de recepción de un producto. El estado del diseño lo lleva la base: a mano, solo para excepciones. */
 export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; partida: PartidaDetalle }) {
   const esTienda = usePerfil().rol === 'tienda'
   const refrescar = useRefrescarPedido()
@@ -38,7 +38,8 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
         pedido,
         p.id,
         {
-          estado_arte: arte,
+          // Se calcula solo: mandarlo sin haberlo tocado pisaría lo que la base acaba de poner.
+          ...(cambios.arte && { estado_arte: cambios.arte }),
           estado_piezas: piezas,
           cantidad_piezas_recibidas: piezas === 'completo_en_taller' ? p.cantidad_total_piezas : 0,
           notas_recepcion: textoONulo(notas),
@@ -68,20 +69,7 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
       }}
     >
       <fieldset disabled={guardar.isPending} className="min-w-0 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {!esTienda && (
-            <Campo etiqueta="Diseño">
-              {(a) => (
-                <NativeSelect {...a} className="h-11" value={arte} onChange={(e) => cambiar({ arte: e.target.value as EstadoArte })}>
-                  {Object.entries(etiquetasArte(p.servicio)).map(([valor, texto]) => (
-                    <NativeSelectOption key={valor} value={valor}>
-                      {texto}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              )}
-            </Campo>
-          )}
+        <div className="sm:max-w-sm">
           <Campo etiqueta="Piezas">
             {(a) => (
               <NativeSelect
@@ -99,11 +87,6 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
             )}
           </Campo>
         </div>
-        {cambios.arte === 'listo' && sinArchivo.length > 0 && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            Sin archivo para descargar en: {sinArchivo.map((u) => u.ubicacion).join(', ')}.
-          </p>
-        )}
         <details open={p.notas_recepcion !== null || parcial || undefined} className="rounded-md border px-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Nota de recepción</summary>
           <Textarea
@@ -114,6 +97,29 @@ export function Semaforos({ pedido, partida: p }: { pedido: PedidoDetalle; parti
             onChange={(e) => cambiar({ notas: e.target.value })}
           />
         </details>
+        {!esTienda && (
+          <details className="text-sm text-muted-foreground">
+            <summary className="flex min-h-11 w-fit cursor-pointer items-center">Corregir el estado del diseño a mano</summary>
+            <div className="space-y-3 pb-2 text-foreground sm:max-w-sm">
+              <Campo etiqueta="Diseño" ayuda="Se pone solo con lo que hay en la bóveda. Cámbialo solo si no corresponde.">
+                {(a) => (
+                  <NativeSelect {...a} className="h-11" value={arte} onChange={(e) => cambiar({ arte: e.target.value as EstadoArte })}>
+                    {Object.entries(etiquetasArte(p.servicio)).map(([valor, texto]) => (
+                      <NativeSelectOption key={valor} value={valor}>
+                        {texto}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                )}
+              </Campo>
+              {cambios.arte === 'listo' && sinArchivo.length > 0 && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
+                  Sin archivo para descargar en: {sinArchivo.map((u) => u.ubicacion).join(', ')}.
+                </p>
+              )}
+            </div>
+          </details>
+        )}
       </fieldset>
       <MensajeError mensaje={guardar.error && !guardar.isPending ? mensajeError(guardar.error) : null} />
       {Object.keys(cambios).length > 0 && (

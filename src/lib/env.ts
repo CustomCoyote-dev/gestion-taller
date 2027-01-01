@@ -46,6 +46,12 @@ export const diagnosticoEnv = {
 export const supabaseConfigurado =
   diagnosticoEnv.url.estado === 'ok' && diagnosticoEnv.anonKey.estado === 'ok'
 
+/** Una dirección web que se pueda abrir. Mal escrita, o de otro tipo como `javascript:`, se ignora. */
+function leerUrlLaboratorio(): string {
+  const valor = (import.meta.env.VITE_URL_LABORATORIO ?? '').trim()
+  return revisarUrl(valor).estado === 'ok' ? new URL(valor).href : ''
+}
+
 /** Solo el origen, sin diagonal final. Una dirección mal escrita se ignora: saldría en un QR impreso. */
 function leerAppUrl(): string {
   const valor = (import.meta.env.VITE_APP_URL ?? '').trim()
@@ -54,7 +60,15 @@ function leerAppUrl(): string {
   return /^https?:$/.test(protocol) ? origin : ''
 }
 
-export const env = { url, anonKey, appUrl: leerAppUrl() }
+export const env = {
+  url,
+  anonKey,
+  appUrl: leerAppUrl(),
+  /** Esta copia es la de pruebas: se avisa en todas las pantallas. */
+  esLaboratorio: (import.meta.env.VITE_ES_LABORATORIO ?? '').trim() === 'true',
+  /** Dónde está la copia de pruebas. Vacía: no se ofrece. */
+  urlLaboratorio: leerUrlLaboratorio(),
+}
 
 /** A donde apunta el QR impreso. */
 export const origenQr = () => env.appUrl || window.location.origin

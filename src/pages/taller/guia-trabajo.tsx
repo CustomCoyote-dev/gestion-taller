@@ -1,5 +1,5 @@
 import { CircleCheckBig, PackageX, TriangleAlert } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConfirmarAccion } from '@/components/confirmar-accion'
 import { Button } from '@/components/ui/button'
 import { useAvance, useMarcarAvance, useMotivoPausa, type Trabajo } from '@/hooks/use-taller'
@@ -25,6 +25,8 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
   const marcar = useMarcarAvance(t.id)
   const [dialogo, setDialogo] = useState<'pendiente' | 'terminar' | 'danados' | null>(null)
   const [elegida, setElegida] = useState<string | null>(null)
+  /** La que se abrió solo para consultarla: ya está hecha, o todavía no se empieza. */
+  const [consultada, setConsultada] = useState<string | null>(null)
   const cerrar = () => setDialogo(null)
   const queHacer = useRef<HTMLElement>(null)
   const verQueHacer = () => queHacer.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -36,8 +38,31 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
   const tareas = tareasDe(t)
   const porHacer = tareas.filter((x) => !x.hecha)
   const actual = trabajando ? (porHacer.find((x) => x.id === elegida) ?? porHacer[0]) : undefined
+  // Una desplegada a la vez. Antes de empezar, la primera; ya terminado, ninguna hasta que la toquen.
+  const abierta = actual ?? (trabajando ? undefined : (tareas.find((x) => x.id === consultada) ?? (terminado ? undefined : porHacer[0])))
   const faltan = nombresFaltantes(t)
   const sinLlegar = piezasFaltantes(t)
+  const todoLlego = sinLlegar === 0 && t.estado_piezas === 'completo_en_taller'
+
+  // Al marcar una se pliega y se abre la que sigue: la pantalla va con ella, o al cierre si era la última.
+  const seccionTareas = useRef<HTMLOListElement>(null)
+  const cierre = useRef<HTMLElement>(null)
+  const idActual = actual?.id
+  const anterior = useRef(idActual)
+  useEffect(() => {
+    if (anterior.current && anterior.current !== idActual && trabajando) {
+      const sigue = idActual ? seccionTareas.current?.querySelector('[aria-current=step]') : cierre.current
+      sigue?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    anterior.current = idActual
+  }, [idActual, trabajando])
+
+  const terminar = () =>
+    avance.mutate(
+      { cambios: { estado_produccion: 'terminado' }, aviso: 'Trabajo terminado' },
+      // Arriba dice qué producto sigue.
+      { onSuccess: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    )
 
   const primeraPieza = () =>
     avance.mutate({
@@ -70,17 +95,19 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
         {tareas.length === 0 && (
           <p className="text-lg font-medium text-amber-900">No hay nada capturado. Pregunta a tienda antes de empezar.</p>
         )}
-        <ol className="space-y-4">
+        <ol ref={seccionTareas} className="space-y-3">
           {tareas.map((x) => (
             <TarjetaTarea
               key={x.id}
               trabajo={t}
               tarea={x}
               actual={x === actual}
+              abierta={x === abierta || (trabajando && x.hecha && x.id === consultada)}
               guardando={avance.isPending}
               enOperacion={enOperacion}
               onMarcar={trabajando ? (cambios) => marcar.mutate(cambios) : undefined}
-              onElegir={trabajando ? () => setElegida(x.id) : undefined}
+              onElegir={trabajando && !x.hecha ? () => setElegida(x.id) : undefined}
+              onConsultar={() => setConsultada(x.id === consultada ? null : x.id)}
               onPrimeraPieza={primeraPieza}
             />
           ))}
@@ -90,7 +117,7 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
       <DatosPrenda trabajo={t} />
 
       {trabajando && porHacer.length === 0 && (
-        <section aria-label="Terminar" className="space-y-3 rounded-xl border-2 border-emerald-700 bg-card p-4">
+        <section ref={cierre} aria-label="Terminar" className="scroll-mt-[calc(var(--alto-avisos)+1rem)] space-y-3 rounded-xl border-2 border-emerald-700 bg-card p-4">
           <p className="text-xl font-semibold">Ya está todo. Revisa las piezas y entrega.</p>
           {faltan > 0 && <p className="text-lg font-medium text-amber-900">{textoFaltantes(faltan)}. No puedes terminar sin la lista completa.</p>}
           {porRevisar(t) ? (
@@ -101,7 +128,8 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
             <Button
               className="h-14 w-full text-lg"
               disabled={avance.isPending || marcar.isPending || faltan > 0}
-              onClick={() => setDialogo('terminar')}
+              // Ya se marcó todo: solo se vuelve a preguntar si falta mercancía.
+              onClick={() => (todoLlego ? terminar() : setDialogo('terminar'))}
             >
               <CircleCheckBig aria-hidden />
               Terminar trabajo
@@ -135,13 +163,11 @@ export function GuiaTrabajo({ trabajo: t, enOperacion }: { trabajo: Trabajo; enO
         descripcion={
           sinLlegar > 0
             ? `Anotaste que ${sinLlegar === 1 ? 'falta' : 'faltan'} ${plural(sinLlegar, 'pieza')} por llegar. Termina solo si ya no se van a hacer.`
-            : t.estado_piezas !== 'completo_en_taller'
-              ? 'Recepción no ha marcado las piezas completas. Termina solo si ya se hicieron todas.'
-              : 'Confirma que todas las piezas están listas.'
+            : 'Recepción no ha marcado las piezas completas. Termina solo si ya se hicieron todas.'
         }
         textoConfirmar="Sí, terminé"
         destructiva={false}
-        onConfirmar={() => avance.mutate({ cambios: { estado_produccion: 'terminado' }, aviso: 'Trabajo terminado' })}
+        onConfirmar={terminar}
         onCerrar={cerrar}
       />
       {dialogo === 'pendiente' && <DialogoPendiente trabajo={t} onCerrar={cerrar} />}

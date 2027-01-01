@@ -9,8 +9,12 @@ import { nombreParticipante } from '@/hooks/use-participantes'
 import type { PedidoResumen } from '@/hooks/use-pedidos'
 import type { PedidoDelTaller } from '@/hooks/use-taller'
 import { conProblema } from '@/lib/cola'
+import { textoProducto } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { cn } from '@/lib/utils'
+
+/** Más productos que estos se resumen en “y 2 más”. */
+const PRINCIPALES = 2
 
 /** Solo lo que se busca de un vistazo. Todo lo demás está a un toque. */
 export function TarjetaTaller({
@@ -45,16 +49,28 @@ export function TarjetaTaller({
           {p.tiene_cambios_pendientes && <Badge variant="destructive">MODIFICADO</Badge>}
           <InsigniaUrgente pedido={p} />
         </span>
+        <span className="block leading-snug font-semibold break-words">
+          {p.partidas_pedido.slice(0, PRINCIPALES).map((x) => (
+            <span key={x.id} className="block">
+              {textoProducto(x)}
+            </span>
+          ))}
+          {p.partidas_pedido.length > PRINCIPALES && (
+            <span className="block text-sm font-medium text-muted-foreground">
+              y {plural(p.partidas_pedido.length - PRINCIPALES, 'producto')} más
+            </span>
+          )}
+        </span>
         {p.clientes && <NombreCliente cliente={p.clientes} />}
         <FechaCompromiso corta pendiente iso={p.fecha_compromiso} cumplido={p.estado_general === 'entregado'} />
         <span className="flex flex-wrap items-center gap-2">
           {servicios.map((s) => (
             <IconoServicio key={s} servicio={s} />
           ))}
-          <span className="text-sm font-medium">{plural(piezas, 'pieza')}</span>
+          {p.partidas_pedido.length > 1 && <span className="text-sm font-medium">{plural(piezas, 'pieza')} en total</span>}
           <InsigniasPendientes partidas={p.partidas_pedido} />
         </span>
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm empty:hidden">
           {terminados > 0 && terminados === p.partidas_pedido.length ? (
             <span className="font-medium text-emerald-800">Terminado</span>
           ) : (

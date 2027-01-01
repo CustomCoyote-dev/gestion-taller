@@ -19,7 +19,7 @@ type Semaforos = Pick<PartidaPedido, 'estado_arte' | 'estado_piezas' | 'cantidad
 export async function actualizarSemaforos(
   pedido: Pick<Pedido, 'id' | 'estado_general'>,
   partidaId: string,
-  cambios: Semaforos,
+  cambios: Partial<Semaforos>,
 ): Promise<{ promovido: boolean }> {
   // Se lee justo antes: la pantalla puede tener un estado viejo.
   const antes = await estadoDe(pedido.id)

@@ -1,5 +1,6 @@
 import { ChevronRight, SearchX, TriangleAlert } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { BotonFicha } from '@/components/boton-ficha'
 import { EncabezadoDetalle } from '@/components/encabezado-detalle'
 import { IconoServicio } from '@/components/icono-servicio'
 import { FechaCompromiso, InsigniaUrgente, InsigniaProduccion, InsigniasPendientes } from '@/components/insignias-pedido'
@@ -13,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { usePerfil } from '@/contexts/auth-context'
 import { useClientesDelTaller, usePedidoTaller, type PedidoDelTaller } from '@/hooks/use-taller'
 import { enTaller } from '@/lib/cola'
-import { marcaModelo } from '@/lib/pedidos'
+import { textoProducto } from '@/lib/pedidos'
 import { plural } from '@/lib/texto'
 import { BotonEmpezar } from '@/pages/taller/boton-empezar'
 
@@ -52,6 +53,8 @@ export default function PaginaPedidoTaller() {
 function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
   const yo = usePerfil()
   const esOperario = yo.rol === 'operario'
+  // El administrador llega desde la lista, como Taller; a la ficha va con su botón.
+  const aLaLista = esOperario || yo.rol === 'admin'
   const navegar = useNavigate()
   const cliente = useClientesDelTaller().data?.[p.id]
   const terminados = p.partidas_pedido.filter((x) => x.estado_produccion === 'terminado').length
@@ -60,8 +63,8 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <EncabezadoDetalle
-        volverA={esOperario ? '/pedidos' : `/pedidos/${p.id}`}
-        textoVolver={esOperario ? 'Volver a pedidos' : 'Volver al pedido'}
+        volverA={aLaLista ? '/pedidos' : `/pedidos/${p.id}`}
+        textoVolver={aLaLista ? 'Volver a pedidos' : 'Volver al pedido'}
         titulo={p.folio}
         insignias={
           <>
@@ -73,6 +76,7 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
           esOperario && <MenuUsuario />
         }
       />
+      {yo.rol === 'admin' && <BotonFicha pedidoId={p.id} />}
       {p.tiene_cambios_pendientes && <AvisoModificado />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <FechaCompromiso pendiente iso={p.fecha_compromiso} cumplido={terminado} className="text-base" />
@@ -94,8 +98,7 @@ function Detalle({ pedido: p }: { pedido: PedidoDelTaller }) {
               >
                 <span className="min-w-0 flex-1 space-y-2">
                   <span className="block text-lg font-semibold break-words">
-                    {x.cantidad_total_piezas} × {x.tipo_producto}
-                    {marcaModelo(x) && ` ${marcaModelo(x)}`}
+                    {textoProducto(x)}
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <IconoServicio servicio={x.servicio} />

@@ -20,14 +20,17 @@ function faltas(partidas: Partida[], anticipo: number): string[] {
   ].filter((x) => x !== false)
 }
 
-export function faltasDe(p: {
-  partidas_pedido: Partida[]
+type ConAnticipo = {
   clientes: { credito_autorizado: boolean } | null
   pedidos_financiero: { anticipo_requerido: number; anticipo_pagado: number } | null
-}): string[] {
-  const f = p.pedidos_financiero
-  return faltas(p.partidas_pedido, f ? anticipoFaltante(f.anticipo_requerido, f.anticipo_pagado, !!p.clientes?.credito_autorizado) : 0)
 }
+
+/** Anticipo sin cubrir, en cualquier estado. */
+export function anticipoDe({ pedidos_financiero: f, clientes }: ConAnticipo): number {
+  return f ? anticipoFaltante(f.anticipo_requerido, f.anticipo_pagado, !!clientes?.credito_autorizado) : 0
+}
+
+export const faltasDe = (p: ConAnticipo & { partidas_pedido: Partida[] }): string[] => faltas(p.partidas_pedido, anticipoDe(p))
 
 /** Lo mismo, con lo que se está capturando en el asistente. */
 export function faltasDeBorrador(b: Borrador, disenos: DisenoConDetalle[], cobra: boolean): string[] {
