@@ -215,7 +215,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
-* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision` | `tag_nuevo` | `esperando_fecha` | `fecha_fijada` | `prueba_ponchado` | `ponchado_pendiente`), `titulo`, `mensaje`, `enlace`, `leida_en`, `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea la base.
+* **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision` | `tag_nuevo` | `esperando_fecha` | `fecha_fijada` | `prueba_ponchado` | `ponchado_pendiente`), `titulo`, `mensaje`, `enlace`, `leida_en`, `resuelta_en` (`038`; con valor: la cerró la app), `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea y las cierra la base.
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
 * **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
 
@@ -267,6 +267,20 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 8. **Empezar (Taller):** no hay paso de contar piezas. `Empezar` pasa el producto a `en_proceso`, anota a la persona y congela el pedido para tienda, aunque falten piezas.
 9. **Pendiente por… (`pendiente_por`):** el taller dice qué falta y decide si sigue o pausa. Avisa a tienda y administradores, y queda en la bitácora.
 10. **Campana (`notificaciones`):** avisa de `Pendiente por…`, de pedido listo (tienda y administradores) de pedido nuevo por hacer (taller) de tag nuevo en la Bóveda (administradores, si lo estrenó otra persona), de ponchado pendiente y de pedido esperando fecha (taller y administradores, una vez por pedido), de fecha fijada por el taller y de prueba que debe aprobar el cliente (tienda y administradores). `Sonido en avisos` es opcional y se guarda en cada equipo. La app la revisa cada 60 segundos. Nunca lleva cliente ni precios al taller.
+    * **Se cierran solos (`038`):** la base marca como leído un aviso, para todos, cuando ya no hace falta. No lo borra, para no repetir los que van una vez por pedido.
+
+      | Aviso | Se cierra cuando |
+      |---|---|
+      | `ponchado_pendiente` | El pedido sale de `en_preparacion`, se elimina o ya no espera archivo ni prueba |
+      | `esperando_fecha` | Ya tiene fecha, sale de `en_preparacion` o se elimina |
+      | `pedido_nuevo` | Se empieza, queda listo, se entrega, se cancela o se elimina |
+      | `pedido_listo` | Se entrega, se cancela, se elimina o se reabre un producto |
+      | `prueba_ponchado` | La versión vigente ya no espera al cliente o se elimina el diseño |
+      | `revision` | Se verifica, se cambia o se quita la revisión; el producto se termina o se elimina; el pedido se entrega, se cancela o se elimina |
+      | `pendiente_por` | Ese producto pasa a `en_proceso` o `terminado`, o se elimina; el pedido se entrega, se cancela o se elimina |
+      | `tag_nuevo` | Ningún diseño activo lleva ese tag |
+      | `fecha_fijada` | Nunca: solo informa y cada quien lo lee |
+    * **Pantalla:** solo enseña lo pendiente; sin nada, `Estás al día`. `Ver leídos recientes` muestra los últimos 15.
 
 ---
 

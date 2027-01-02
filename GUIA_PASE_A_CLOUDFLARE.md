@@ -48,7 +48,7 @@ Vamos a levantar `taller-produccion` y dejar `taller-pruebas` (`yghlljnaktrtyesw
 
 ### Tareas en orden
 1. **Confirmar proyecto:** verifica que el Project Ref NO sea `yghlljnaktrtyeswwrqo` (`taller-pruebas`) antes de ejecutar nada.
-2. **Migraciones `001` a `037`:** aplica en orden estricto las 37 migraciones (`supabase/migrations/001_*.sql` a `037_*.sql`) en `taller-produccion`. Confirma 0 errores y compara tablas, funciones, triggers, bucket privado y políticas RLS contra `taller-pruebas`.
+2. **Migraciones `001` a `038`:** aplica en orden estricto las 38 migraciones (`supabase/migrations/001_*.sql` a `038_*.sql`) en `taller-produccion`. Confirma 0 errores y compara tablas, funciones, triggers, bucket privado y políticas RLS contra `taller-pruebas`.
 3. **Edge Functions:** despliega en `taller-produccion`:
    - `crear-usuario` (versión actual con 3 roles: `admin`, `tienda`, `operario`)
    - `cambiar-acceso`
@@ -119,6 +119,6 @@ Confirma al final el resumen de `taller-produccion` (0 pedidos, 0 clientes reale
 ## Paso 5 · Reglas de oro para mantener la app después del lanzamiento
 
 1. **Siempre probar primero en el Laboratorio (`pruebas`):** cualquier mejora futura (Portal de Digitalizadores, CFDI 4.0) se sube primero a `pruebas` + `taller-pruebas`. Solo cuando tú la apruebas se pasa a `main` + `taller-produccion`.
-2. **Migración antes que pantallas:** si una mejora incluye archivo SQL nuevo (`038_*.sql`), siempre se aplica la migración en Supabase antes de publicar la rama en Cloudflare.
+2. **Migración antes que pantallas:** si una mejora incluye archivo SQL nuevo (`039_*.sql`), siempre se aplica la migración en Supabase antes de publicar la rama en Cloudflare.
 3. **Nunca usar `supabase db push` en `taller-pruebas`:** en `taller-pruebas` las migraciones anteriores no tienen historial en la CLI; se aplican directo.
 4. **Respaldos:** al pasar `taller-produccion` a Supabase Pro (\$25/mes), activa respaldos diarios automáticos y conserva una copia de tus `.EMB`/`.DST` originales en tu PC o Google Drive.

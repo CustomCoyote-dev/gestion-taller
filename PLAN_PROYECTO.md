@@ -63,8 +63,9 @@
 - [x] **Ajuste: lista de nombres pendiente (`731a276`, 100% frontend):** sin pedir cantidad al marcar `El cliente manda la lista después` y mini ventana `Capturar nombres` en `Por completar` — **APROBADO**
 - [x] **Catálogo visual por modelo y colores reales (`7b7084a` / `034` y `3750a58` / `035`):** 1 tarjeta por modelo, colores reales con foto en pedidos, foto que sigue al primer color al editar, miniaturas por lotes y 348 fotos de Basic Cap en `taller-pruebas` — **APROBADO**
 - [x] **Fechas de entrega y pruebas de ponchado (`1728aee`, `036`):** `Calendario` con piezas para Tienda, carga del taller al elegir fecha, `Esperando fecha` en Taller y `Ponchados pendientes` con prueba y aprobación del cliente — **APROBADO**
-- [x] **`Por preparar` en Taller (`037`; pendiente de revisión):** ponchado, prueba y fecha desde la lista de Taller, fecha permitida si solo falta el archivo o su prueba, carga por día con pedidos `Por completar` y aviso de ponchado pendiente
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`037`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **`Por preparar` en Taller (`539238d`, `037`):** ponchado, prueba y fecha desde la lista de Taller, fecha permitida si solo falta el archivo o su prueba, carga por día con pedidos `Por completar` y aviso de ponchado pendiente — **APROBADO**
+- [x] **Avisos al día (`038`; pendiente de revisión):** los avisos resueltos se cierran solos para todos, y la campana solo enseña lo pendiente, con `Ver leídos recientes`
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`038`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -718,3 +719,29 @@
   1. En celular se ven 3 tarjetas de `Por preparar` antes de las pestañas y del botón `Ver los N`; con diseños ocupan más de una pantalla.
   2. Con productos de varios servicios en un pedido, el texto dice `Falta archivo de producción` en vez de `Falta ponchado`, porque la RPC no entrega el servicio de cada diseño.
   3. Una cotización guardada con fecha la conserva al aprobarse aunque después le falten piezas. Ya pasaba antes; ahora además cuenta en la carga de ese día.
+
+### Revisión de `Por preparar` en Taller (`539238d`, `037_por_preparar.sql`) — APROBADO (sin correcciones bloqueantes)
+
+* **Migración `037_por_preparar.sql`:** Seguridad y lógica verificadas línea por línea. Excelente caso borde cubierto en `faltas_para_fecha()` (producto en `en_ponchador` con otra ubicación sin diseño asignado); `pedidos_por_preparar()` mantiene intacto el aislamiento de Taller (filtra diseños por `disenos_para_operario()`, etiquetas simples en `faltas_tienda`, 0 filas a `tienda`); `carga_por_preparar()` expone únicamente `(fecha_compromiso, piezas)` sin folio ni datos sensibles; `REVOKE EXECUTE` correcto en funciones internas y triggers `DEFERRABLE INITIALLY DEFERRED` evitando avisos prematuros.
+* **Agregados (`Subir corrección` y enlace al diseño en Bóveda):** Aprobados.
+* **Las 5 decisiones quedan VALIDADAS Y APROBADAS:** (1) `carga_por_preparar()` aparte aprobada; (2) vencidos en `Por completar` aprobado; (3) 3 tarjetas en móvil se dejan así por ahora (ajustable tras uso real si se acumulan); (4) `Falta archivo de producción` en servicios mixtos aprobado; (5) conservar fecha previa de cotización y contarla en carga se queda igual.
+* **Listo para lanzamiento:** [GUIA_PASE_A_CLOUDFLARE.md](file:///home/nelso/grstionCML/GUIA_PASE_A_CLOUDFLARE.md) confirmada con migraciones **`001`–`037`**.
+
+### Entrega de Avisos al día (Claude, 2027-01-01) — PENDIENTE DE REVISIÓN
+
+* **Migración `038_avisos_al_dia.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`). Ninguna fila se borra: se marca `leida_en` y la columna nueva `resuelta_en`. Si alguien ya lo había leído, conserva su hora. Las políticas de `notificaciones` no cambian.
+  * **Pedido, ponchado, fecha y prueba:** se revisan al final de la transacción, como los avisos. Editar un producto quita y vuelve a poner sus ubicaciones: a la mitad parecería resuelto, y cerrado por error ya no volvería a avisar.
+  * **`pendiente_por` ahora enlaza a `/pedidos/<id>?producto=<partida>`.** Antes no decía de qué producto era, y reanudar uno habría cerrado lo pendiente de los demás. Abre la misma pantalla.
+  * **No detiene el trabajo:** si alguien está marcando ese aviso como leído en ese instante, la base no espera (`SKIP LOCKED`).
+  * **Limpieza:** se cerraron 5 avisos obsoletos de `taller-pruebas`: 4 de `pedido_nuevo` y el `esperando_fecha` de `PED-0014`.
+* **Pantallas:** la campana pide solo lo pendiente. Un aviso desaparece al tocarlo, y regresa si no se pudo guardar. En `Ver leídos recientes`, los que cerró la app dicen `Ya se resolvió`. El interruptor de sonido quedó abajo de la lista.
+* **Más allá del encargo:**
+  1. `pedido_listo` también se cierra si se reabre un producto, porque ya no se puede entregar. Al terminarlo se avisa otra vez.
+  2. `revision` también se cierra si el pedido se entrega, cancela o elimina, y al cambiar de primera pieza a muestra queda solo el aviso nuevo.
+  3. `tag_nuevo` también se cierra si quitan el tag a mano o se elimina el diseño, cuando nadie más lo usa.
+* **Verificado:** build sin errores. 86 comprobaciones de `038` en transacción revertida, antes y después de aplicarla, con dos personas de Taller, dos de Tienda y dos administradores: cierre para los demás, sin duplicados, y Taller con 0 filas en las 9 tablas privadas. Chromium a 360 y 1280 px: 44 comprobaciones sin fallas contra `taller-pruebas`, con sesión real de un usuario temporal de Tienda y avisos de ejemplo. El usuario se borró y los conteos quedaron iguales.
+* **Falta:** probarlo en celular. En Chromium no se probó con las cuentas de Taller ni de Administrador.
+* **Por validar:**
+  1. Un pedido que ya avisó no vuelve a avisar, aunque le vuelva a faltar ponchado o fecha. Es la regla de un aviso por pedido; sigue saliendo en `Por preparar`.
+  2. `pedido_nuevo` sigue abierto si el pedido regresa a `en_preparacion` sin empezarse, porque no se repetiría al volver.
+  3. Si Taller pone `Pendiente por…` sin pausar y después empieza el producto, el aviso se cierra aunque siga faltando algo. Es lo que pide el encargo (`en_proceso`).

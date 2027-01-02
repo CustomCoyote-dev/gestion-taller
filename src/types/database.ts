@@ -381,6 +381,8 @@ export type Notificacion = {
   mensaje: string
   enlace: string | null
   leida_en: string | null
+  /** Con valor: la cerró la app porque ya no hacía falta. */
+  resuelta_en: string | null
   creado_en: string
 }
 
