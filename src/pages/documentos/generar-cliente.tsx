@@ -1,6 +1,9 @@
+import QRCode from 'qrcode'
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
+import { leerConfiguracion } from '@/hooks/use-configuracion'
+import { contactoCliente, nombreCliente, personaCliente } from '@/lib/clientes'
 import type { EntregaConSucursal } from '@/lib/entrega'
-import { contactoCliente, nombreCliente } from '@/lib/clientes'
+import { urlQrPedido } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { nombresFaltantes, totalNombres } from '@/lib/nombres'
 import { ordenMedidas, textoMedidas } from '@/lib/medidas'
@@ -10,9 +13,10 @@ import { supabase } from '@/lib/supabase'
 import { fecha, fechaHora } from '@/lib/texto'
 import type { DocumentoCliente } from '@/pages/documentos/botones'
 import { crearPdf } from '@/pages/documentos/comun'
-import { desglosar, imprimible, type DatosCliente } from '@/pages/documentos/datos'
+import { desglosar, imprimible, sinEmojis, type DatosCliente } from '@/pages/documentos/datos'
 import { HojaCliente } from '@/pages/documentos/hoja-cliente'
 import { crearCargador } from '@/pages/documentos/imagenes'
+import { mensajeCliente } from '@/pages/documentos/mensaje-cliente'
 import type {
   Cliente,
   PartidaPedido,
@@ -88,14 +92,19 @@ function entregaImpresa(e: EntregaConSucursal | null, direccionCliente: string |
 }
 
 export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCliente> {
-  const pedido = await leer(pedidoId)
+  const [pedido, negocio] = await Promise.all([leer(pedidoId), leerConfiguracion()])
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que cotizar')
   const { imagen, diagrama, logo, faltantes } = crearCargador()
   const c = pedido.clientes
   const f = pedido.pedidos_financiero
 
   const datos: DatosCliente = {
+    negocio: negocio.nombre_negocio,
+    // Una cancelada antes de aprobarse sigue siendo cotización.
+    titulo: pedido.estado_general === 'cotizacion' || !pedido.aprobacion_cliente ? 'Cotización' : 'Confirmación de pedido',
     folio: pedido.folio,
+    qr: await QRCode.toDataURL(urlQrPedido(pedido.id), { errorCorrectionLevel: 'M', margin: 1, width: 320 }),
+    nota: negocio.nota_pdf_cliente,
     cancelado: pedido.estado_general === 'cancelado',
     logo: await logo(),
     sucursal: { direccion: pedido.sucursal?.direccion ?? null, telefono: pedido.sucursal?.telefono ?? null },
@@ -109,6 +118,7 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
     cliente: {
       nombre: nombreCliente(c),
       contacto: contactoCliente(c),
+      persona: personaCliente(c),
       telefono: c?.telefono ?? null,
       correo: c?.correo ?? null,
     },
@@ -177,10 +187,19 @@ export async function generarHojaCliente(pedidoId: string): Promise<DocumentoCli
       : null,
   }
 
+  const impresos = imprimible({ ...datos, negocio: sinEmojis(datos.negocio) || pedido.folio, nota: datos.nota && sinEmojis(datos.nota) })
+
   return {
-    archivo: await crearPdf((hoja) => <HojaCliente datos={imprimible(datos)} {...hoja} />),
-    nombre: `${pedido.folio} - Especificaciones y presupuesto.pdf`,
+    archivo: await crearPdf((hoja) => <HojaCliente datos={impresos} {...hoja} />),
+    nombre: `${pedido.folio} - ${datos.titulo === 'Cotización' ? 'Cotizacion' : 'Confirmacion de pedido'}.pdf`,
     imagenesFaltantes: faltantes(),
-    datos,
+    asunto: `${datos.titulo} ${pedido.folio} - ${datos.negocio}`,
+    mensaje: mensajeCliente(
+      datos,
+      { pedido: pedido.pedidos_entrega, direccionCliente: c?.direccion_entrega ?? null },
+      negocio.plantilla_whatsapp_cliente,
+    ),
+    telefono: datos.cliente.telefono,
+    correo: datos.cliente.correo,
   }
 }

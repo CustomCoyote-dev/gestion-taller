@@ -1,29 +1,24 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { textoFaltantes } from '@/lib/nombres'
-import { TALLER } from '@/lib/taller-info'
 import { TITULO_PARAMETROS } from '@/pages/boveda/parametros'
 import { COLOR, Contenido, Dato, Diagrama, DistintivoEtiqueta, e, Imagen, Tabla, TablaNombres, TablaTallas, TituloUbicacion, type PropsHoja } from '@/pages/documentos/comun'
 import type { DatosProduccion, PartidaProduccion, UbicacionProduccion } from '@/pages/documentos/datos'
 
-const CASILLAS = [
-  'Producción completa',
-  'Limpieza / Control de calidad',
-  'Contado y empacado',
-]
+const CASILLAS = ['Terminado y revisado', 'Contado y empacado']
 
 /** Documento B: hoja del taller. Sus tipos no admiten precios ni datos fiscales. */
 export function HojaProduccion({ datos: d, apretada, onPaginas }: { datos: DatosProduccion } & PropsHoja) {
   const vigencia = `Impreso: ${d.impresoEn} · Última modificación: ${d.modificadoEn} · v${d.version}`
   return (
-    <Document title={`${d.folio} - Hoja de producción v${d.version}`} author={TALLER.nombre} language="es-MX">
+    <Document title={`${d.folio} - Hoja de producción v${d.version}`} author={d.negocio} language="es-MX">
       <Page size="LETTER" style={[e.pagina, { fontSize: 11 }]}>
         <Contenido apretada={apretada}>
         <View style={[e.fila, { gap: 12 }]}>
           <View style={[e.crece, { gap: 5 }]}>
             <View style={[e.fila, { gap: 6, alignItems: 'center' }]}>
               {d.logo && <Image src={d.logo} style={{ width: 18, height: 18 }} />}
-              <Text style={e.gris}>Hoja de producción · {TALLER.nombre}</Text>
+              <Text style={[e.gris, e.crece]}>{[d.negocio, 'Hoja de producción'].filter(Boolean).join(' · ')}</Text>
             </View>
             <Text style={[e.negrita, { fontSize: 44, lineHeight: 1 }]}>{d.folio}</Text>
             <View>
@@ -52,18 +47,17 @@ export function HojaProduccion({ datos: d, apretada, onPaginas }: { datos: Datos
           </View>
           <View style={{ width: 112, alignItems: 'center' }}>
             <Image src={d.qr} style={{ width: 112, height: 112 }} />
+            <Text style={[e.negrita, { fontSize: 14, lineHeight: 1, marginBottom: 2 }]}>v{d.version}</Text>
             <Text style={[e.chico, { textAlign: 'center' }]}>Escanea para abrir la orden viva</Text>
             {/* Para confirmar en papel que apunta al sitio correcto. */}
             <Text style={{ fontSize: 6.5, textAlign: 'center' }}>{new URL(d.urlQr).host}</Text>
           </View>
         </View>
 
-        <View style={{ marginTop: 6, padding: 5, backgroundColor: COLOR.suave }}>
-          <Text style={e.negrita}>{vigencia}</Text>
-          <Text style={{ fontSize: 9 }}>
-            Estado al imprimir: {d.estado}. La orden en la app es la que manda: escanea el QR antes de empezar.
-          </Text>
-        </View>
+        {/* Cuándo se imprimió y se modificó va al pie de cada hoja. */}
+        <Text style={{ marginTop: 6, padding: 4, backgroundColor: COLOR.suave, fontSize: 9 }}>
+          Estado al imprimir: {d.estado}. La orden en la app es la que manda: escanea el QR antes de empezar.
+        </Text>
         {d.alto && <Alerta>{d.alto}</Alerta>}
         {d.cambiosPendientes && <Alerta>MODIFICADO: hay cambios por revisar en la app</Alerta>}
         {d.cambiosAceptados.length > 0 && (
@@ -82,20 +76,17 @@ export function HojaProduccion({ datos: d, apretada, onPaginas }: { datos: Datos
         ))}
 
         {/* En un renglón: así casi siempre cabe en la última hoja del trabajo. */}
-        <View style={{ marginTop: 8, borderWidth: 1.5, paddingVertical: 6, paddingHorizontal: 8, gap: 5 }} wrap={false}>
-          <Text style={e.negrita}>Control de {d.folio}</Text>
-          <View style={[e.fila, { gap: 8 }]}>
-            {[
-              d.partidas.some((p) => p.revision === 'primera_pieza') && 'Primera pieza verificada',
-              d.partidas.some((p) => p.revision === 'muestra') && 'Muestra aprobada',
-              ...CASILLAS,
-            ].filter((c) => c !== false).map((casilla) => (
-              <View key={casilla} style={[e.fila, e.crece, { gap: 5, alignItems: 'center' }]}>
-                <View style={{ width: 18, height: 18, flexShrink: 0, borderWidth: 1.5 }} />
-                <Text style={[e.crece, { fontSize: 10 }]}>{casilla}</Text>
-              </View>
-            ))}
-          </View>
+        <View style={[e.fila, { marginTop: 8, borderWidth: 1.5, paddingVertical: 5, paddingHorizontal: 8, gap: 8 }]} wrap={false}>
+          {[
+            d.partidas.some((p) => p.revision === 'primera_pieza') && 'Primera pieza',
+            d.partidas.some((p) => p.revision === 'muestra') && 'Muestra',
+            ...CASILLAS,
+          ].filter((c) => c !== false).map((casilla) => (
+            <View key={casilla} style={[e.fila, e.crece, { gap: 5, alignItems: 'center' }]}>
+              <View style={{ width: 16, height: 16, flexShrink: 0, borderWidth: 1.5 }} />
+              <Text style={[e.crece, { fontSize: 10 }]}>{casilla}</Text>
+            </View>
+          ))}
         </View>
 
         <View style={e.pie} fixed>
@@ -158,24 +149,26 @@ function Partida({ partida: p, numero }: { partida: PartidaProduccion; numero: n
             </Text>
           )}
           {p.desglose && !desgloseLargo && <TablaTallas desglose={p.desglose} tamano={12} />}
-          <View style={[e.fila, { gap: 8 }]}>
-            {'src' in p.foto && <Imagen imagen={p.foto} ancho={76} alto={76} />}
-            <View style={[e.crece, { gap: 3 }]}>
-              {p.descripcion && <Text>{p.descripcion}</Text>}
-              <Dato nombre="Trabajan en el pedido">
-                <Text style={e.negrita}>{p.participantes ?? '____________________'}</Text>
-              </Dato>
-              <Dato nombre="Mercancía">
-                {p.origen} · {p.recepcion}
-              </Dato>
-              {p.notasRecepcion && (
-                <Text>
-                  <Text style={e.negrita}>Notas de recepción: </Text>
-                  {p.notasRecepcion}
-                </Text>
-              )}
+          {('src' in p.foto || p.descripcion || p.participantes || p.mercancia) && (
+            <View style={[e.fila, { gap: 8 }]}>
+              {'src' in p.foto && <Imagen imagen={p.foto} ancho={76} alto={76} />}
+              <View style={[e.crece, { gap: 3 }]}>
+                {p.descripcion && <Text>{p.descripcion}</Text>}
+                {p.participantes && (
+                  <Dato nombre="Trabajan en el pedido">
+                    <Text style={e.negrita}>{p.participantes}</Text>
+                  </Dato>
+                )}
+                {p.mercancia && <Dato nombre="Mercancía">{p.mercancia}</Dato>}
+                {p.notasRecepcion && (
+                  <Text>
+                    <Text style={e.negrita}>Notas de recepción: </Text>
+                    {p.notasRecepcion}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
+          )}
         </View>
         <Diagrama diagrama={p.diagrama} fuera={p.fueraDelDibujo} ancho={196} />
       </View>
@@ -277,9 +270,7 @@ function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servic
             <Text style={[e.negrita, { color: COLOR.rojo }]}>SIN ARCHIVO VIGENTE. No empezar: avisa a un administrador.</Text>
           )}
           {u.medidasArchivo && <Dato nombre="Medida del archivo">{u.medidasArchivo}</Dato>}
-          {bordado && u.archivo && (
-            <Dato nombre="Puntadas">{u.puntadas === null ? 'Sin capturar' : u.puntadas.toLocaleString('es-MX')}</Dato>
-          )}
+          {bordado && u.archivo && u.puntadas !== null && <Dato nombre="Puntadas">{u.puntadas.toLocaleString('es-MX')}</Dato>}
         </View>
       </View>
 
@@ -304,7 +295,6 @@ function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servic
           filas={u.hilos.map((h) => [String(h.orden), h.marca || '—', h.codigo || '—', h.color || '—'])}
         />
       )}
-      {bordado && u.archivo && u.hilos.length === 0 && <Text style={e.negrita}>Secuencia de bordado sin capturar</Text>}
       {servicio !== 'bordado' && u.parametros.length > 0 && (
         <Tabla
           tamano={11}
@@ -314,11 +304,8 @@ function Ubicacion({ ubicacion: u, numero, servicio }: PropsUbicacion & { servic
           filas={[u.parametros.map((p) => p.valor)]}
         />
       )}
-      {!bordado && u.archivo && u.parametros.length === 0 && (
-        <Text style={e.negrita}>
-          {servicio === 'vinil' ? 'Tipo y color de vinil sin capturar' : 'Parámetros de la máquina sin capturar'}
-        </Text>
-      )}
+      {/* Sin esto no se sabe qué material usar. */}
+      {servicio === 'vinil' && u.archivo && u.parametros.length === 0 && <Text style={e.negrita}>Tipo y color de vinil sin capturar</Text>}
     </View>
   )
 }

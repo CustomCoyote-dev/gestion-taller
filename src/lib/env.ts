@@ -73,6 +73,9 @@ export const env = {
 /** A donde apunta el QR impreso. */
 export const origenQr = () => env.appUrl || window.location.origin
 
+/** Lo que lleva el QR de los PDF: la página decide a dónde llevar a cada quien. */
+export const urlQrPedido = (pedidoId: string) => `${origenQr()}/qr/pedido/${pedidoId}`
+
 /** Solo abre en el mismo equipo: un QR así no sirve en el celular. */
 export const esDireccionLocal = (origen: string) =>
   ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origen).hostname)

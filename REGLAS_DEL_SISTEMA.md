@@ -215,6 +215,7 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 * `colores` (TEXT[] — colores de la matriz donde va; `NULL` = todas las piezas; no aplica a nombres. Su precio se cobra solo en esas piezas)
 
 ### 3.13 `bitacora_actividad` y `solicitudes_cambio`
+* **`configuracion_negocio`** (`039`): una sola fila. `nombre_negocio` (1–80), `plantilla_whatsapp_cliente` y `plantilla_whatsapp_listo` (hasta 2,000), `nota_pdf_cliente` (opcional, hasta 500), `actualizado_en`. RLS: la lee cualquier usuario activo; solo `admin` la edita (los demás reciben `42501`); nadie inserta ni borra.
 * **`notificaciones`** (`024`): `id`, `usuario_id` (FK), `tipo` (`pendiente_por` | `pedido_listo` | `pedido_nuevo` | `revision` | `tag_nuevo` | `esperando_fecha` | `fecha_fijada` | `prueba_ponchado` | `ponchado_pendiente`), `titulo`, `mensaje`, `enlace`, `leida_en`, `resuelta_en` (`038`; con valor: la cerró la app), `creado_en`. RLS: cada quien lee solo las suyas y lo único que puede cambiar es `leida_en`; las crea y las cierra la base.
 * **`bitacora_actividad`:** `id`, `pedido_id` (FK), `usuario_id` (FK), `tipo_evento` (`nota_turno` | `cambio_estado` | `archivo_subido` | `aprobacion` | `alerta_problema` | `edicion_produccion`), `mensaje` (TEXT), `datos_anteriores` (JSONB), `datos_nuevos` (JSONB), `creado_en`.
 * **`solicitudes_cambio`:** `id`, `pedido_id` (FK), `solicitado_por` (FK), `descripcion_cambio` (TEXT), `estado` (`pendiente_revisar` | `aceptado_por_taller` | `rechazado`), `revisado_por` (FK), `creado_en`, `revisado_en`, `aplicado_en` (TIMESTAMPTZ — marca cuándo el cambio aceptado fue capturado en el producto para no duplicarlo en la Hoja de Producción).
@@ -288,23 +289,28 @@ Todas las tablas y archivos en Supabase deben tener **Row Level Security (RLS)**
 
 Ambos documentos nacen de la **misma fuente de datos** para evitar contradicciones.
 
-### Documento A: Hoja de Especificaciones y Presupuesto (Para el Cliente)
-* Encabezado con logo del taller, folio, fecha de emisión, fecha compromiso, cliente y dirección de entrega.
-* Detalle de partidas: foto del producto, descripción, tabla de tallas/cantidades (o lista de nombres), servicio, vista previa del logo con ubicación y medidas con unidad explícita (`mm`/`cm`/`in`).
-* Bloque económico: precio unitario, subtotal, IVA (si aplica), total, anticipo y saldo restante.
-* Aviso estándar obligatorio sobre variaciones menores de tono de hilo y naturaleza monocromática del grabado láser.
-* Zona de aprobación (firma/nombre/fecha o registro digital).
+### Documento A: Cotización / Confirmación de pedido (Para el Cliente)
+* **Encabezado:** nombre del negocio en grande (`configuracion_negocio`), logo, dirección y teléfono de la sucursal. Debajo, `Cotización` o `Confirmación de pedido` (ya aprobado), fecha de emisión, fecha de entrega, cliente y entrega.
+* Detalle de partidas: foto del producto, descripción, tabla de tallas/cantidades (o lista de nombres), servicio, dibujo e imagen del diseño con su lugar y medidas con unidad explícita (`mm`/`cm`/`in`). Lo que no existe no se imprime; sin diseño dice `Diseño por definir`.
+* **Totales:** siempre `Total`. `Subtotal` e `IVA` solo si hay IVA; `Anticipo requerido` si se pidió; `Pagado` y `Saldo pendiente` si ya hay pagos.
+* Aviso obligatorio de tono de hilo, láser monocromático o vinil: **solo el de los servicios del pedido**. Después, la nota del administrador (`nota_pdf_cliente`), si la hay.
+* **Aprobación:** quién y cuándo aprobó, o una sola línea `Firma y nombre`.
+* **Hasta el final:** folio y QR discreto a `/qr/pedido/:id`.
 
 ### Documento B: Hoja de Producción (Para el Taller)
-* **Privacidad absoluta:** CERO precios, totales ni datos fiscales.
-* **Folio gigante**, **fecha compromiso** en recuadro de alto contraste, y **URGENTE** si lo es.
-* **Código QR** que abre directamente la orden viva en la app.
-* **Control de vigencia:** Fecha/hora de impresión + `ultima_modificacion_en` + `v{version_orden}`.
-* Responsable asignado, desglose de tallas/colores, origen de mercancía y notas de recepción.
-* Foto del producto + vista previa del logo + ubicación y medidas exactas.
-* *Bordado:* Nombre exacto del `.EMB` vigente, puntadas y tabla numerada de la secuencia de bordado.
-* *Láser:* Nombre exacto del vector vigente y perfil/parámetros de máquina.
-* Casillas físicas: `[ ] Primera pieza verificada` o `[ ] Muestra aprobada` (solo si se pidió), `[ ] Producción completa`, `[ ] Limpieza/CC`, `[ ] Contado y empacado`.
+* **Privacidad absoluta:** CERO precios, totales ni datos fiscales. Tampoco teléfono ni dirección del cliente.
+* **Folio gigante**, cliente, **fecha de entrega** en recuadro de alto contraste, **URGENTE** si lo es, y nombre del negocio.
+* **Código QR** arriba a la derecha, con `v{version_orden}`, que abre la orden viva en la app.
+* **Control de vigencia:** al pie de cada hoja, fecha/hora de impresión + `ultima_modificacion_en` + versión.
+* Desglose de tallas/colores. Participantes solo si ya hay. Origen de mercancía solo si faltan piezas o hay notas de recepción.
+* Foto del producto + vista previa del logo + ubicación y medidas exactas. La medida del archivo solo si no es la que se pidió.
+* *Bordado:* Nombre exacto del archivo vigente, y puntadas y secuencia si están capturadas.
+* *Láser:* Nombre exacto del vector vigente y perfil/parámetros de máquina si están capturados.
+* Casillas en un renglón: `[ ] Primera pieza` o `[ ] Muestra` (solo si se pidió), `[ ] Terminado y revisado`, `[ ] Contado y empacado`.
+
+### Mensajes de WhatsApp
+* Salen de las plantillas de `Ajustes → Negocio y mensajes`. Antes de enviar se abre una ventana para retocar el texto; el retoque no cambia la plantilla.
+* Si un dato no aplica, se quita su frase. `{anticipo}` aplica mientras no se cubra. `{saldo}` aplica en la cotización cuando ya hay un pago, y en el pedido listo mientras se deba.
 
 ---
 
@@ -317,7 +323,7 @@ Ambos documentos nacen de la **misma fuente de datos** para evitar contradiccion
   * **Buscador + Filtros estilo Mercado Libre:** barra superior compacta con campo de búsqueda + botón `Filtros` (con contador) que abre panel desplegable, más chips removibles.
   * **Mayúsculas automáticas:** normalizar a MAYÚSCULAS campos de catálogo/repetitivos (`Color`, `Talla`, `Marca/Código/Color de hilo`, `Tipo de vinil`, `RFC`). **Excepción obligatoria:** los **nombres personalizados** (`lista_personalizacion.texto`) se respetan **tal cual los escribe el cliente** (mayúsculas/minúsculas exactas para bordado/grabado).
   * **Medidas proporcionales:** al capturar ancho/alto de un logo, ofrecer candado proporcional automático (usando relación de aspecto del diseño) y permitir definir solo un lado mostrando el otro como **"Proporcional"**.
-* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 4 botones fijos (sin menú "Más")**: `Pedidos`, `Bóveda`, `Clientes` y `Ajustes`; Taller solo ve `Pedidos` y `Bóveda`, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Catálogo de fotos`, `Diagnóstico`) en `/ajustes`.
+* **Responsivo y PWA:** Barra lateral colapsable en escritorio; barra inferior táctil en móvil con **máximo 4 botones fijos (sin menú "Más")**: `Pedidos`, `Bóveda`, `Clientes` y `Ajustes`; Taller solo ve `Pedidos` y `Bóveda`, agrupando las herramientas administrativas (`Usuarios`, `Sucursales`, `Negocio y mensajes`, `Catálogo de fotos`, `Diagnóstico`) en `/ajustes`.
 * **Accesibilidad:** Contraste mínimo WCAG AA (4.5:1), botones claros con ícono + verbo de acción.
 * **Estados obligatorios en toda pantalla:** *Vacío* (con CTA claro), *Cargando* (skeletons), *Parcial* (rojo: sigue pendiente) y *Error* (mensaje claro en español).
 * **Pantallas principales:**

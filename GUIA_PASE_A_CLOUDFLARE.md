@@ -48,13 +48,14 @@ Vamos a levantar `taller-produccion` y dejar `taller-pruebas` (`yghlljnaktrtyesw
 
 ### Tareas en orden
 1. **Confirmar proyecto:** verifica que el Project Ref NO sea `yghlljnaktrtyeswwrqo` (`taller-pruebas`) antes de ejecutar nada.
-2. **Migraciones `001` a `038`:** aplica en orden estricto las 38 migraciones (`supabase/migrations/001_*.sql` a `038_*.sql`) en `taller-produccion`. Confirma 0 errores y compara tablas, funciones, triggers, bucket privado y políticas RLS contra `taller-pruebas`.
+2. **Migraciones `001` a `039`:** aplica en orden estricto las 39 migraciones (`supabase/migrations/001_*.sql` a `039_*.sql`) en `taller-produccion`. Confirma 0 errores y compara tablas, funciones, triggers, bucket privado y políticas RLS contra `taller-pruebas`.
 3. **Edge Functions:** despliega en `taller-produccion`:
    - `crear-usuario` (versión actual con 3 roles: `admin`, `tienda`, `operario`)
    - `cambiar-acceso`
 4. **Datos base limpios (cero pedidos ni clientes ficticios):**
    - Registra las sucursales con dirección y teléfono.
    - Crea el primer Administrador en Auth + `perfiles_usuarios` (contraseña temporal que Nelson cambiará al entrar) y confirma que existe el cliente especial `Taller` (`es_taller = true`).
+   - Confirma que `configuracion_negocio` tiene su única fila con los textos sugeridos (`039` la crea sola).
    - Verifica las marcas (`Kamel`, `Yupoong`, `Basic Cap`).
    - Carga los **12 modelos de Basic Cap** desde `C:\Users\nelso\Downloads\GORRAS\BASIC CAP` con sus **348 fotos `Frontal`** en WebP, 1 por color (carpeta `BASIC 6005 DAD HATS` → modelo `BASIC 6004 DAD HATS`; `color` = nombre de la subcarpeta en MAYÚSCULAS, con su código y espacios en lugar de `_`; `nombre` = `Basic Cap · <modelo> · <color>`). Confirma 0 huérfanos en Storage.
 5. **GitHub y Cloudflare:**
@@ -105,6 +106,7 @@ Confirma al final el resumen de `taller-produccion` (0 pedidos, 0 clientes reale
   - [ ] **NO** aparece la franja morada.
   - [ ] Inicia sesión con tu cuenta de Administrador y cambia tu contraseña temporal.
   - [ ] Confirma que `Pedidos` está en **0** (limpio), que en `Nuevo pedido` → `Gorra` → `Basic Cap` `Ver modelos` enseña los **12 modelos** y cada uno ofrece sus **colores reales con foto**, y que los datos de tu sucursal salen bien.
+- [ ] En **Ajustes → Negocio y mensajes** escribe el nombre comercial, la nota del PDF Cliente (vigencia, datos para transferir) y revisa los dos mensajes de WhatsApp. No se copian de `taller-pruebas`.
 - [ ] Crea desde **Ajustes → Usuarios** las otras **6 cuentas reales**:
   - [ ] 1 cuenta más de **Administrador** (total: 2)
   - [ ] 2 cuentas de **Tienda**
@@ -119,6 +121,6 @@ Confirma al final el resumen de `taller-produccion` (0 pedidos, 0 clientes reale
 ## Paso 5 · Reglas de oro para mantener la app después del lanzamiento
 
 1. **Siempre probar primero en el Laboratorio (`pruebas`):** cualquier mejora futura (Portal de Digitalizadores, CFDI 4.0) se sube primero a `pruebas` + `taller-pruebas`. Solo cuando tú la apruebas se pasa a `main` + `taller-produccion`.
-2. **Migración antes que pantallas:** si una mejora incluye archivo SQL nuevo (`039_*.sql`), siempre se aplica la migración en Supabase antes de publicar la rama en Cloudflare.
+2. **Migración antes que pantallas:** si una mejora incluye archivo SQL nuevo (`040_*.sql`), siempre se aplica la migración en Supabase antes de publicar la rama en Cloudflare.
 3. **Nunca usar `supabase db push` en `taller-pruebas`:** en `taller-pruebas` las migraciones anteriores no tienen historial en la CLI; se aplican directo.
 4. **Respaldos:** al pasar `taller-produccion` a Supabase Pro (\$25/mes), activa respaldos diarios automáticos y conserva una copia de tus `.EMB`/`.DST` originales en tu PC o Google Drive.

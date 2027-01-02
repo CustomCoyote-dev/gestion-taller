@@ -64,8 +64,9 @@
 - [x] **Catálogo visual por modelo y colores reales (`7b7084a` / `034` y `3750a58` / `035`):** 1 tarjeta por modelo, colores reales con foto en pedidos, foto que sigue al primer color al editar, miniaturas por lotes y 348 fotos de Basic Cap en `taller-pruebas` — **APROBADO**
 - [x] **Fechas de entrega y pruebas de ponchado (`1728aee`, `036`):** `Calendario` con piezas para Tienda, carga del taller al elegir fecha, `Esperando fecha` en Taller y `Ponchados pendientes` con prueba y aprobación del cliente — **APROBADO**
 - [x] **`Por preparar` en Taller (`539238d`, `037`):** ponchado, prueba y fecha desde la lista de Taller, fecha permitida si solo falta el archivo o su prueba, carga por día con pedidos `Por completar` y aviso de ponchado pendiente — **APROBADO**
-- [x] **Avisos al día (`038`; pendiente de revisión):** los avisos resueltos se cierran solos para todos, y la campana solo enseña lo pendiente, con `Ver leídos recientes`
-- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`038`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
+- [x] **Avisos al día (`a840a91`, `038`):** los avisos resueltos se cierran solos para todos, y la campana solo enseña lo pendiente, con `Ver leídos recientes` — **APROBADO**
+- [x] **PDF y WhatsApp personalizables (`039`; pendiente de revisión):** nombre del negocio, nota y mensajes editables en Ajustes, ventana para retocar el WhatsApp y los dos PDF más limpios
+- [ ] **Validación manual en uso real (Nelson) + Separar Producción (`taller-produccion`, migraciones `001`–`039`):** completar pruebas en celular real y operar 2 semanas en producción antes de arrancar Fase 3
 
 ### Fase 3 — Facturación, Métricas y Multi-Sucursal (después de estabilizar producción)
 - [ ] **Hito 3A:** Datos fiscales CFDI 4.0 con catálogos SAT
@@ -745,3 +746,29 @@
   1. Un pedido que ya avisó no vuelve a avisar, aunque le vuelva a faltar ponchado o fecha. Es la regla de un aviso por pedido; sigue saliendo en `Por preparar`.
   2. `pedido_nuevo` sigue abierto si el pedido regresa a `en_preparacion` sin empezarse, porque no se repetiría al volver.
   3. Si Taller pone `Pendiente por…` sin pausar y después empieza el producto, el aviso se cierra aunque siga faltando algo. Es lo que pide el encargo (`en_proceso`).
+
+### Revisión de Avisos al día (`a840a91`, `038_avisos_al_dia.sql`) — APROBADO (sin correcciones bloqueantes)
+
+* **Migración `038_avisos_al_dia.sql`:** Excelente implementación. `FOR UPDATE SKIP LOCKED` + índice parcial `WHERE leida_en IS NULL` evitan bloqueos concurrentes; `pendiente_por` con `?producto=<partida>` aísla cierres por producto; separación limpia entre triggers `DEFERRABLE INITIALLY DEFERRED` (pedido/diseño) e inmediatos (`revision`/`pendiente_por`); `REVOKE EXECUTE` completo en las 6 funciones internas y RLS de `notificaciones` intacta.
+* **Los 3 agregados fuera del encargo quedan APROBADOS** (`pedido_listo` al reabrir, `revision` al cerrar/cambiar tipo y `tag_nuevo` sin usos activos).
+* **Las 3 decisiones quedan VALIDADAS Y APROBADAS** (la #3 se deja así para v1; si llegara a presentarse en operación real, se restringe a `OLD.estado_produccion = 'pausado_con_problema'` en un ajuste futuro).
+* **v1 100% CERRADA Y APROBADA:** lista para ejecutar [GUIA_PASE_A_CLOUDFLARE.md](file:///home/nelso/grstionCML/GUIA_PASE_A_CLOUDFLARE.md) con migraciones **`001`–`038`** y las **348 fotos `Frontal` WebP de Basic Cap**.
+
+### Entrega de PDF y WhatsApp personalizables (Claude, 2027-01-01) — PENDIENTE DE REVISIÓN
+
+* **Migración `039_configuracion_negocio.sql`** (aplicada directo en `taller-pruebas`, sin `supabase db push`). En el `UPDATE`, el rol se revisa en `WITH CHECK` y no en `USING`: con `USING`, el cambio de Tienda o Taller se ignoraría sin error, y se pidió `42501`.
+* **`Ajustes → Negocio y mensajes`** (solo Administrador): nombre, nota del PDF y las dos plantillas, con botones para insertar datos, vista previa y `Restaurar texto sugerido`. No deja guardar un dato mal escrito, como `{fehca}`.
+* **Ventana de WhatsApp:** en `Enviar / Cliente` y en `Avisar por WhatsApp`. El PDF se descarga una sola vez, al abrir WhatsApp o al copiar el mensaje; antes, al tocar `WhatsApp`. `Correo` y `Compartir PDF` usan la misma plantilla, sin ventana.
+* **PDF Cliente y Hoja de Producción:** según el encargo.
+* **Más allá del encargo:**
+  1. En el PDF Cliente, hasta dos ubicaciones van junto al dibujo: `PED-0004` bajó de 2 hojas a 1.
+  2. En la Hoja de Producción, impresión y última modificación quedan solo al pie de cada hoja: `PED-0002` ya no gasta otra hoja en las casillas.
+  3. En láser tampoco sale `Parámetros de la máquina sin capturar`. En vinil se conserva `Tipo y color de vinil sin capturar`, porque sin eso no se sabe qué material usar.
+  4. Los emojis del nombre y de la nota se quitan en los PDF: su tipografía no los tiene.
+* **Verificado:** build sin errores. 35 comprobaciones de `039` en transacción revertida, antes y después de aplicarla, con Administrador, Tienda, Taller, un usuario inactivo y sin sesión; Taller con 0 filas en las 9 tablas privadas. Chromium a 360 y 1280 px contra `taller-pruebas`, con usuarios temporales de Administrador y Tienda: 68 comprobaciones sin fallas. Revisión de 9 PDF: los 5 de Cliente y los 4 de Producción, estos sin precios, teléfono ni dirección. La cotización sin anticipo, sin diseño y sin medidas se simuló sobre `PED-0001`. Usuarios borrados, configuración restaurada y conteos iguales.
+* **Falta:** probar en celular real que se abra WhatsApp y se descargue el PDF. El Encargado no se probó: la base ya no permite crear ese rol.
+* **Por validar:**
+  1. `{saldo}` no sale en una cotización sin pagos, porque repetiría el total. `{anticipo}` deja de salir al cubrirse.
+  2. Si un dato no aplica, se quita su frase completa. Conviene poner cada dato en su propio renglón.
+  3. La nota sale igual en `Cotización` y en `Confirmación de pedido`. Una vigencia debe redactarse para que sirva en las dos.
+  4. Con imagen, el PDF Cliente no dice el nombre del diseño; sin imagen, sí.

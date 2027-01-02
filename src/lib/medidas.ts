@@ -14,6 +14,20 @@ export function ordenMedidas(ancho: number | null, alto: number | null): string 
   return ancho !== null && alto !== null ? ' (ancho × alto)' : ''
 }
 
+const EN_MM: Record<UnidadMedida, number> = { mm: 1, cm: 10, in: 25.4 }
+
+type Medidas = { ancho: number | null; alto: number | null; unidad: UnidadMedida | null }
+
+/** Los mismos lados, aunque estén en otra unidad. Medio milímetro es redondeo del archivo. */
+export function mismasMedidas(a: Medidas, b: Medidas): boolean {
+  const igual = (x: number | null, y: number | null) => {
+    if (x === null || y === null) return x === y
+    if (!a.unidad || !b.unidad) return a.unidad === b.unidad && x === y
+    return Math.abs(x * EN_MM[a.unidad] - y * EN_MM[b.unidad]) <= 0.5
+  }
+  return igual(a.ancho, b.ancho) && igual(a.alto, b.alto)
+}
+
 /** El otro lado con un decimal. `factor` es alto/ancho para obtener el alto, o al revés. Vacío si no hay medida válida. */
 export function ladoProporcional(lado: string, factor: number): string {
   const n = Number(lado)

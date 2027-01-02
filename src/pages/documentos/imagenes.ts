@@ -1,5 +1,5 @@
 import { crearUrlFirmada, esImagen, extensionDe } from '@/lib/archivos'
-import { TALLER } from '@/lib/taller-info'
+import { LOGO } from '@/lib/taller-info'
 import { pngDiagrama } from '@/pages/documentos/diagrama'
 
 /** Imagen lista para el PDF, o el texto que ocupa su lugar. */
@@ -66,8 +66,8 @@ export function crearCargador() {
         faltantes++
         return null
       }),
-    /** Sin logo el documento sigue siendo válido: solo lleva el nombre del taller. */
-    logo: () => aJpeg(new URL(TALLER.logo, window.location.origin).href).catch(() => null),
+    /** Sin logo el documento sigue siendo válido: solo lleva el nombre del negocio. */
+    logo: () => aJpeg(new URL(LOGO, window.location.origin).href).catch(() => null),
     faltantes: () => faltantes,
   }
 }

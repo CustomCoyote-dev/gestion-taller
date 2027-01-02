@@ -1,13 +1,14 @@
 import QRCode from 'qrcode'
 import { fueraDelDibujo, tieneDiagrama } from '@/components/diagrama-producto'
+import { leerConfiguracion } from '@/hooks/use-configuracion'
 import { nombreParticipante, PARTICIPANTES, type Participante } from '@/hooks/use-participantes'
 import { nombreProduccion } from '@/lib/archivos'
 import { contactoCliente, nombreCliente } from '@/lib/clientes'
-import { origenQr } from '@/lib/env'
+import { urlQrPedido } from '@/lib/env'
 import { ErrorUsuario } from '@/lib/errores'
 import { ETIQUETA_ESTADO, ETIQUETA_ORIGEN, ETIQUETA_PIEZAS } from '@/lib/etiquetas'
 import { esUrgente, marcaModelo } from '@/lib/pedidos'
-import { ordenMedidas, textoMedidas } from '@/lib/medidas'
+import { mismasMedidas, ordenMedidas, textoMedidas } from '@/lib/medidas'
 import { textoSoloEn } from '@/lib/piezas-ubicacion'
 import { nombresAlDia, nombresFaltantes } from '@/lib/nombres'
 import { supabase } from '@/lib/supabase'
@@ -15,7 +16,7 @@ import { fecha, fechaHora } from '@/lib/texto'
 import { leerParametros } from '@/pages/boveda/parametros'
 import type { Documento } from '@/pages/documentos/botones'
 import { crearPdf } from '@/pages/documentos/comun'
-import { desglosar, imprimible, type DatosProduccion } from '@/pages/documentos/datos'
+import { desglosar, imprimible, sinEmojis, type DatosProduccion } from '@/pages/documentos/datos'
 import { HojaProduccion } from '@/pages/documentos/hoja-produccion'
 import { crearCargador } from '@/pages/documentos/imagenes'
 import type {
@@ -129,12 +130,13 @@ const ALTO: Partial<Record<EstadoGeneral, string>> = {
 }
 
 export async function generarHojaProduccion(pedidoId: string): Promise<Documento> {
-  const pedido = await leer(pedidoId)
+  const [pedido, { nombre_negocio }] = await Promise.all([leer(pedidoId), leerConfiguracion()])
   if (pedido.partidas_pedido.length === 0) throw new ErrorUsuario('Este pedido no tiene productos: no hay nada que producir')
   const { imagen, diagrama, logo, faltantes } = crearCargador()
-  const urlQr = `${origenQr()}/qr/pedido/${pedido.id}`
+  const urlQr = urlQrPedido(pedido.id)
 
   const datos: DatosProduccion = {
+    negocio: sinEmojis(nombre_negocio),
     folio: pedido.folio,
     estado: ETIQUETA_ESTADO[pedido.estado_general],
     alto: ALTO[pedido.estado_general] ?? null,
@@ -170,8 +172,10 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
         nombres: nombresAlDia(p),
         nombresFaltantes: nombresFaltantes(p),
         participantes: pedido.participantes_pedido.map(nombreParticipante).join(', ') || null,
-        origen: ETIQUETA_ORIGEN[p.origen_mercancia],
-        recepcion: ETIQUETA_PIEZAS[p.estado_piezas],
+        mercancia:
+          p.estado_piezas !== 'completo_en_taller' || p.notas_recepcion
+            ? `${ETIQUETA_ORIGEN[p.origen_mercancia]} · ${ETIQUETA_PIEZAS[p.estado_piezas]}`
+            : null,
         notasRecepcion: p.notas_recepcion,
         ubicaciones: await Promise.all(
           p.ubicaciones_partida.map(async (u) => {
@@ -182,7 +186,7 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
               ubicacion: u.ubicacion,
               medidas: textoMedidas(u.ancho_solicitado, u.alto_solicitado, u.unidad_medida),
               ordenMedidas: ordenMedidas(u.ancho_solicitado, u.alto_solicitado),
-            soloEn: textoSoloEn(p, u.colores),
+              soloEn: textoSoloEn(p, u.colores),
               instrucciones: u.instrucciones_especificas,
               diseno: diseno?.nombre_diseno ?? (u.diseno_por_enviar ? 'El cliente aún no lo envía' : null),
               imagen: await imagen(v?.vista_previa_path ?? diseno?.imagen_referencia_path),
@@ -196,7 +200,14 @@ export async function generarHojaProduccion(pedidoId: string): Promise<Documento
                       version: v.numero_version,
                     }
                   : null,
-              medidasArchivo: v ? textoMedidas(v.ancho_valor, v.alto_valor, v.unidad_medida) : null,
+              medidasArchivo:
+                v &&
+                !mismasMedidas(
+                  { ancho: u.ancho_solicitado, alto: u.alto_solicitado, unidad: u.unidad_medida },
+                  { ancho: v.ancho_valor, alto: v.alto_valor, unidad: v.unidad_medida },
+                )
+                  ? textoMedidas(v.ancho_valor, v.alto_valor, v.unidad_medida)
+                  : null,
               puntadas: v?.conteo_puntadas ?? null,
               hilos: [...(v?.secuencia_hilos ?? [])]
                 .sort((a, b) => a.orden - b.orden)

@@ -1,7 +1,7 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
 import { textoFaltantes } from '@/lib/nombres'
-import { AVISO_CLIENTE, AVISO_VINIL, TALLER } from '@/lib/taller-info'
+import { AVISO_CLIENTE } from '@/lib/taller-info'
 import { pesos, plural } from '@/lib/texto'
 import { COLOR, Contenido, Dato, Diagrama, DistintivoEtiqueta, e, Imagen, TablaNombres, TablaTallas, TituloUbicacion, type PropsHoja } from '@/pages/documentos/comun'
 import type { DatosCliente, Desglose, Ubicacion } from '@/pages/documentos/datos'
@@ -9,27 +9,33 @@ import type { DatosCliente, Desglose, Ubicacion } from '@/pages/documentos/datos
 /** Con muchos colores, la tabla va aparte para que pueda seguir en otra hoja. */
 const largo = (d: Desglose) => d.filas.length > 8
 
-/** Documento A: especificaciones y presupuesto para el cliente. */
+/** Pocas y sin lista de nombres: caben junto al dibujo y el documento ocupa menos hojas. */
+const juntoAlDibujo = (p: DatosCliente['partidas'][number]) =>
+  p.diagrama !== null && p.ubicaciones.length <= 2 && p.ubicaciones.every((u) => u.tipo !== 'nombres') && !(p.desglose && largo(p.desglose))
+
+/** Documento A: cotización o confirmación para el cliente. El folio y el QR van hasta el final: son para el taller. */
 export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCliente } & PropsHoja) {
   const { cliente: c, montos: m } = d
   return (
-    <Document title={`${d.folio} - Especificaciones y presupuesto`} author={TALLER.nombre} language="es-MX">
+    <Document title={`${d.folio} - ${d.titulo}`} author={d.negocio} language="es-MX">
       <Page size="LETTER" style={e.pagina}>
         <Contenido apretada={apretada}>
-        <View style={[e.fila, { gap: 12, alignItems: 'center', borderBottomWidth: 2, borderColor: COLOR.marca, paddingBottom: 7 }]}>
-          {d.logo && <Image src={d.logo} style={{ width: 44, height: 44, objectFit: 'contain' }} />}
-          <View style={e.crece}>
-            <Text style={[e.negrita, { fontSize: 14, color: COLOR.marca }]}>{TALLER.nombre}</Text>
-            {d.sucursal.direccion && <Text style={e.gris}>{d.sucursal.direccion}</Text>}
-            {d.sucursal.telefono && <Text style={e.gris}>Tel. {d.sucursal.telefono}</Text>}
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[e.negrita, { fontSize: 20 }]}>{d.folio}</Text>
-            <Text style={e.gris}>Emitido: {d.emitidoEn}</Text>
+        <View style={[e.fila, { gap: 12, alignItems: 'center', borderBottomWidth: 2, borderColor: COLOR.marca, paddingBottom: 8 }]}>
+          {d.logo && <Image src={d.logo} style={{ width: 52, height: 52, objectFit: 'contain' }} />}
+          <View style={[e.crece, { gap: 2 }]}>
+            <Text style={[e.negrita, { fontSize: d.negocio.length > 40 ? 17 : 24, lineHeight: 1.1, color: COLOR.marca }]}>{d.negocio}</Text>
+            {(d.sucursal.direccion || d.sucursal.telefono) && (
+              <Text style={e.gris}>
+                {[d.sucursal.direccion, d.sucursal.telefono && `Tel. ${d.sucursal.telefono}`].filter(Boolean).join(' · ')}
+              </Text>
+            )}
           </View>
         </View>
 
-        <Text style={[e.negrita, { fontSize: 13, marginTop: 7 }]}>Hoja de especificaciones y presupuesto</Text>
+        <View style={[e.fila, { marginTop: 8, justifyContent: 'space-between', alignItems: 'flex-end' }]}>
+          <Text style={[e.negrita, { fontSize: 15 }]}>{d.titulo}</Text>
+          <Text style={e.gris}>Emitido: {d.emitidoEn}</Text>
+        </View>
         {d.cancelado && <Text style={[e.negrita, { color: COLOR.rojo, fontSize: 13 }]}>PEDIDO CANCELADO</Text>}
 
         <View style={[e.fila, { gap: 16, marginTop: 6 }]}>
@@ -68,15 +74,14 @@ export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCli
                   </View>
                 </View>
                 {p.desglose && !largo(p.desglose) && <TablaTallas desglose={p.desglose} />}
+                {juntoAlDibujo(p) && <Ubicaciones partida={p} />}
               </View>
               <Diagrama diagrama={p.diagrama} fuera={p.fueraDelDibujo} ancho={190} />
             </View>
             {p.desglose && largo(p.desglose) && <TablaTallas desglose={p.desglose} />}
             {!p.ubicaciones.some((u) => u.tipo === 'nombres') && <TablaNombres nombres={p.nombres} />}
 
-            {p.ubicaciones.map((u, j) => (
-              <UbicacionCliente key={j} ubicacion={u} numero={j + 1} partida={p} />
-            ))}
+            {!juntoAlDibujo(p) && <Ubicaciones partida={p} />}
 
             <View style={{ alignItems: 'flex-end', gap: 2 }} wrap={false}>
               {p.precio ? (
@@ -111,21 +116,25 @@ export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCli
         {/* Juntos: así la firma nunca queda sola en la última hoja. */}
         <View wrap={false}>
           <View style={[e.fila, { marginTop: 10, gap: 14, alignItems: 'flex-start' }]}>
-            <View style={[e.crece, { padding: 7, backgroundColor: COLOR.suave, gap: 2, fontSize: 9 }]}>
-              <Text style={e.negrita}>Aviso importante</Text>
-              {[...AVISO_CLIENTE, ...(d.partidas.some((p) => p.servicio === 'vinil') ? [AVISO_VINIL] : [])].map((aviso) => (
-                <Text key={aviso}>{aviso}</Text>
-              ))}
+            <View style={[e.crece, { gap: 6, fontSize: 9 }]}>
+              <View style={{ padding: 7, backgroundColor: COLOR.suave, gap: 2 }}>
+                <Text style={e.negrita}>Aviso importante</Text>
+                {[...new Set(d.partidas.map((p) => p.servicio))].map((servicio) => (
+                  <Text key={servicio}>{AVISO_CLIENTE[servicio]}</Text>
+                ))}
+              </View>
+              {d.nota && <Text style={{ paddingHorizontal: 7 }}>{d.nota}</Text>}
             </View>
             <View style={{ width: 220 }}>
               {m ? (
                 <>
-                  <Monto nombre="Subtotal" valor={m.subtotal} />
+                  {m.iva > 0 && <Monto nombre="Subtotal" valor={m.subtotal} />}
                   {m.iva > 0 && <Monto nombre={`IVA (${m.tasaIva}%)`} valor={m.iva} />}
                   <Monto nombre="Total" valor={m.total} fuerte />
-                  <Monto nombre="Anticipo requerido" valor={m.anticipoRequerido} />
-                  <Monto nombre="Pagado" valor={m.pagado} />
-                  <Monto nombre="Saldo pendiente" valor={m.saldo} fuerte />
+                  {m.anticipoRequerido > 0 && <Monto nombre="Anticipo requerido" valor={m.anticipoRequerido} />}
+                  {m.pagado > 0 && <Monto nombre="Pagado" valor={m.pagado} />}
+                  {/* Sin pagos sería repetir el total. */}
+                  {m.pagado > 0 && <Monto nombre="Saldo pendiente" valor={m.saldo} fuerte />}
                 </>
               ) : (
                 <Text style={e.negrita}>Presupuesto por definir</Text>
@@ -133,34 +142,34 @@ export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCli
             </View>
           </View>
 
-          <Text style={[e.negrita, { fontSize: 12, marginTop: 10 }]}>{d.aprobacion ? 'Aprobación' : 'Aprobación del cliente'}</Text>
           {d.aprobacion ? (
-            <Text style={{ marginTop: 4 }}>
-              Aprobado{d.aprobacion.nombre && ` por ${d.aprobacion.nombre}`}
+            <Text style={{ marginTop: 12 }}>
+              <Text style={e.negrita}>Aprobado</Text>
+              {d.aprobacion.nombre && ` por ${d.aprobacion.nombre}`}
               {d.aprobacion.fecha && ` · ${d.aprobacion.fecha}`}
             </Text>
           ) : (
             <>
-              <Text style={{ marginTop: 4 }}>
-                Acepto las especificaciones, cantidades, medidas y presupuesto de este documento.
-              </Text>
-              <View style={[e.fila, { gap: 20, marginTop: 32 }]}>
-                {['Firma', 'Nombre', 'Fecha'].map((campo) => (
-                  <View key={campo} style={[e.crece, { borderTopWidth: 1, paddingTop: 3 }]}>
-                    <Text style={{ textAlign: 'center' }}>{campo}</Text>
-                  </View>
-                ))}
+              <Text style={{ marginTop: 12 }}>Acepto las especificaciones, cantidades, medidas y presupuesto de este documento.</Text>
+              <View style={{ width: 280, marginTop: 34, alignSelf: 'center', borderTopWidth: 1, paddingTop: 3 }}>
+                <Text style={{ textAlign: 'center' }}>Firma y nombre</Text>
               </View>
             </>
           )}
+
+          <View style={[e.fila, { marginTop: 14, gap: 6, alignItems: 'center', justifyContent: 'flex-end' }]}>
+            <Text style={[e.gris, { fontSize: 9 }]}>{d.folio}</Text>
+            <Image src={d.qr} style={{ width: 46, height: 46 }} />
+          </View>
         </View>
 
         <View style={e.pie} fixed>
-          <Text>{d.folio}</Text>
+          {/* En una sola hoja sobra: el folio ya está al final. */}
+          <Text render={({ totalPages }) => (totalPages > 1 ? d.folio : '')} />
           <Text render={({ pageNumber, totalPages }) => {
               // La librería lo llama antes de repartir las hojas, sin el total.
               if (totalPages) onPaginas(totalPages)
-              return `Página ${pageNumber} de ${totalPages}`
+              return totalPages > 1 ? `Página ${pageNumber} de ${totalPages}` : ''
             }} />
         </View>
         </Contenido>
@@ -169,10 +178,14 @@ export function HojaCliente({ datos: d, apretada, onPaginas }: { datos: DatosCli
   )
 }
 
+function Ubicaciones({ partida }: { partida: DatosCliente['partidas'][number] }) {
+  return partida.ubicaciones.map((u, i) => <UbicacionCliente key={i} ubicacion={u} numero={i + 1} partida={partida} />)
+}
+
 function UbicacionCliente({ ubicacion: u, numero, partida: p }: { ubicacion: Ubicacion; numero: number; partida: DatosCliente['partidas'][number] }) {
   const datos = (
     <View style={[e.fila, { gap: 10 }]} wrap={false}>
-      {(u.tipo === 'diseno' || 'src' in u.imagen) && <Imagen imagen={u.imagen} ancho={96} alto={66} />}
+      {'src' in u.imagen && <Imagen imagen={u.imagen} ancho={96} alto={66} />}
       <View style={[e.crece, { gap: 2 }]}>
         <TituloUbicacion numero={numero} tipo={u.tipo} tamano={10}>
           {u.ubicacion}
@@ -180,8 +193,14 @@ function UbicacionCliente({ ubicacion: u, numero, partida: p }: { ubicacion: Ubi
         </TituloUbicacion>
         {u.tipo === 'etiqueta' && <DistintivoEtiqueta />}
         {u.soloEn && <Text style={e.negrita}>{u.soloEn}</Text>}
-        <Dato nombre="Medidas">{u.medidas ? u.medidas + u.ordenMedidas : 'Por definir'}</Dato>
-        {u.tipo === 'diseno' && <Dato nombre="Diseño">{u.diseno ?? 'Por definir'}</Dato>}
+        {u.medidas && (
+          <Dato nombre="Medidas">
+            {u.medidas}
+            {u.ordenMedidas}
+          </Dato>
+        )}
+        {/* Con la imagen a la vista, el nombre con que lo guarda el taller sobra. */}
+        {u.tipo === 'diseno' && !('src' in u.imagen) && (u.diseno ? <Dato nombre="Diseño">{u.diseno}</Dato> : <Text>Diseño por definir</Text>)}
         {u.instrucciones && <Dato nombre={u.tipo === 'nombres' ? 'Letra e hilo' : 'Indicaciones'}>{u.instrucciones}</Dato>}
         {u.tipo === 'nombres' && p.nombresFaltantes > 0 && (
           <Text style={e.negrita}>{textoFaltantes(p.nombresFaltantes, p.nombres.length)} por recibir.</Text>

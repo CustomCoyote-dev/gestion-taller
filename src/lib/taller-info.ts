@@ -1,20 +1,16 @@
+import type { Servicio } from '@/types/database'
+
 /**
- * Datos del taller que aparecen en los documentos PDF. Para cambiarlos, edita
- * este archivo. La dirección y el teléfono NO van aquí: se toman de la sucursal
- * de origen del pedido, que el administrador edita en /admin/sucursales.
+ * Logo de los documentos PDF: archivo de la carpeta `public` (SVG, PNG, JPG o WebP). El nombre del
+ * negocio se cambia en Ajustes → Negocio y mensajes, y la dirección y el teléfono en cada sucursal.
  */
-export const TALLER = {
-  nombre: 'Gestión Taller — Bordado y Láser',
-  /** Archivo de la carpeta `public` (SVG, PNG, JPG o WebP). */
-  logo: '/icono.svg',
+export const LOGO = '/icono.svg'
+
+/** Aviso obligatorio en la hoja del cliente (Sección 5 de REGLAS_DEL_SISTEMA.md). Solo el de los servicios del pedido. */
+export const AVISO_CLIENTE: Record<Servicio, string> = {
+  bordado: 'Bordado: los colores que se ven en pantalla o impresos pueden variar ligeramente de tono respecto al hilo físico.',
+  laser:
+    'Grabado láser: es monocromático. El tono y el contraste final dependen del material del producto; no reproduce colores.',
+  vinil:
+    'Corte de vinil: el tono puede variar ligeramente según el lote. Los detalles muy finos pueden simplificarse para poder cortarse.',
 }
-
-/** Aviso obligatorio en la hoja del cliente (Sección 5 de REGLAS_DEL_SISTEMA.md). */
-export const AVISO_CLIENTE = [
-  'Bordado: los colores que se ven en pantalla o impresos pueden variar ligeramente de tono respecto al hilo físico.',
-  'Grabado láser: es monocromático. El tono y el contraste final dependen del material del producto; no reproduce colores.',
-]
-
-/** Se agrega cuando el pedido lleva corte de vinil. */
-export const AVISO_VINIL =
-  'Corte de vinil: el tono puede variar ligeramente según el lote. Los detalles muy finos pueden simplificarse para poder cortarse.'

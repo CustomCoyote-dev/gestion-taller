@@ -39,6 +39,7 @@ export type UbicacionProduccion = SinDatosSensibles &
   Ubicacion & {
     /** `null`: no hay archivo vigente con qué producir. */
     archivo: { nombre: string; version: number } | null
+    /** Solo si no son las que se pidieron. */
     medidasArchivo: string | null
     puntadas: number | null
     hilos: { orden: number; marca: string; codigo: string; color: string }[]
@@ -70,15 +71,17 @@ export type PartidaProduccion = SinDatosSensibles &
   Producto & {
     /** Primera pieza o muestra, si un admin la pidió. */
     revision: Revision | null
-    /** Quiénes están en el pedido. `null`: se anotan a mano en la hoja. */
+    /** Quiénes están en el pedido. `null`: nadie todavía. */
     participantes: string | null
-    origen: string
-    recepcion: string
+    /** De quién son las piezas y cómo van. `null`: ya están completas y no hay nada que decir. */
+    mercancia: string | null
     notasRecepcion: string | null
     ubicaciones: UbicacionProduccion[]
   }
 
 export type DatosProduccion = SinDatosSensibles & {
+  /** Nombre comercial. */
+  negocio: string
   folio: string
   estado: string
   /** Por qué no se debe producir con esta hoja, si aplica. */
@@ -114,7 +117,13 @@ type PrecioCliente = {
 
 // --- Hoja del cliente ------------------------------------------------------------
 export type DatosCliente = {
+  /** Nombre comercial. */
+  negocio: string
+  titulo: 'Cotización' | 'Confirmación de pedido'
   folio: string
+  qr: string
+  /** La que escribió el administrador: vigencia, datos para transferir. */
+  nota: string | null
   cancelado: boolean
   logo: string | null
   sucursal: { direccion: string | null; telefono: string | null }
@@ -125,6 +134,8 @@ export type DatosCliente = {
     /** La empresa; si no tiene, la persona. */
     nombre: string
     contacto: string | null
+    /** A quién se le habla en el mensaje. Vacío si no se sabe. */
+    persona: string
     telefono: string | null
     correo: string | null
   }
@@ -175,6 +186,11 @@ const EQUIVALENTES: Record<string, string> = {
 }
 /** Caracteres de Windows-1252, los que tiene la tipografía estándar del PDF. */
 const NO_IMPRIMIBLE = /[^\n\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu
+
+/** Lo que escribe el administrador suele traer emojis: se quitan, en lugar de salir como "?". */
+export function sinEmojis(texto: string): string {
+  return imprimible(texto.normalize('NFC').replace(/[\u2000-\u200a\u202f\t]/g, ' ').replace(NO_IMPRIMIBLE, (c) => EQUIVALENTES[c] ?? '')).replace(/ {2,}/g, ' ').trim()
+}
 
 /**
  * Las tipografías estándar no tienen todos los símbolos y dibujarían otro en su

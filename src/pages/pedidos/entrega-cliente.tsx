@@ -2,10 +2,12 @@ import { useMutation } from '@tanstack/react-query'
 import { HandCoins, MessageCircle, PackageCheck } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { DialogoWhatsApp } from '@/components/dialogo-whatsapp'
 import { MensajeError } from '@/components/mensaje-error'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePerfil } from '@/contexts/auth-context'
+import { leerConfiguracion } from '@/hooks/use-configuracion'
 import { entregarPedido, useRefrescarPedido, type PedidoDetalle } from '@/hooks/use-pedidos'
 import { mensajeError } from '@/lib/errores'
 import { puedeCobrar } from '@/lib/pedidos'
@@ -19,6 +21,7 @@ export function EntregaCliente({ pedido }: { pedido: PedidoDetalle }) {
   const cobra = puedeCobrar(usePerfil().rol)
   const refrescar = useRefrescarPedido()
   const [dialogo, setDialogo] = useState<'entregar' | 'cobrar' | null>(null)
+  const [mensaje, setMensaje] = useState<string | null>(null)
   const saldo = Math.max(pedido.pedidos_financiero?.saldo_pendiente ?? 0, 0)
 
   const entregar = useMutation({
@@ -28,6 +31,12 @@ export function EntregaCliente({ pedido }: { pedido: PedidoDetalle }) {
       setDialogo(null)
     },
     onSettled: () => refrescar(pedido.id),
+  })
+  const preparar = useMutation({
+    networkMode: 'always',
+    mutationFn: async () => mensajeListo(pedido, await leerConfiguracion()),
+    onSuccess: setMensaje,
+    onError: (error) => toast.error(mensajeError(error)),
   })
   const cerrar = () => {
     setDialogo(null)
@@ -40,7 +49,8 @@ export function EntregaCliente({ pedido }: { pedido: PedidoDetalle }) {
         <Button
           variant="outline"
           className="h-12 bg-card"
-          onClick={() => abrirWhatsApp(pedido.clientes?.telefono ?? null, mensajeListo(pedido))}
+          disabled={preparar.isPending}
+          onClick={() => preparar.mutate()}
         >
           <MessageCircle aria-hidden />
           Avisar por WhatsApp
@@ -51,6 +61,16 @@ export function EntregaCliente({ pedido }: { pedido: PedidoDetalle }) {
         Marcar entregado
       </Button>
 
+      {mensaje !== null && (
+        <DialogoWhatsApp
+          mensaje={mensaje}
+          onAbrir={(texto) => {
+            abrirWhatsApp(pedido.clientes?.telefono ?? null, texto)
+            setMensaje(null)
+          }}
+          onCerrar={() => setMensaje(null)}
+        />
+      )}
       {dialogo === 'cobrar' && (
         <DialogoAbono
           pedido={pedido}

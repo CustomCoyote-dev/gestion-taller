@@ -1,13 +1,6 @@
 import { toast } from 'sonner'
 import type { Documento, DocumentoCliente } from '@/pages/documentos/botones'
-import {
-  asuntoCliente,
-  enlaceAppWhatsApp,
-  enlaceCorreo,
-  enlaceWhatsApp,
-  mensajeCliente,
-  telefonoWhatsApp,
-} from '@/pages/documentos/mensaje-cliente'
+import { enlaceAppWhatsApp, enlaceCorreo, enlaceWhatsApp, telefonoWhatsApp } from '@/pages/documentos/mensaje-cliente'
 
 const DURACION = 15_000
 
@@ -38,8 +31,8 @@ export async function compartirArchivo(documento: DocumentoCliente, reintento = 
   try {
     await navigator.share({
       files: [new File([documento.archivo], documento.nombre, { type: 'application/pdf' })],
-      title: asuntoCliente(documento.datos),
-      text: mensajeCliente(documento.datos),
+      title: documento.asunto,
+      text: documento.mensaje,
     })
   } catch (error) {
     const motivo = error instanceof DOMException ? error.name : ''
@@ -59,11 +52,10 @@ export async function compartirArchivo(documento: DocumentoCliente, reintento = 
   }
 }
 
-export function enviarPorWhatsApp(documento: DocumentoCliente) {
-  const { telefono } = documento.datos.cliente
-  const mensaje = mensajeCliente(documento.datos)
+/** `mensaje`: como quedó después de retocarlo. El PDF lo descarga quien la llama. */
+export function enviarPorWhatsApp(documento: DocumentoCliente, mensaje: string) {
+  const { telefono } = documento
   const url = enlaceWhatsApp(telefono, mensaje)
-  descargar(documento)
 
   const aviso = telefonoWhatsApp(telefono)
     ? 'El PDF se descargó. Adjúntalo en el chat de WhatsApp'
@@ -104,14 +96,14 @@ export function abrirWhatsApp(telefono: string | null, mensaje: string) {
 }
 
 export function enviarPorCorreo(documento: DocumentoCliente) {
-  const { datos } = documento
+  const { correo, asunto, mensaje } = documento
   const abrir = () => {
-    window.location.href = enlaceCorreo(datos.cliente.correo, asuntoCliente(datos), mensajeCliente(datos))
+    window.location.href = enlaceCorreo(correo, asunto, mensaje)
   }
   descargar(documento)
   abrir()
   toast.success(
-    datos.cliente.correo
+    correo
       ? 'El PDF se descargó. Adjúntalo en el correo que se abrió'
       : 'El PDF se descargó. El cliente no tiene correo: escribe el destinatario y adjúntalo',
     esTactil()

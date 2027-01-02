@@ -1,59 +1,63 @@
-import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
-import { TALLER } from '@/lib/taller-info'
-import { pesos, plural } from '@/lib/texto'
 import type { PedidoDetalle } from '@/hooks/use-pedidos'
+import { personaCliente } from '@/lib/clientes'
+import type { EntregaConSucursal } from '@/lib/entrega'
+import { ETIQUETA_SERVICIO } from '@/lib/etiquetas'
+import { armarMensaje, type Valores, type VARIABLES_LISTO } from '@/lib/plantillas'
+import { pesos, plural } from '@/lib/texto'
 import type { DatosCliente } from '@/pages/documentos/datos'
+import type { ConfiguracionNegocio } from '@/types/database'
 
 /** El detalle va en el PDF, y un enlace `mailto:` muy largo no abre en algunos equipos. */
 const MAX_PRODUCTOS = 8
 
-export function asuntoCliente(d: DatosCliente) {
-  return `Pedido ${d.folio} - ${TALLER.nombre}`
+/** En un renglón. Las indicaciones para llegar van en el PDF. */
+function textoEntrega(e: EntregaConSucursal | null, direccionCliente: string | null | undefined): string | null {
+  const texto = !e
+    ? direccionCliente
+    : e.tipo === 'envio'
+      ? `Envío a ${[e.direccion, e.recibe && `recibe ${e.recibe}`, e.telefono].filter(Boolean).join(', ')}`
+      : `Recoger en ${[e.sucursales?.nombre ?? 'tienda', e.sucursales?.direccion].filter(Boolean).join(', ')}`
+  return texto?.replace(/\s+/g, ' ').trim() || null
 }
 
-export function mensajeCliente(d: DatosCliente): string {
+/** El anticipo deja de pedirse al cubrirse, y sin pagos el saldo sería repetir el total. */
+export function mensajeCliente(
+  d: DatosCliente,
+  entrega: { pedido: EntregaConSucursal | null; direccionCliente: string | null },
+  plantilla: string,
+): string {
   const visibles = d.partidas.slice(0, MAX_PRODUCTOS)
   const resto = d.partidas.length - visibles.length
   const m = d.montos
-
-  const bloques = [
-    [`Hola, ${d.cliente.contacto ?? d.cliente.nombre}:`],
-    [
-      `Te compartimos la hoja de especificaciones y presupuesto de tu pedido ${d.folio}.`,
-      ...(d.cancelado ? ['Este pedido está cancelado.'] : []),
-    ],
-    [
-      'Productos:',
-      ...visibles.map((p) => `- ${p.producto} (${ETIQUETA_SERVICIO[p.servicio].toLowerCase()}): ${plural(p.piezas, 'pieza')}`),
-      ...(resto > 0 ? [`- y ${plural(resto, 'producto')} más`] : []),
-    ],
-    m && m.total > 0
-      ? [
-          `Total: ${pesos(m.total)}`,
-          ...(m.anticipoRequerido > 0 ? [`Anticipo requerido: ${pesos(m.anticipoRequerido)}`] : []),
-          ...(m.pagado > 0 ? [`Pagado: ${pesos(m.pagado)}`] : []),
-          `Saldo pendiente: ${pesos(m.saldo)}`,
-        ]
-      : [],
-    [`Fecha de entrega: ${d.fechaCompromiso}`, `${d.entrega.titulo}: ${d.entrega.texto}`],
-    ['En el PDF adjunto vienen todos los detalles. Cualquier duda, con gusto te atendemos.', TALLER.nombre],
-  ]
-  return bloques
-    .filter((b) => b.length > 0)
-    .map((b) => b.join('\n'))
-    .join('\n\n')
+  const mensaje = armarMensaje(plantilla, {
+    cliente: d.cliente.persona || null,
+    folio: d.folio,
+    productos: [
+      ...visibles.map((p) => `- ${p.piezas} × ${p.producto} (${ETIQUETA_SERVICIO[p.servicio].toLowerCase()})`),
+      ...(resto > 0 ? [`- ${plural(resto, 'producto')} más`] : []),
+    ].join('\n'),
+    total: m && m.total > 0 ? pesos(m.total) : null,
+    anticipo: m && m.anticipoRequerido > m.pagado ? pesos(m.anticipoRequerido) : null,
+    saldo: m && m.pagado > 0 && m.saldo > 0 ? pesos(m.saldo) : null,
+    fecha: d.fechaCompromiso,
+    entrega: textoEntrega(entrega.pedido, entrega.direccionCliente),
+    negocio: d.negocio,
+  } satisfies Valores)
+  return d.cancelado ? `Este pedido está cancelado.\n\n${mensaje}` : mensaje
 }
 
 export function mensajeListo(
-  p: Pick<PedidoDetalle, 'folio' | 'pedidos_entrega' | 'pedidos_financiero'>,
+  p: Pick<PedidoDetalle, 'folio' | 'clientes' | 'pedidos_entrega' | 'pedidos_financiero'>,
+  c: Pick<ConfiguracionNegocio, 'nombre_negocio' | 'plantilla_whatsapp_listo'>,
 ): string {
   const saldo = p.pedidos_financiero?.saldo_pendiente ?? 0
-  const sucursal = p.pedidos_entrega?.sucursales?.nombre
-  const listo =
-    p.pedidos_entrega?.tipo === 'envio'
-      ? `Tu pedido ${p.folio} ya está listo para enviarse a tu domicilio.`
-      : `Tu pedido ${p.folio} ya está listo para recoger${sucursal ? ` en ${sucursal}` : ''}.`
-  return [`¡Hola! ${listo}`, ...(saldo > 0 ? [`Saldo pendiente: ${pesos(saldo)}.`] : []), '¡Gracias!', TALLER.nombre].join('\n')
+  return armarMensaje(c.plantilla_whatsapp_listo, {
+    cliente: personaCliente(p.clientes) || null,
+    folio: p.folio,
+    saldo: saldo > 0 ? pesos(saldo) : null,
+    entrega: textoEntrega(p.pedidos_entrega, p.clientes?.direccion_entrega),
+    negocio: c.nombre_negocio,
+  } satisfies Valores<(typeof VARIABLES_LISTO)[number]>)
 }
 
 /** Teléfono para wa.me. Vacío: WhatsApp deja elegir el contacto. */

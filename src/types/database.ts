@@ -389,6 +389,16 @@ export type Notificacion = {
 /** Marcas de gorra que se ofrecen al capturar. Solo admin las cambia. */
 export type Marca = { id: string; nombre: string; activa: boolean; creado_en: string }
 
+/** Una sola fila: nombre comercial y textos para el cliente. Solo admin la cambia. */
+export type ConfiguracionNegocio = {
+  id: true
+  nombre_negocio: string
+  plantilla_whatsapp_cliente: string
+  plantilla_whatsapp_listo: string
+  nota_pdf_cliente: string | null
+  actualizado_en: string
+}
+
 export type FotoCatalogo = {
   id: string
   nombre: string
@@ -427,6 +437,7 @@ export type Database = {
     Tables: {
       sucursales: Tabla<Sucursal, 'nombre' | 'tipo'>
       marcas: Tabla<Marca, 'nombre'>
+      configuracion_negocio: Tabla<ConfiguracionNegocio, 'plantilla_whatsapp_cliente' | 'plantilla_whatsapp_listo'>
       perfiles_usuarios: Tabla<
         PerfilUsuario,
         'id' | 'nombre_completo' | 'rol',
